@@ -1007,6 +1007,24 @@ class ComponentItem(QGraphicsItem):
                 return side
         return None
 
+    def stretch_handle_cursor(self, scene_pos: QPointF) -> Qt.CursorShape | None:
+        """Resize cursor for the stretch handle at *scene_pos*, else None.
+
+        Handles only exist while the component is selected. On an inline
+        part the handle sits exactly on a port, which is also where the
+        attached wire ends — so items stacked above the component (wires)
+        use this to step aside and let the press reach the handle.
+        """
+        if not self.isSelected():
+            return None
+        local = self.mapFromScene(scene_pos)
+        rotated_90 = (self._rotation_angle % 180) != 0
+        if self._point_in_h_handle(local) is not None:
+            return Qt.CursorShape.SizeVerCursor if rotated_90 else Qt.CursorShape.SizeHorCursor
+        if self._point_in_v_handle(local) is not None:
+            return Qt.CursorShape.SizeHorCursor if rotated_90 else Qt.CursorShape.SizeVerCursor
+        return None
+
     # -- QGraphicsItem interface --
 
     def boundingRect(self) -> QRectF:
