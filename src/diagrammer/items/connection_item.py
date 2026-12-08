@@ -1484,7 +1484,31 @@ class ConnectionItem(QGraphicsPathItem):
     # Mouse interaction
     # =====================================================================
 
+    def _stretch_handle_under(self, scene_pos: QPointF):  # noqa: ANN202
+        """Resize cursor of a selected component's stretch handle at
+        *scene_pos*, or None when there is no handle there."""
+        scene = self.scene()
+        if scene is None:
+            return None
+        from diagrammer.items.component_item import ComponentItem
+        for it in scene.items(scene_pos):
+            if isinstance(it, ComponentItem):
+                cursor = it.stretch_handle_cursor(scene_pos)
+                if cursor is not None:
+                    return cursor
+        return None
+
     def mousePressEvent(self, event) -> None:  # noqa: ANN001
+        # A selected component's stretch handle outranks the wire. Wires
+        # stack above components and end on ports, and an inline part's
+        # handles sit on its ports, so without this a wired part (a port,
+        # a resistor wired at both ends) could never be stretched: the
+        # press landed here and the view dragged the part instead.
+        # Ignoring the press lets Qt hand it to the component below.
+        if (event.button() == Qt.MouseButton.LeftButton
+                and self._stretch_handle_under(event.scenePos()) is not None):
+            event.ignore()
+            return
         # Don't allow individual wire manipulation when in a group
         if self._group_id:
             super().mousePressEvent(event)
@@ -1627,12 +1651,15 @@ class ConnectionItem(QGraphicsPathItem):
             return
         pos = event.scenePos()
         seg: int | None = None
-        cursor = None
-        # Same precedence as mousePressEvent: on a selected wire a
-        # waypoint handle under the cursor outranks an arrow.
+        # Same precedence as mousePressEvent: a selected component's
+        # stretch handle under the wire's end outranks the wire, and on
+        # a selected wire a waypoint handle outranks an arrow.
+        cursor = self._stretch_handle_under(pos)
         waypoint_wins = (self.isSelected()
                          and self._find_waypoint_at(pos) is not None)
-        if self._arrows and not waypoint_wins and self._find_arrow_at(pos) is not None:
+        if cursor is not None:
+            pass
+        elif self._arrows and not waypoint_wins and self._find_arrow_at(pos) is not None:
             cursor = Qt.CursorShape.PointingHandCursor
         elif self.isSelected():
             # Segment drag / waypoint drag only work on a selected wire —
