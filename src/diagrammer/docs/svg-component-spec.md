@@ -295,6 +295,9 @@ rotated or flipped. Every change is an undo command.
   back.
 - A document-wide toggle hides every label without forgetting which ones were
   on.
+- A per-label *Knockout* toggle (off by default) paints a box in the canvas
+  background colour behind the text, so a wire routed through the label is cut
+  cleanly instead of striking through it.
 
 **Rotation.** With the *Keep labels upright* setting on (the default), a label
 is compensated the way `upright` glyphs are: its anchor follows the part, the
