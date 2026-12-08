@@ -74,4 +74,7 @@
     <line id="lead:1" class="st2" x1="90" y1="10" x2="100" y2="10"/>
     <line id="lead:0" class="st2" y1="10" x2="9.762" y2="10"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="50" y="0" data-dir="up" font-size="10"></text>
+  </g>
 </svg>

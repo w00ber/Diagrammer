@@ -40,12 +40,39 @@ class PortDef:
     lead_paths: tuple[str, ...] = ()
 
 
+#: Growth directions a label slot may declare (``data-dir``), as unit
+#: vectors in the component's viewBox frame. ``center`` grows both ways.
+LABEL_DIRECTIONS: dict[str, tuple[float, float]] = {
+    "up": (0.0, -1.0),
+    "down": (0.0, 1.0),
+    "left": (-1.0, 0.0),
+    "right": (1.0, 0.0),
+    "center": (0.0, 0.0),
+}
+
+#: How a label anchor responds to stretch (``data-stretch``).
+LABEL_STRETCH_MODES = ("follow", "center")
+
+
 @dataclass
 class LabelDef:
-    """A label placeholder defined in the component SVG."""
+    """An optional label slot declared in the component SVG's ``labels``
+    layer (see the spec's *labels* section).
+
+    ``x``/``y`` is the anchor in viewBox coordinates; ``direction`` is the
+    way the text grows from it; ``default_text`` is what the label reads
+    when the user first switches it on. ``font_size``/``font_family`` are
+    ``None`` when the SVG does not say, in which case the app's annotation
+    defaults apply.
+    """
     name: str
     x: float
     y: float
+    default_text: str = ""
+    direction: str = "center"
+    stretch_mode: str = "follow"
+    font_size: float | None = None
+    font_family: str | None = None
 
 
 @dataclass
@@ -353,10 +380,17 @@ def _parse_ports(root: ET.Element) -> list[PortDef]:
 
 
 def _parse_labels(root: ET.Element) -> list[LabelDef]:
-    """Extract label definitions from the 'labels' group."""
+    """Extract label slots from the 'labels' group.
+
+    Unknown ``data-dir`` / ``data-stretch`` values fall back to the
+    defaults here; svglint reports them as errors so the author finds out.
+    """
     labels_group = _find_group_by_id(root, "labels")
     if labels_group is None:
         return []
+
+    from diagrammer.models.lead_style import _css_rules, _declared
+    rules = _css_rules(root)
 
     labels: list[LabelDef] = []
     for elem in labels_group:
@@ -365,9 +399,33 @@ def _parse_labels(root: ET.Element) -> list[LabelDef]:
             continue
 
         label_name = elem_id[6:]  # strip "label:" prefix
-        x = float(elem.get("x", "0"))
-        y = float(elem.get("y", "0"))
-        labels.append(LabelDef(name=label_name, x=x, y=y))
+        try:
+            x = float(elem.get("x", "0"))
+            y = float(elem.get("y", "0"))
+        except ValueError:
+            continue
+        direction = (elem.get("data-dir") or "center").strip().lower()
+        if direction not in LABEL_DIRECTIONS:
+            direction = "center"
+        stretch_mode = (elem.get("data-stretch") or "follow").strip().lower()
+        if stretch_mode not in LABEL_STRETCH_MODES:
+            stretch_mode = "follow"
+        text = "".join(elem.itertext()).strip()
+        font_size = None
+        raw_size = _declared(elem, "font-size", rules)
+        if raw_size:
+            import re as _re
+            m = _re.match(r"\s*([0-9]*\.?[0-9]+)", raw_size)
+            if m:
+                font_size = float(m.group(1))
+        family = _declared(elem, "font-family", rules)
+        if family:
+            family = family.split(",")[0].strip().strip("'\"") or None
+        labels.append(LabelDef(
+            name=label_name, x=x, y=y, default_text=text,
+            direction=direction, stretch_mode=stretch_mode,
+            font_size=font_size, font_family=family,
+        ))
 
     return labels
 

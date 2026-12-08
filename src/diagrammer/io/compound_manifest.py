@@ -276,6 +276,8 @@ def instantiate_compound(
         if "style_overrides" in cd:
             item.set_style_overrides(
                 ComponentStyleOverrides.from_dict(cd["style_overrides"]))
+        if "labels" in cd:
+            item.labels_from_dict(cd["labels"])
         _apply_layer_and_pos(item, cd)
         aliases = _bind_saved_ports(item, cd)
         if aliases:

@@ -62,4 +62,7 @@
     <line id="_x31_2" data-name="_x31_" class="st3" x1="51.2" y1="130" x2="80" y2="130"/>
     <line id="lead:com" class="st3" x1="19.7" y1="80" x2="0" y2="80"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="40" y="2.3" data-dir="up" font-size="10">SW</text>
+  </g>
 </svg>

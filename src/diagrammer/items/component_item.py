@@ -186,6 +186,14 @@ class ComponentItem(QGraphicsItem):
             port = PortItem(port_def, parent=self)
             self._ports.append(port)
 
+        # Optional label slots (hidden until the user switches one on)
+        from diagrammer.items.label_item import ComponentLabelItem
+        self._labels: dict[str, ComponentLabelItem] = {}
+        for label_def in component_def.labels:
+            if label_def.name not in self._labels:
+                self._labels[label_def.name] = ComponentLabelItem(label_def, self)
+        self.refresh_labels()
+
         # Interaction flags
         # Never ItemIsMovable: the view moves items through DragSession,
         # which is also where grid snapping is decided.
@@ -354,6 +362,7 @@ class ComponentItem(QGraphicsItem):
         # Reposition ports that are on the "far side" of the break
         if not cdef.decorative:
             self._update_port_positions_for_stretch()
+        self.refresh_labels()
 
         self.update()
 
@@ -381,6 +390,45 @@ class ComponentItem(QGraphicsItem):
                 py += self._stretch_dy
 
             port.setPos(px, py)
+
+    # -- Optional labels --
+
+    @property
+    def labels(self) -> dict:
+        """``{slot name: ComponentLabelItem}`` in declaration order."""
+        return getattr(self, "_labels", {})
+
+    def label_state(self, name: str):
+        from diagrammer.items.label_item import LabelState
+        item = self.labels.get(name)
+        return item.state if item is not None else LabelState()
+
+    def set_label_state(self, name: str, state) -> None:
+        item = self.labels.get(name)
+        if item is not None:
+            item.set_state(state)
+
+    def refresh_labels(self) -> None:
+        """Re-place every label (after rotate, flip, stretch, settings)."""
+        for item in self.labels.values():
+            item.refresh()
+
+    def labels_to_dict(self) -> dict:
+        """Per-instance label state for the .dgm; only touched slots."""
+        return {name: item.state.to_dict()
+                for name, item in self.labels.items()
+                if not item.state.is_default()}
+
+    def labels_from_dict(self, data: dict | None) -> None:
+        """Restore :meth:`labels_to_dict`. Slots the SVG no longer declares
+        are ignored."""
+        from diagrammer.items.label_item import LabelState
+        for name, d in (data or {}).items():
+            if name in self.labels and isinstance(d, dict):
+                try:
+                    self.labels[name].set_state(LabelState.from_dict(d))
+                except (TypeError, ValueError, IndexError):
+                    continue
 
     # -- Snap anchor --
 
@@ -510,6 +558,7 @@ class ComponentItem(QGraphicsItem):
         t.rotate(self._rotation_angle)
         t.translate(-cx, -cy)
         self.setTransform(t)
+        self.refresh_labels()
         # Baked lettering is compensated at render time, so a change of flip or
         # rotation means the SVG has to be rebuilt.
         if getattr(self, "_has_upright", False):
@@ -2000,6 +2049,9 @@ class ComponentItem(QGraphicsItem):
     def itemChange(self, change, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
             self._update_port_visibility()
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged:
+            # The document's "hide labels" flag lives on the scene.
+            self.refresh_labels()
         return super().itemChange(change, value)
 
     # -- Port visibility --

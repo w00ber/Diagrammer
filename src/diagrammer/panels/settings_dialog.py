@@ -167,6 +167,13 @@ class AppSettings:
         # silently fall back to a different glyph set in Illustrator.
         # LaTeX math is unaffected: it's already path-based.
         self.annotation_text_as_outlines: bool = True
+        # Optional component labels turn with the part but stay readable
+        # (items/label_item.py). Off: they rotate and mirror rigidly.
+        self.keep_labels_upright: bool = True
+        # Font for inline $...$ math (matplotlib mathtext fontset), for
+        # annotations and component labels. "auto" follows the text font:
+        # a sans text font gives sans math. See annotation_item.
+        self.math_fontset: str = "auto"
 
         # Shape/line annotation defaults
         self.default_shape_stroke_color = QColor(_d("shape", "stroke_color", "#323232"))
@@ -343,6 +350,8 @@ class AppSettings:
                 "default_annotation_bold": self.default_annotation_bold,
                 "default_annotation_italic": self.default_annotation_italic,
                 "annotation_text_as_outlines": self.annotation_text_as_outlines,
+                "keep_labels_upright": self.keep_labels_upright,
+                "math_fontset": self.math_fontset,
                 "default_shape_stroke_color": self.default_shape_stroke_color.name(),
                 "default_shape_stroke_width": self.default_shape_stroke_width,
                 # Serialize the fill color as both an explicit RGBA
@@ -458,6 +467,9 @@ class AppSettings:
                     self.default_annotation_color = QColor(ac)
                 self.default_annotation_bold = data.get("default_annotation_bold", self.default_annotation_bold)
                 self.default_annotation_italic = data.get("default_annotation_italic", self.default_annotation_italic)
+                self.keep_labels_upright = bool(data.get(
+                    "keep_labels_upright", self.keep_labels_upright))
+                self.math_fontset = str(data.get("math_fontset", self.math_fontset))
                 self.annotation_text_as_outlines = data.get(
                     "annotation_text_as_outlines",
                     self.annotation_text_as_outlines)
@@ -1100,6 +1112,18 @@ class SettingsDialog(QDialog):
             self._annot_font_combo.setCurrentText(current_font)
         annot_form.addRow("Font:", self._annot_font_combo)
 
+        from diagrammer.items.annotation_item import MATH_FONTSETS
+        self._math_font_combo = QComboBox()
+        for key, label in MATH_FONTSETS:
+            self._math_font_combo.addItem(label, key)
+        idx = self._math_font_combo.findData(settings.math_fontset)
+        self._math_font_combo.setCurrentIndex(max(idx, 0))
+        self._math_font_combo.setToolTip(
+            "Font for inline $...$ math in annotations and component labels. "
+            "Automatic follows the text font, so a sans text font gives sans "
+            "math. $$...$$ display math typeset by LaTeX is unaffected.")
+        annot_form.addRow("Math font:", self._math_font_combo)
+
         self._annot_size_spin = QDoubleSpinBox()
         self._annot_size_spin.setRange(4.0, 144.0)
         self._annot_size_spin.setValue(settings.default_annotation_size)
@@ -1134,6 +1158,14 @@ class SettingsDialog(QDialog):
             "is unaffected."
         )
         annot_layout.addWidget(self._annot_outlines_cb)
+
+        self._labels_upright_cb = QCheckBox(
+            "Keep component labels upright when a part is rotated or flipped")
+        self._labels_upright_cb.setChecked(settings.keep_labels_upright)
+        self._labels_upright_cb.setToolTip(
+            "On: a part's optional labels move with it but stay readable. "
+            "Off: they rotate and mirror with the part.")
+        annot_layout.addWidget(self._labels_upright_cb)
 
         annot_hint = QLabel("Use $...$ in annotations for inline LaTeX math\n"
                             "and $$...$$ for display math (matrices, etc.).\n"
@@ -1917,6 +1949,8 @@ class SettingsDialog(QDialog):
         self._settings.default_annotation_size = self._annot_size_spin.value()
         self._settings.default_annotation_color = QColor(self._annot_color)
         self._settings.annotation_text_as_outlines = self._annot_outlines_cb.isChecked()
+        self._settings.keep_labels_upright = self._labels_upright_cb.isChecked()
+        self._settings.math_fontset = self._math_font_combo.currentData() or "auto"
         # Shortcut-hints overlay defaults
         self._settings.show_shortcut_overlay = self._overlay_default_cb.isChecked()
         self._settings.shortcut_overlay_corner = (

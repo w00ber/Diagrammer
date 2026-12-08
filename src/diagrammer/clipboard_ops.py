@@ -113,6 +113,8 @@ class ClipboardMixin:
             # leak into what is already on the clipboard.
             if not comp.style_overrides.is_empty():
                 entry["style_overrides"] = comp.style_overrides.to_dict()
+            if comp.labels_to_dict():
+                entry["labels"] = comp.labels_to_dict()
             self._clipboard.append(entry)
             idx += 1
         for junc in selected_juncs:
@@ -464,6 +466,8 @@ class ClipboardMixin:
                     )
                     item.set_style_overrides(
                         ComponentStyleOverrides.from_dict(entry["style_overrides"]))
+                if entry.get("labels"):
+                    item.labels_from_dict(entry["labels"])
                 # Set exact position after all transforms
                 item.setPos(pos)
                 _remap_group(item, entry)

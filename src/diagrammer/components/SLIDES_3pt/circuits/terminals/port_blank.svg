@@ -60,4 +60,7 @@
   <g id="stretch">
     <line id="stretch:h" class="st2" x1="-56" y1="30" x2="110" y2="30"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="55.4" y="40" data-dir="right" data-stretch="center" font-size="14">IN</text>
+  </g>
 </svg>

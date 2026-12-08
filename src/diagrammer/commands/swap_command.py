@@ -69,6 +69,8 @@ class SwapComponentCommand(QUndoCommand):
         new._group_ids = list(getattr(old, "_group_ids", []) or [])
         new._group_id = getattr(old, "_group_id", None)
         new.set_style_overrides(_carried_overrides(old, new))
+        # Label slots carry over by name; a twin declares the same ones.
+        new.labels_from_dict(old.labels_to_dict())
         new.setPos(old.pos())
         # Twins can differ in viewBox (a heavier stroke needs more margin),
         # which moves the rotation origin. Land the ports where the old ones

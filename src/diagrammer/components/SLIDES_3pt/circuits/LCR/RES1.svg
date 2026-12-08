@@ -47,4 +47,8 @@
     <path class="st1" d="M20,0v21.7"/>
     <path class="st1" d="M20,100V78.2"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="35.5" y="50" data-dir="right" font-size="14">R</text>
+    <text id="label:value" x="4.4" y="50" data-dir="left" font-size="14">50 Ω</text>
+  </g>
 </svg>

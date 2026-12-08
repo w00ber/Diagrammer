@@ -315,6 +315,8 @@ class DiagramSerializer:
             "annotations": [],
             "svg_images": [],
         }
+        if getattr(scene, "labels_hidden", False):
+            data["labels_hidden"] = True
 
         # Serialize components
         for item in scene.items():
@@ -407,6 +409,8 @@ class DiagramSerializer:
         from diagrammer.canvas.scene import DiagramScene
         if isinstance(scene, DiagramScene) and "layers" in data:
             scene.layer_manager.from_list(data["layers"])
+        if isinstance(scene, DiagramScene):
+            scene.set_labels_hidden(bool(data.get("labels_hidden", False)))
 
         # ID → item mapping for resolving connection references
         id_map: dict[str, object] = {}
@@ -444,6 +448,8 @@ class DiagramSerializer:
             if "style_overrides" in cd:
                 from diagrammer.models.svg_style_override import ComponentStyleOverrides
                 item.set_style_overrides(ComponentStyleOverrides.from_dict(cd["style_overrides"]))
+            if "labels" in cd:
+                item.labels_from_dict(cd["labels"])
             item._layer_index = cd.get("layer", 0)
             scene.addItem(item)
             _restore_group(item, cd)
@@ -729,6 +735,9 @@ def _serialize_component(item) -> dict:
     # Only serialize style overrides if non-empty
     if hasattr(item, '_style_overrides') and not item.style_overrides.is_empty():
         d["style_overrides"] = item.style_overrides.to_dict()
+    labels = item.labels_to_dict() if hasattr(item, "labels_to_dict") else {}
+    if labels:
+        d["labels"] = labels
     # Embed SVG data for portability (best-effort)
     comp_def = item.component_def
     try:

@@ -48,4 +48,8 @@
     <path class="st1" d="M0,20h21.7"/>
     <path class="st1" d="M100,20h-21.9"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="50" y="-9.8" data-dir="up" font-size="14">ATT</text>
+    <text id="label:value" x="50" y="49.8" data-dir="down" font-size="14">−20 dB</text>
+  </g>
 </svg>

@@ -303,6 +303,40 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._wiring_panel.recheck()
         self.statusBar().showMessage(msg, 10000)
 
+    def _rerender_math(self) -> None:
+        """Settings ▸ Math font changed: re-typeset math already on the
+        canvas, in annotations and component labels, in every diagram."""
+        from diagrammer.items.annotation_item import AnnotationItem, _has_any_math
+        from diagrammer.items.label_item import ComponentLabelItem
+        for doc in self._documents():
+            for item in doc.scene.items():
+                if isinstance(item, AnnotationItem) and not item.is_editing \
+                        and _has_any_math(item.source_text):
+                    item._try_render_math()
+                    item.update()
+                elif isinstance(item, ComponentLabelItem) and not item.is_editing \
+                        and _has_any_math(item.text):
+                    item._set_display_text()
+                    item.refresh()
+
+    def _set_labels_hidden(self, hidden: bool) -> None:
+        """View ▸ Hide Component Labels, for the diagram in front. A
+        document property saved in the .dgm, so it is an undo step."""
+        scene = self._scene
+        if scene is None or bool(scene.labels_hidden) == bool(hidden):
+            return
+        from diagrammer.commands.label_command import SetLabelsHiddenCommand
+        scene.undo_stack.push(SetLabelsHiddenCommand(scene, hidden))
+
+    def _sync_labels_hidden_action(self) -> None:
+        act = getattr(self, "_hide_labels_act", None)
+        scene = self._scene
+        if act is None or scene is None:
+            return
+        act.blockSignals(True)
+        act.setChecked(bool(getattr(scene, "labels_hidden", False)))
+        act.blockSignals(False)
+
     def _sync_library_panel(self, library_name: str) -> bool:
         """After a convert, show *library_name* in the library panel and
         hide its twin, when Settings ▸ Library asks for it. Not an undo
@@ -817,8 +851,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(app_settings, self, library=self._library)
+        math_font_before = app_settings.math_fontset
         if dlg.exec() == SettingsDialog.DialogCode.Accepted:
             dlg.apply()
+            if app_settings.math_fontset != math_font_before:
+                self._rerender_math()
             self._apply_settings()
             self._apply_appearance()
             # If the user changed the LaTeX bin path, force the next math
@@ -854,6 +891,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             # Full scene repaint for items update_connections doesn't touch
             # (junction dots react to the "Show junction dots" toggle)
             doc.scene.update()
+            # Component labels follow "Keep labels upright"
+            from diagrammer.items.component_item import ComponentItem
+            for item in doc.scene.items():
+                if isinstance(item, ComponentItem):
+                    item.refresh_labels()
 
     def _apply_library_visibility(self) -> None:
         """Rebuild library panel with only visible categories."""

@@ -89,4 +89,7 @@
       <line class="st4" x1="80" y1="118" x2="80" y2="140"/>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="80" y="16.1" data-dir="up" font-size="14">CIRC</text>
+  </g>
 </svg>

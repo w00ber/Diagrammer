@@ -29,4 +29,7 @@
     <circle id="port:2" class="st0" cx="100" cy="60" r="3"/>
     <circle id="port:3" class="st0" cx="100" cy="100" r="3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="50" y="5" data-dir="up" font-size="10"></text>
+  </g>
 </svg>

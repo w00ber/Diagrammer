@@ -82,6 +82,7 @@ class DiagramScene(QGraphicsScene):
     # Regularize Wiring (#47): a wire just drawn joins leads that disagree.
     # (list of wirecheck Findings with verified fixes, QPointF near the wire)
     wiring_disagreement = Signal(object, object)
+    labels_hidden_changed = Signal(bool)
 
     def __init__(self, library: ComponentLibrary | None = None, parent: QObject | None = None):
         super().__init__(parent)
@@ -92,6 +93,9 @@ class DiagramScene(QGraphicsScene):
         self._suppress_undo_updates = False  # set True during macros to skip route rebuilds
         self._band_tops: dict[tuple[int, float], float] = {}  # (layer, type base) -> top offset
         self._library = library or ComponentLibrary()
+        # Document-wide "hide labels" (View menu). Saved in the .dgm; the
+        # per-part label state is kept so showing them again restores it.
+        self._labels_hidden = False
 
         # Drag-tracking for move undo support
 
@@ -379,6 +383,19 @@ class DiagramScene(QGraphicsScene):
             self._cancel_connection()
             self._mode = value
             self.mode_changed.emit(value)
+
+    @property
+    def labels_hidden(self) -> bool:
+        return self._labels_hidden
+
+    def set_labels_hidden(self, hidden: bool) -> None:
+        """Hide or show every component label in this document."""
+        from diagrammer.items.component_item import ComponentItem
+        self._labels_hidden = bool(hidden)
+        for item in self.items():
+            if isinstance(item, ComponentItem):
+                item.refresh_labels()
+        self.labels_hidden_changed.emit(self._labels_hidden)
 
     @property
     def undo_stack(self) -> QUndoStack:

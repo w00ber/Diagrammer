@@ -57,4 +57,8 @@
     <rect class="st1" x="30.1" y="20.3" width="20" height="20" transform="translate(-9.7 37.2) rotate(-45)"/>
     <line class="st3" x1="26" y1="30.3" x2="54.2" y2="30.3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="45" y="30" data-dir="right" font-size="10">QPS</text>
+    <text id="label:value" x="35" y="30" data-dir="left" font-size="10">$E_S$</text>
+  </g>
 </svg>

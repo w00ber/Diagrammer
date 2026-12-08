@@ -30,4 +30,8 @@
     <path class="st0" d="M30,0v14.4"/>
     <path class="st0" d="M30,40v-14.3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="54.1" y="20" data-dir="right" font-size="14">C</text>
+    <text id="label:value" x="5.9" y="20" data-dir="left" font-size="14">1 pF</text>
+  </g>
 </svg>

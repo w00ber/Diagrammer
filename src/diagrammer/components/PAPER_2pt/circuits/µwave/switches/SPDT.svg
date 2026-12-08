@@ -46,4 +46,7 @@
     <line id="_x31_" class="st2" x1="60.7" y1="70" x2="80" y2="70"/>
     <line id="com" class="st2" x1="19.7" y1="50" y2="50"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="40" y="8.6" data-dir="up" font-size="10">SW</text>
+  </g>
 </svg>

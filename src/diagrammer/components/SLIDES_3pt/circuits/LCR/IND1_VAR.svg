@@ -59,4 +59,8 @@
     <line class="st2" x1="20" y1="23" x2="20"/>
     <line class="st2" x1="20" y1="100" x2="20" y2="77"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="44.2" y="50" data-dir="right" font-size="14">L</text>
+    <text id="label:value" x="1.7" y="50" data-dir="left" font-size="14">1 nH</text>
+  </g>
 </svg>

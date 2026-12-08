@@ -52,4 +52,8 @@
   <g id="guides" class="st4">
     <rect x="-0.1" class="st3" y="50" width="40" height="50"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="38.3" y="50" data-dir="right" font-size="10">I</text>
+    <text id="label:value" x="1.7" y="50" data-dir="left" font-size="10">$I_b$</text>
+  </g>
 </svg>

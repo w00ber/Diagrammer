@@ -13,7 +13,7 @@
     <line id="stretch:v" x1="60" y1="0" x2="60" y2="60"/>
   </g>
   <g id="labels" display="none">
-    <text id="label:title" x="60" y="30"/>
+    <text id="label:title" x="60" y="30" data-stretch="center">Process</text>
   </g>
   <metadata>
     <component stretch-h="true" stretch-v="false" min-width="80" min-height="40"/>

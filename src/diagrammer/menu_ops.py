@@ -323,6 +323,16 @@ class MenuMixin:
         view_menu.addAction(polarity_act)
         self._polarity_act = polarity_act
 
+        # Document-wide: hide every optional component label without
+        # forgetting which ones are on. Saved with the diagram.
+        hide_labels_act = QAction("Hide Component &Labels", self)
+        hide_labels_act.setCheckable(True)
+        hide_labels_act.setStatusTip(
+            "Hide every part's optional labels in this diagram")
+        hide_labels_act.toggled.connect(self._set_labels_hidden)
+        view_menu.addAction(hide_labels_act)
+        self._hide_labels_act = hide_labels_act
+
         view_menu.addSeparator()
 
         self._zoom_window_act = QAction("&Zoom Window", self)

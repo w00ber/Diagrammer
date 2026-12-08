@@ -29,4 +29,8 @@
   <g id="leads">
     <path d="M1.2 20 L0 20" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="12.3" y="-3.5" data-dir="up" data-stretch="center" font-size="10"></text>
+    <text id="label:value" x="12.3" y="43.5" data-dir="down" data-stretch="center" font-size="10">$Z_\mathrm{tx}= 50$ Ω</text>
+  </g>
 </svg>

@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Add optional label slots to the PAPER_2pt / SLIDES_3pt twins (issue #56).
+
+Labels must exist in *both* libraries with the same slot names, or Convert
+to Library drops them on the switch. So slots are generated per twin pair
+from one table, never hand-authored, and ``svglint --twins`` flags a pair
+whose slot names differ.
+
+Placement is computed from each file's own drawing, so a SLIDES twin with a
+wider viewBox or heavier strokes still gets clear labels:
+
+* a label never goes on a side that has a port (its lead runs there);
+* ``name`` takes the first free side of top, bottom, right, left, and
+  ``value`` the opposite side when that is free, so they flank the body:
+  above/below a horizontal part, right/left of a vertical one.
+
+On a stretchable part the slots are ``data-stretch="center"``.
+
+"The body" is the bounding box of ``artwork``, the lead layers and any
+``upright`` lettering, padded by ``GAP``. Leads are included because some
+parts draw body detail there (XFORMER1's coils); they only reach out along
+sides that have ports, and labels never go on those.
+
+The ``labels`` group is replaced wholesale, so the script is idempotent and a
+change to the table or to ``GAP`` is one re-run. **Re-run it after any family
+generator** (gen_splitters, gen_switches_v2, gen_mixers, gen_coax_cuts, …):
+those rewrite whole files and drop the slots.
+
+Run from the repo root:  python tools/gen_labels.py [--check]
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+COMPONENTS = ROOT / "src/diagrammer/components"
+LIBRARIES = ("PAPER_2pt", "SLIDES_3pt")
+
+#: Clearance between the body and a label anchor, in points.
+GAP = 4.0
+
+#: Line spacing when two labels share the only free side.
+LINE = 16.0
+
+#: Default label size per library (font-size on each slot). The user can
+#: override it per label in the Properties panel.
+LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
+
+#: (file-name pattern, name default, value default or None for no value slot
+#: [, "inside"]). "inside" centres ``name`` in the body, for empty boxes.
+#: First match wins. Patterns match the file stem, case-sensitively.
+#: A part matching nothing gets no slots.
+TABLE: list[tuple] = [
+    # LCR
+    (r"^RES", "R", "50 Ω"),
+    (r"^CAP", "C", "1 pF"),
+    (r"^IND", "L", "1 nH"),
+    (r"^XFORMER", "T", "1:1"),
+    # quantum
+    (r"^(JJ|SNTJ)", "J", "$L_J$"),
+    (r"^QPS", "QPS", "$E_S$"),
+    (r"^SNAIL", "SNAIL", "$\\Phi$"),
+    (r"^(dc|rf)SQUID", "SQUID", "$\\Phi$"),
+    # sources
+    (r"^VAC", "V", "$V_{ac}$"),
+    (r"^VDC", "V", "$V_{dc}$"),
+    (r"^current", "I", "$I_b$"),
+    # terminals (cross_over is a wire crossing, not a part)
+    (r"^(port_blank|terminal_)", "IN", None),
+    # µwave
+    (r"^AMPG_(HEMT|TWPA)", "", "G = 20 dB"),  # lettering is baked in
+    (r"^AMP", "AMP", "G = 20 dB"),
+    (r"^JPA", "", None),                    # lettering is baked in
+    (r"^90degHYBRID", "90° hybrid", None),
+    (r"^ATTENUATOR", "ATT", "−20 dB"),
+    (r"^BIAS_TEE", "bias tee", None),
+    (r"^CIRC", "CIRC", None),
+    (r"^DIR_COUPLER", "DC", "−20 dB"),
+    (r"^(DUT|QPU)_BOX", "", None),
+    (r"^ISOLATOR", "ISO", None),
+    (r"^MIXER", "MIX", None),
+    (r"^(COAX|CPL_COAX)", "", "$Z_\\mathrm{tx}= 50$ Ω"),
+    (r"^(CPL_|TWP)", "", "1 m"),
+    (r"^FILTER_BP", "BP", "4–8 GHz"),
+    (r"^FILTER_HP", "HP", "4 GHz"),
+    (r"^FILTER_LP", "LP", "12 GHz"),
+    (r"^FILTER_IR", "IR", None),
+    (r"^FILTER_POWDER", "Cu powder", None),
+    (r"^FILTER_BLANK", "F", None, "inside"),
+    (r"^SPLITTER", "", None),
+    (r"^SP[\dD]T", "SW", None),
+    (r"^blank_box", "DUT", None, "inside"),
+]
+
+_GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)
+
+
+def _defaults(stem: str) -> tuple[str, str | None, bool] | None:
+    for pattern, name, value, *placement in TABLE:
+        if re.search(pattern, stem):
+            if stem.endswith("_LBL"):     # lettering is baked into the part
+                name = ""
+            return name, value, placement == ["inside"]
+    return None
+
+
+def _body_and_ports(path: Path):
+    """(body rect, ports, viewBox size) from the app's own renderer/parser."""
+    from PySide6.QtCore import QRectF
+    from PySide6.QtSvg import QSvgRenderer
+
+    from diagrammer.models.component_def import ComponentDef
+
+    cdef = ComponentDef.from_svg(path)
+    r = QSvgRenderer(str(path))
+    body = QRectF()
+    for layer in ("artwork", "leads", "leads-left", "leads-right",
+                  "leads-top", "leads-bottom", "upright"):
+        if r.elementExists(layer):
+            b = r.boundsOnElement(layer)
+            if r.transformForElement(layer) is not None:
+                b = r.transformForElement(layer).mapRect(b)
+            body = body.united(b) if not body.isNull() else b
+    if body.isNull():
+        body = QRectF(0, 0, cdef.width, cdef.height)
+    stretches = cdef.stretch_h or cdef.stretch_v
+    return body, cdef.ports, (cdef.width, cdef.height), stretches
+
+
+#: Preference order for the side a label goes on.
+SIDE_ORDER = ("top", "bottom", "right", "left")
+
+_OPPOSITE = {"top": "bottom", "bottom": "top", "left": "right", "right": "left"}
+
+
+def _pair(free: list[str]) -> list[str]:
+    """Sides for name and value: the first free side, then its opposite if
+    that is free too (so the two flank the body), else the next free one."""
+    first = free[0]
+    rest = [s for s in free if s != first]
+    second = _OPPOSITE[first] if _OPPOSITE[first] in rest else (rest[0] if rest else first)
+    return [first, second]
+
+
+def _anchor(side: str, body, ports) -> tuple[float, float, str]:
+    """Anchor and growth direction for a label on *side* of *body*. Beside a
+    part, the label sits level with its ports' midpoint (the body's middle
+    when there are none)."""
+    if side in ("left", "right"):
+        y = body.center().y()
+        if ports and all(abs(p.x - ports[0].x) < 2 for p in ports):
+            y = sum(p.y for p in ports) / len(ports)
+        x = body.right() + GAP if side == "right" else body.left() - GAP
+        return x, y, side
+    y = body.top() - GAP if side == "top" else body.bottom() + GAP
+    return body.center().x(), y, "up" if side == "top" else "down"
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.1f}".rstrip("0").rstrip(".")
+
+
+def slots_for(path: Path) -> str | None:
+    """The ``<g id="labels">`` block for *path*, or None for no slots."""
+    from xml.sax.saxutils import escape
+
+    d = _defaults(path.stem)
+    if d is None:
+        return None
+    name, value, inside = d
+    body, ports, (w, h), stretches = _body_and_ports(path)
+    # Sides with a port on them carry a lead; a label there would sit on it.
+    taken = set()
+    for p in ports:
+        if p.y < 2:
+            taken.add("top")
+        if p.y > h - 2:
+            taken.add("bottom")
+        if p.x < 2:
+            taken.add("left")
+        if p.x > w - 2:
+            taken.add("right")
+    free = [side for side in SIDE_ORDER if side not in taken] or list(SIDE_ORDER)
+    texts = [("name", name)] + ([("value", value)] if value is not None else [])
+    slots = []
+    sides = _pair(free)
+    for i, ((slot, text), side) in enumerate(zip(texts, sides)):
+        x, y, direction = _anchor(side, body, ports)
+        if i and side == sides[0]:
+            # Only one free side: stack the value a line further out.
+            if side == "top":
+                y -= LINE
+            else:
+                y += LINE         # below, or beside: the next line down
+        slots.append((slot, x, y, direction, text))
+    if inside:
+        c = body.center()
+        slots = [("name", c.x(), c.y(), "center", name)]
+    # A stretchable part's labels ride the middle of the stretched body.
+    extra = ' data-stretch="center"' if stretches else ""
+    lib = next((lb for lb in LABEL_SIZE if lb in path.parts), None)
+    if lib is not None:
+        extra += f' font-size="{_fmt(LABEL_SIZE[lib])}"'
+    lines = ['  <g id="labels">']
+    for slot, x, y, direction, text in slots:
+        lines.append(f'    <text id="label:{slot}" x="{_fmt(x)}" y="{_fmt(y)}" '
+                     f'data-dir="{direction}"{extra}>{escape(text)}</text>')
+    lines.append("  </g>")
+    return "\n".join(lines) + "\n"
+
+
+def rewrite(text: str, block: str | None) -> str:
+    """*text* with its labels group replaced by *block* (or removed)."""
+    text = _GROUP_RE.sub("", text)
+    if block is None:
+        return text
+    i = text.rindex("</svg>")
+    return text[:i] + block + text[i:]
+
+
+def main(argv: list[str]) -> int:
+    from PySide6.QtWidgets import QApplication
+    _app = QApplication.instance() or QApplication([])
+
+    check = "--check" in argv
+    stale: list[Path] = []
+    for lib in LIBRARIES:
+        for path in sorted((COMPONENTS / lib).rglob("*.svg")):
+            old = path.read_text(encoding="utf-8")
+            new = rewrite(old, slots_for(path))
+            if new != old:
+                stale.append(path)
+                if not check:
+                    path.write_text(new, encoding="utf-8")
+    for p in stale:
+        print(("stale  " if check else "wrote  ") + str(p.relative_to(ROOT)))
+    print(f"{len(stale)} file(s) {'out of date' if check else 'updated'}")
+    return 1 if (check and stale) else 0
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
+    sys.exit(main(sys.argv[1:]))

@@ -57,4 +57,8 @@
     <rect x="-0.1" class="st3" y="50" width="20.1" height="50"/>
     <rect class="st3" x="19.9" y="50" width="20.1" height="50"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="49.5" y="50" data-dir="right" font-size="10">V</text>
+    <text id="label:value" x="-9.7" y="50" data-dir="left" font-size="10">$V_{ac}$</text>
+  </g>
 </svg>

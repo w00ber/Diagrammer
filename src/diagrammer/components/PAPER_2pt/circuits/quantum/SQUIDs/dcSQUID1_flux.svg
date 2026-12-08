@@ -117,4 +117,8 @@
     <path class="st7" d="M40,23.1V0"/>
     <path class="st7" d="M40,100V77.9"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="82" y="50" data-dir="right" font-size="10">SQUID</text>
+    <text id="label:value" x="-1.8" y="50" data-dir="left" font-size="10">$\Phi$</text>
+  </g>
 </svg>

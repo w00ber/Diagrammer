@@ -73,4 +73,7 @@
       </g>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="100" y="4.6" data-dir="up" font-size="14">ISO</text>
+  </g>
 </svg>

@@ -62,4 +62,7 @@
     <rect class="st2" x="140" width="20" height="20"/>
     <rect class="st2" x="140" y="140" width="20" height="20"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="80" y="79.9" data-dir="center" data-stretch="center" font-size="10">DUT</text>
+  </g>
 </svg>

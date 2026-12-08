@@ -59,4 +59,8 @@
     <path class="st2" d="M13,118.3h-3.2V21.7h3.2v44.6c0,5.4,4.1,7.4,9.8,8.8l9.3,2c2.5.4,7.6,2.4,7.6,6.6v34.5H13Z"/>
     <rect class="st1" x="9.8" y="21.8" width="40.5" height="96.5"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="55.3" y="70" data-dir="right" font-size="10">HP</text>
+    <text id="label:value" x="4.8" y="70" data-dir="left" font-size="10">4 GHz</text>
+  </g>
 </svg>
