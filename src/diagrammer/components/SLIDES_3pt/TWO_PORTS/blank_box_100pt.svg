@@ -63,6 +63,6 @@
     <rect class="st1" x="80" y="80.2" width="20" height="20"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="50" y="-0.4" data-dir="up" data-stretch="center"></text>
+    <text id="label:name" x="50" y="50" data-dir="center" data-stretch="center">DUT</text>
   </g>
 </svg>

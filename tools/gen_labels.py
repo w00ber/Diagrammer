@@ -44,10 +44,11 @@ GAP = 4.0
 #: Line spacing when two labels share the only free side.
 LINE = 16.0
 
-#: (file-name pattern, name default, value default or None for no value slot).
+#: (file-name pattern, name default, value default or None for no value slot
+#: [, "inside"]). "inside" centres ``name`` in the body, for empty boxes.
 #: First match wins. Patterns match the file stem, case-sensitively.
 #: A part matching nothing gets no slots.
-TABLE: list[tuple[str, str, str | None]] = [
+TABLE: list[tuple] = [
     # LCR
     (r"^RES", "R", "50 Ω"),
     (r"^CAP", "C", "1 pF"),
@@ -85,18 +86,18 @@ TABLE: list[tuple[str, str, str | None]] = [
     (r"^FILTER_BLANK", "F", None),
     (r"^SPLITTER", "", None),
     (r"^SP[\dD]T", "SW", None),
-    (r"^blank_box", "", None),
+    (r"^blank_box", "DUT", None, "inside"),
 ]
 
 _GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)
 
 
-def _defaults(stem: str) -> tuple[str, str | None] | None:
-    for pattern, name, value in TABLE:
+def _defaults(stem: str) -> tuple[str, str | None, bool] | None:
+    for pattern, name, value, *placement in TABLE:
         if re.search(pattern, stem):
             if stem.endswith("_LBL"):     # lettering is baked into the part
                 name = ""
-            return name, value
+            return name, value, placement == ["inside"]
     return None
 
 
@@ -163,7 +164,7 @@ def slots_for(path: Path) -> str | None:
     d = _defaults(path.stem)
     if d is None:
         return None
-    name, value = d
+    name, value, inside = d
     body, ports, (w, h), stretches = _body_and_ports(path)
     # Sides with a port on them carry a lead; a label there would sit on it.
     taken = set()
@@ -189,6 +190,9 @@ def slots_for(path: Path) -> str | None:
             else:
                 y += LINE         # below, or beside: the next line down
         slots.append((slot, x, y, direction, text))
+    if inside:
+        c = body.center()
+        slots = [("name", c.x(), c.y(), "center", name)]
     # A stretchable part's labels ride the middle of the stretched body.
     extra = ' data-stretch="center"' if stretches else ""
     lines = ['  <g id="labels">']
