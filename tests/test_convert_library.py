@@ -111,10 +111,9 @@ def test_shipped_twins_agree():
     assert [t for t in got if t.finding.severity == "error"] == []
     no_twin = Counter(t.path.relative_to(COMPONENTS).parts[0] for t in got
                       if t.finding.check_id == "no-twin")
-    assert no_twin == {"PAPER_2pt": 4, "SLIDES_3pt": 1}
+    assert no_twin == {"SLIDES_3pt": 1}
     names = sorted(t.path.stem for t in got)
-    assert names == ["COAX1_FAT_LCUT", "COAX1_FAT_RCUT", "COAX1_MED_LCUT",
-                     "COAX1_MED_RCUT", "COAX_ELBOW1_MED"]
+    assert names == ["COAX_ELBOW1_MED"]
 
 
 def _pair(tmp_path, paper_rel, slides_rel, edit):
@@ -183,7 +182,7 @@ def test_twin_check_runs_without_pyside6():
     out = subprocess.run([sys.executable, "-c", script],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "5"
+    assert out.stdout.strip() == "1"
 
 
 # ==========================================================================
@@ -291,7 +290,7 @@ def test_swap_is_refused_when_a_wired_port_is_missing(d):
 
 def test_a_part_without_a_twin_cannot_swap(d):
     from diagrammer.wirecheck.scene import swap_to_twin
-    key = "PAPER_2pt/circuits/µwave/coax and twp/COAX1_FAT_LCUT"
+    key = "SLIDES_3pt/circuits/µwave/coax and twp/COAX_ELBOW1_MED"
     d.add(key, (0, 0), id="X")
     n = d.undo_stack.count()
     assert not swap_to_twin(d.scene, _part(d, "X"))
@@ -303,7 +302,7 @@ def test_context_menu_offers_the_swap(d):
 
     from diagrammer.canvas.view import DiagramView
     d.add(PAPER_CAP, (0, 0), anchor="top", id="A")
-    d.add("PAPER_2pt/circuits/µwave/coax and twp/COAX1_FAT_LCUT", (300, 0),
+    d.add("SLIDES_3pt/circuits/µwave/coax and twp/COAX_ELBOW1_MED", (300, 0),
           id="X")
     view = DiagramView(d.scene)
     menu = QMenu()

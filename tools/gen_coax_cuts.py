@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the cut-end coax symbols COAX1_{FAT,MED}_{LCUT,RCUT} (PAPER_2pt).
+"""Generate the cut-end coax symbols COAX1_{FAT,MED}_{LCUT,RCUT}.
 
-A cut coax is the plain COAX1_FAT / COAX1_MED cylinder with one end broken off
+They ship as twins in PAPER_2pt (2 px leads) and SLIDES_3pt (3 px leads), each
+drawn from that library's own COAX1_FAT / COAX1_MED. A cut coax is that
+plain cylinder with one end broken off
 along an S-shaped wave, the usual "continues indefinitely" mark:
 
     LCUT  left end is the cut, the face and port stay on the right
@@ -27,14 +29,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-OUT = Path("src/diagrammer/components/PAPER_2pt/circuits/µwave/coax and twp")
+COMPONENTS = Path("src/diagrammer/components")
+SUBDIR = "circuits/µwave/coax and twp"
+LIBRARIES = {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}   # lead width
 
 # --- wave ------------------------------------------------------------------
 WAVE_AMP_FRAC = 0.065   # half peak-to-peak swing, as a fraction of body height
 WAVE_HANDLE = 0.5       # control-point reach, as a fraction of the half period
 WAVE_PHASE = -1         # -1: the wave first bulges left (toward -x) below the top
 
-# --- per-size geometry, copied from COAX1_FAT.svg / COAX1_MED.svg ----------
+# --- per-size geometry, copied from PAPER_2pt COAX1_FAT.svg / COAX1_MED.svg --
 SIZES = {
     "FAT": dict(
         top=1.3, bot=38.7, stroke=1.6,
@@ -63,6 +67,18 @@ SIZES = {
         lead_right="M40 20 L34.3 20",
         lead_left="M2 20 L0 20",
         lcut_x=9.75, rcut_x=24.85,
+    ),
+}
+
+# Where a library's own COAX1_<size>.svg differs from the PAPER_2pt drawing.
+LIBRARY_OVERRIDES = {
+    ("SLIDES_3pt", "FAT"): dict(lead_left="M1 20 L0 20"),
+    ("SLIDES_3pt", "MED"): dict(
+        stroke=1.6,
+        cap_x=8.5,
+        cap="C4.7 6.4 1.5 12.5 1.5 20 S4.6 33.6 8.5 33.6",
+        lead_left="M0.5 20 L0 20",
+        lead_right="M40 20 L33.2 20",
     ),
 }
 
@@ -175,7 +191,7 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
     <line id="stretch:v" fill="none" stroke="#cc0033" stroke-width="0.9" stroke-miterlimit="10" x1="20" y1="0" x2="20" y2="40"/>
   </g>
   <g id="leads">
-    <path d="{lead}" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="{lead}" fill="none" stroke="#000000" stroke-width="{lead_w}" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
 """
@@ -192,8 +208,8 @@ def band(chain, y, w, x_end, cut_on_left):
             f"L{pt(b)} {curves(rev(seg))} Z")
 
 
-def build(size, cut):
-    g = SIZES[size]
+def build(library, size, cut):
+    g = {**SIZES[size], **LIBRARY_OVERRIDES.get((library, size), {})}
     top, bot, w = g["top"], g["bot"], g["stroke"]
     stroke = f'fill="none" stroke="#000000" stroke-width="{num(w)}" stroke-linejoin="round"'
     fill_black = 'fill="#000000"'
@@ -226,17 +242,20 @@ def build(size, cut):
         port, port_x, lead = "left", 0, g["lead_left"]
     name = f"COAX1_{size}_{cut}.svg"
     return name, TEMPLATE.format(name=name, guide=GUIDE, port=port, port_x=port_x,
-                                 artwork="\n".join(art), lead=lead)
+                                 artwork="\n".join(art), lead=lead,
+                                 lead_w=num(LIBRARIES[library]))
 
 
-def main(out: Path = OUT):
-    for size in SIZES:
-        for cut in ("LCUT", "RCUT"):
-            name, text = build(size, cut)
-            (out / name).write_text(text, encoding="utf-8")
-            print("wrote", out / name)
+def main(root: Path = COMPONENTS):
+    for library in LIBRARIES:
+        out = root / library / SUBDIR
+        for size in SIZES:
+            for cut in ("LCUT", "RCUT"):
+                name, text = build(library, size, cut)
+                (out / name).write_text(text, encoding="utf-8")
+                print("wrote", out / name)
 
 
 if __name__ == "__main__":
     import sys
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else OUT)
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else COMPONENTS)
