@@ -49,6 +49,6 @@
     <circle id="port:6" class="st0" cx="100" cy="220" r="3"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="50" y="5" data-dir="up">SW</text>
+    <text id="label:name" x="50" y="5" data-dir="up" font-size="14">SW</text>
   </g>
 </svg>

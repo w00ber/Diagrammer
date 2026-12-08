@@ -69,7 +69,7 @@
     <circle id="port:21" class="st6" cx="156.6" cy="80" r="3"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="100" y="-1.4" data-dir="up">DC</text>
-    <text id="label:value" x="100" y="-17.4" data-dir="up">−20 dB</text>
+    <text id="label:name" x="100" y="-1.4" data-dir="up" font-size="14">DC</text>
+    <text id="label:value" x="100" y="-17.4" data-dir="up" font-size="14">−20 dB</text>
   </g>
 </svg>

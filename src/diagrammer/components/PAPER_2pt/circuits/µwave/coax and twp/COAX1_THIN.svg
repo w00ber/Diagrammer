@@ -87,7 +87,7 @@
     </g>
   </g>
   <g id="labels">
-    <text id="label:name" x="15" y="8" data-dir="up" data-stretch="center"></text>
-    <text id="label:value" x="15" y="32" data-dir="down" data-stretch="center">1 m</text>
+    <text id="label:name" x="15" y="8" data-dir="up" data-stretch="center" font-size="10"></text>
+    <text id="label:value" x="15" y="32" data-dir="down" data-stretch="center" font-size="10">$Z_\mathrm{tx}= 50$ Ω</text>
   </g>
 </svg>

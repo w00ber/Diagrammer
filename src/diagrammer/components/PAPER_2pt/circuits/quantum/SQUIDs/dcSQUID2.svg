@@ -47,7 +47,7 @@
     <circle id="port:bottom" class="st0" cx="40" cy="100" r="3"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="80.7" y="50" data-dir="right">SQUID</text>
-    <text id="label:value" x="-0.9" y="50" data-dir="left">$\Phi$</text>
+    <text id="label:name" x="80.7" y="50" data-dir="right" font-size="10">SQUID</text>
+    <text id="label:value" x="-0.9" y="50" data-dir="left" font-size="10">$\Phi$</text>
   </g>
 </svg>

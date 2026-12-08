@@ -61,7 +61,7 @@
     <rect class="st0" x="25.2" y="21.5" width="29.9" height="17.6"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="60.4" y="30" data-dir="right">J</text>
-    <text id="label:value" x="19.8" y="30" data-dir="left">$L_J$</text>
+    <text id="label:name" x="60.4" y="30" data-dir="right" font-size="14">J</text>
+    <text id="label:value" x="19.8" y="30" data-dir="left" font-size="14">$L_J$</text>
   </g>
 </svg>

@@ -147,6 +147,6 @@
     </g>
   </g>
   <g id="labels">
-    <text id="label:name" x="55.7" y="70" data-dir="right">Cu powder</text>
+    <text id="label:name" x="55.7" y="70" data-dir="right" font-size="14">Cu powder</text>
   </g>
 </svg>

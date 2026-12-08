@@ -90,6 +90,6 @@
     </g>
   </g>
   <g id="labels">
-    <text id="label:name" x="80" y="16.1" data-dir="up">CIRC</text>
+    <text id="label:name" x="80" y="16.1" data-dir="up" font-size="14">CIRC</text>
   </g>
 </svg>

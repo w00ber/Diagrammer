@@ -80,7 +80,7 @@
     <line class="st1" x1="40" y1="20" x2="34.3" y2="20"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="20" y="1.9" data-dir="up" data-stretch="center"></text>
-    <text id="label:value" x="20" y="38.1" data-dir="down" data-stretch="center">1 m</text>
+    <text id="label:name" x="20" y="1.9" data-dir="up" data-stretch="center" font-size="10"></text>
+    <text id="label:value" x="20" y="38.1" data-dir="down" data-stretch="center" font-size="10">$Z_\mathrm{tx}= 50$ Ω</text>
   </g>
 </svg>

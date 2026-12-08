@@ -58,7 +58,7 @@
     </g>
   </g>
   <g id="labels">
-    <text id="label:name" x="94.7" y="50" data-dir="right">SQUID</text>
-    <text id="label:value" x="20.6" y="50" data-dir="left">$\Phi$</text>
+    <text id="label:name" x="94.7" y="50" data-dir="right" font-size="10">SQUID</text>
+    <text id="label:value" x="20.6" y="50" data-dir="left" font-size="10">$\Phi$</text>
   </g>
 </svg>

@@ -44,6 +44,10 @@ GAP = 4.0
 #: Line spacing when two labels share the only free side.
 LINE = 16.0
 
+#: Default label size per library (font-size on each slot). The user can
+#: override it per label in the Properties panel.
+LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
+
 #: (file-name pattern, name default, value default or None for no value slot
 #: [, "inside"]). "inside" centres ``name`` in the body, for empty boxes.
 #: First match wins. Patterns match the file stem, case-sensitively.
@@ -77,13 +81,14 @@ TABLE: list[tuple] = [
     (r"^(DUT|QPU)_BOX", "", None),
     (r"^ISOLATOR", "ISO", None),
     (r"^MIXER", "MIX", None),
-    (r"^(COAX|CPL_|TWP)", "", "1 m"),
+    (r"^(COAX|CPL_COAX)", "", "$Z_\\mathrm{tx}= 50$ Ω"),
+    (r"^(CPL_|TWP)", "", "1 m"),
     (r"^FILTER_BP", "BP", "4–8 GHz"),
     (r"^FILTER_HP", "HP", "4 GHz"),
     (r"^FILTER_LP", "LP", "12 GHz"),
     (r"^FILTER_IR", "IR", None),
     (r"^FILTER_POWDER", "Cu powder", None),
-    (r"^FILTER_BLANK", "F", None),
+    (r"^FILTER_BLANK", "F", None, "inside"),
     (r"^SPLITTER", "", None),
     (r"^SP[\dD]T", "SW", None),
     (r"^blank_box", "DUT", None, "inside"),
@@ -195,6 +200,9 @@ def slots_for(path: Path) -> str | None:
         slots = [("name", c.x(), c.y(), "center", name)]
     # A stretchable part's labels ride the middle of the stretched body.
     extra = ' data-stretch="center"' if stretches else ""
+    lib = next((lb for lb in LABEL_SIZE if lb in path.parts), None)
+    if lib is not None:
+        extra += f' font-size="{_fmt(LABEL_SIZE[lib])}"'
     lines = ['  <g id="labels">']
     for slot, x, y, direction, text in slots:
         lines.append(f'    <text id="label:{slot}" x="{_fmt(x)}" y="{_fmt(y)}" '

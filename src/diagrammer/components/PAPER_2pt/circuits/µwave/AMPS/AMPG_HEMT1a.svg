@@ -50,7 +50,7 @@
     <path d="M100.8,25.3l2.2,1.2c.3.2.6.3.9.5l3.3,1.7.8-1.6-14.8-7.9-.8,1.6,3.3,1.7c.3.2.6.3.9.4l2.2,1.2-8.1,15.2,2.2,1.2,8.1-15.2"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="60" y="-0.4" data-dir="up"></text>
-    <text id="label:value" x="60" y="100.4" data-dir="down">G = 20 dB</text>
+    <text id="label:name" x="60" y="-0.4" data-dir="up" font-size="10"></text>
+    <text id="label:value" x="60" y="100.4" data-dir="down" font-size="10">G = 20 dB</text>
   </g>
 </svg>

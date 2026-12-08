@@ -44,7 +44,7 @@
     <line class="st1" x1="101.9" y1="50" x2="120" y2="50"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="60" y="-0.4" data-dir="up">AMP</text>
-    <text id="label:value" x="60" y="100.4" data-dir="down">G = 20 dB</text>
+    <text id="label:name" x="60" y="-0.4" data-dir="up" font-size="10">AMP</text>
+    <text id="label:value" x="60" y="100.4" data-dir="down" font-size="10">G = 20 dB</text>
   </g>
 </svg>

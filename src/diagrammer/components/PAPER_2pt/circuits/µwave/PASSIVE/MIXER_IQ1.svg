@@ -58,6 +58,6 @@
     <circle id="port:q" class="st0" cx="60" cy="120" r="3"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="60" y="-5" data-dir="up">MIX</text>
+    <text id="label:name" x="60" y="-5" data-dir="up" font-size="10">MIX</text>
   </g>
 </svg>

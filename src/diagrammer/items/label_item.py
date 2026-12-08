@@ -58,13 +58,18 @@ KNOCKOUT_PAD = 1.5
 
 @dataclass(frozen=True)
 class LabelState:
-    """Per-instance state of one label slot. ``text`` None = the default."""
+    """Per-instance state of one label slot. ``text`` / ``size`` None = the
+    slot's default (the SVG's text and font-size)."""
 
     shown: bool = False
     text: str | None = None
     offset_x: float = 0.0
     offset_y: float = 0.0
     knockout: bool = False
+    size: float | None = None
+    #: Degrees, counter-clockwise as read on the page (or in the part's
+    #: frame when keep-upright is off). Kept in [0, 360).
+    rotation: float = 0.0
 
     def is_default(self) -> bool:
         return self == LabelState()
@@ -77,6 +82,10 @@ class LabelState:
             d["offset"] = [self.offset_x, self.offset_y]
         if self.knockout:
             d["knockout"] = True
+        if self.size is not None:
+            d["size"] = self.size
+        if self.rotation:
+            d["rotation"] = self.rotation
         return d
 
     @classmethod
@@ -89,6 +98,8 @@ class LabelState:
             offset_x=float(off[0]),
             offset_y=float(off[1]),
             knockout=bool(d.get("knockout", False)),
+            size=float(d["size"]) if d.get("size") else None,
+            rotation=float(d.get("rotation", 0.0)) % 360.0,
         )
 
 
@@ -143,6 +154,7 @@ class ComponentLabelItem(QGraphicsTextItem):
             family = label_def.font_family
         if label_def.font_size:
             size = label_def.font_size
+        self._default_size = size
         font = QFont(family)
         font.setPointSizeF(size)
         self.setFont(font)
@@ -181,10 +193,25 @@ class ComponentLabelItem(QGraphicsTextItem):
     def is_editing(self) -> bool:
         return self._editing
 
+    @property
+    def default_size(self) -> float:
+        """The slot's size: the SVG's font-size, else the annotation default."""
+        return self._default_size
+
+    @property
+    def size(self) -> float:
+        """The size shown: the instance's override, or the default."""
+        return self._state.size if self._state.size is not None else self._default_size
+
     def set_state(self, state: LabelState) -> None:
         text_changed = (state.text != self._state.text)
+        size_changed = (state.size != self._state.size)
         self._state = state
-        if text_changed and not self._editing:
+        if size_changed:
+            font = self.font()
+            font.setPointSizeF(self.size)
+            self.setFont(font)
+        if (text_changed or size_changed) and not self._editing:
             self._set_display_text()
         self.refresh()
 
@@ -227,10 +254,13 @@ class ComponentLabelItem(QGraphicsTextItem):
             direction = (screen.x(), screen.y())
         else:
             direction = d
-        r = self._text_rect()
+        # Turn the text first, then align the turned box, so a rotated label
+        # beside a part still sits clear of it rather than swinging into it.
+        rot = QTransform().rotate(-self._state.rotation)
+        r = rot.mapRect(self._text_rect())
         a = align_point(direction, r.width(), r.height())
         a += r.topLeft()
-        t = QTransform.fromTranslate(-a.x(), -a.y())
+        t = rot * QTransform.fromTranslate(-a.x(), -a.y())
         if upright:
             inv, ok = linear.inverted()
             if ok:

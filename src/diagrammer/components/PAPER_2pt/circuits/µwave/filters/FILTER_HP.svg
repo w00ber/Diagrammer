@@ -60,7 +60,7 @@
     <rect class="st1" x="9.8" y="21.8" width="40.5" height="96.5"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="55.3" y="70" data-dir="right">HP</text>
-    <text id="label:value" x="4.8" y="70" data-dir="left">4 GHz</text>
+    <text id="label:name" x="55.3" y="70" data-dir="right" font-size="10">HP</text>
+    <text id="label:value" x="4.8" y="70" data-dir="left" font-size="10">4 GHz</text>
   </g>
 </svg>

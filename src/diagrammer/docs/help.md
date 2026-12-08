@@ -117,6 +117,11 @@ Some parts carry optional labels, such as a designator (`R`) and a value
   as in annotations.
 - **Drag a label** to move it. It keeps that place relative to the part when
   you rotate or flip it. **Labels ▸ Reset Label Positions** puts it back.
+- **Size**: each library sets a default (10 pt in PAPER, 14 pt in SLIDES).
+  The *pt* field in the Properties panel overrides it for one label; set it
+  back to the default to follow the library again.
+- **Rotate** a label 90° at a time with the *⟲* button in the Properties
+  panel, or right-click the label ▸ Rotate Label 90°.
 - **Knockout** (the *KO* box, or right-click the label) paints the canvas
   colour behind the text, so a wire routed through the label stops short of
   the text instead of striking through it.

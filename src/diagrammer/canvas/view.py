@@ -2376,6 +2376,11 @@ class DiagramView(QGraphicsView):
             ko_act.toggled.connect(
                 lambda on, c=comp, n=clicked_label.name:
                 change_label(c, n, "Label Knockout", knockout=on))
+            rot_act = menu.addAction("Rotate Label 90\u00b0")
+            rot_act.triggered.connect(
+                lambda _c=False, c=comp, lb=clicked_label: change_label(
+                    c, lb.name, "Rotate Label",
+                    rotation=(lb.state.rotation + 90.0) % 360.0))
         sub = menu.addMenu("Labels")
         for name, label in comp.labels.items():
             text = label.text or name

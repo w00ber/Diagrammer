@@ -17,6 +17,6 @@
     <path d="M10,8.5c.8,0,1.5.7,1.5,1.5s-.7,1.5-1.5,1.5-1.5-.7-1.5-1.5.7-1.5,1.5-1.5M10,8c-1.1,0-2,.9-2,2s.9,2,2,2,2-.9,2-2-.9-2-2-2h0Z"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="10" y="4" data-dir="up">IN</text>
+    <text id="label:name" x="10" y="4" data-dir="up" font-size="10">IN</text>
   </g>
 </svg>

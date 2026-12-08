@@ -395,3 +395,88 @@ def test_hidden_labels_do_not_pad_the_export_bounds(scene):
     assert scene.itemsBoundingRect().left() < bare.left()
     scene.undo_stack.undo()
     assert scene.itemsBoundingRect() == bare
+
+
+# -- Label size: per-library default, per-label override -------------------
+
+@pytest.mark.parametrize("lib, size", [("PAPER_2pt", 10.0), ("SLIDES_3pt", 14.0)])
+def test_generated_slots_carry_the_library_label_size(scene, lib, size):
+    item = _place(scene, COMPONENTS / lib / "circuits/LCR/RES1.svg")
+    for label in item.labels.values():
+        assert label.default_size == size
+        assert label.font().pointSizeF() == size
+
+
+def test_size_override_is_undoable_and_round_trips(scene, tmp_path):
+    item = _place(scene)
+    label = item.labels["value"]
+    before = label._text_rect().height()
+    change_label(item, "value", title="Label Size", shown=True, size=18.0)
+    assert label.size == 18.0
+    assert label.font().pointSizeF() == 18.0
+    assert label._text_rect().height() > before
+
+    out = tmp_path / "size.dgm"
+    DiagramSerializer.save(scene, out)
+    data = json.loads(out.read_text())
+    assert data["components"][0]["labels"]["value"]["size"] == 18.0
+    fresh = DiagramScene(library=ComponentLibrary())
+    DiagramSerializer.load(fresh, out)
+    [loaded] = [i for i in fresh.items() if isinstance(i, ComponentItem)]
+    assert loaded.labels["value"].font().pointSizeF() == 18.0
+
+    scene.undo_stack.undo()
+    assert label.size == label.default_size == 10.0
+    assert label.font().pointSizeF() == 10.0
+
+
+def test_default_size_is_not_written_to_the_file():
+    assert "size" not in LabelState(shown=True).to_dict()
+    assert LabelState.from_dict({"shown": True}).size is None
+
+
+# -- Label rotation ----------------------------------------------------------
+
+@pytest.mark.parametrize("part_rotation", [0, 90])
+def test_rotated_label_reads_bottom_to_top_and_stays_clear(scene, part_rotation):
+    item = _place(scene)
+    item.rotate_by(part_rotation)
+    change_label(item, "name", shown=True, rotation=90.0)
+    label = item.labels["name"]
+    t = label.sceneTransform()
+    # Text x axis points up the page, whatever the part's own rotation.
+    assert t.m11() == pytest.approx(0, abs=1e-9)
+    assert t.m12() == pytest.approx(-1)
+    assert not _scene_rect(label).intersects(_body(item))
+    scene.undo_stack.undo()
+    assert label.sceneTransform().m11() == pytest.approx(1)
+
+
+def test_centred_label_rotates_about_its_anchor(scene):
+    item = _place(scene, PROCESS)
+    change_label(item, "title", shown=True)
+    label = item.labels["title"]
+    before = _scene_rect(label).center()
+    change_label(item, "title", rotation=90.0)
+    after = _scene_rect(label)
+    assert after.center().x() == pytest.approx(before.x(), abs=0.5)
+    assert after.center().y() == pytest.approx(before.y(), abs=0.5)
+    assert after.height() > after.width()
+
+
+def test_rotation_round_trips_and_is_omitted_when_zero():
+    assert "rotation" not in LabelState(shown=True).to_dict()
+    st = LabelState(shown=True, rotation=270.0)
+    assert LabelState.from_dict(st.to_dict()) == st
+    assert LabelState.from_dict({"rotation": 450}).rotation == 90.0
+
+
+def test_blank_filter_box_labels_its_middle(scene):
+    path = COMPONENTS / "PAPER_2pt/circuits/µwave/filters/FILTER_BLANK0.svg"
+    item = _place(scene, path)
+    change_label(item, "name", shown=True)
+    box = item.mapRectToScene(QRectF(0, 0, item.component_def.width,
+                                     item.component_def.height))
+    c = _scene_rect(item.labels["name"]).center()
+    assert c.x() == pytest.approx(box.center().x(), abs=1.0)
+    assert c.y() == pytest.approx(box.center().y(), abs=1.0)

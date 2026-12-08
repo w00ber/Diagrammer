@@ -393,9 +393,22 @@ class PropertiesPanel(QDockWidget):
             edit = QLineEdit(label.text)
             edit.setPlaceholderText(label.label_def.default_text or name)
             edit.setToolTip("Label text; $...$ for math")
+            size = QDoubleSpinBox()
+            size.setRange(4.0, 72.0)
+            size.setSingleStep(1.0)
+            size.setDecimals(1)
+            size.setSuffix(" pt")
+            size.setValue(label.size)
+            size.setKeyboardTracking(False)
+            size.setToolTip(
+                f"Label size on this part (library default "
+                f"{label.default_size:g} pt; set it back to that to follow "
+                f"the library again)")
             knock = QCheckBox("KO")
             knock.setChecked(st.knockout)
             knock.setToolTip("Knockout: hide wires that pass behind the label")
+            turn = QPushButton("\u27f2")
+            turn.setToolTip(f"Rotate the label 90\u00b0 (now {st.rotation:g}\u00b0)")
             # Not "Reset": that names the lead rows' button above.
             reset = QPushButton("\u21ba")
             reset.setToolTip("Put the label back at its default position")
@@ -403,8 +416,10 @@ class PropertiesPanel(QDockWidget):
             lay.addWidget(show)
             lay.addSpacing(6)       # macOS draws the box flush to its edge
             lay.addWidget(edit, 1)
+            lay.addWidget(size)
             lay.addSpacing(6)
             lay.addWidget(knock)
+            lay.addWidget(turn)
             lay.addWidget(reset)
             show.toggled.connect(
                 lambda on, it=item, n=name: change_label(
@@ -412,15 +427,30 @@ class PropertiesPanel(QDockWidget):
             edit.editingFinished.connect(
                 lambda it=item, n=name, e=edit, b=show: self._edit_label_text(
                     it, n, e.text(), b))
+            size.valueChanged.connect(
+                lambda v, it=item, n=name: change_label(
+                    it, n, "Label Size",
+                    size=None if abs(v - it.labels[n].default_size) < 1e-6 else float(v)))
             knock.toggled.connect(
                 lambda on, it=item, n=name: change_label(
                     it, n, "Label Knockout", knockout=on))
+            turn.clicked.connect(
+                lambda _c=False, it=item, n=name, b=turn: self._turn_label(it, n, b))
             reset.clicked.connect(
                 lambda _c=False, it=item, n=name, b=reset: (
                     change_label(it, n, "Reset Label Position",
                                  offset_x=0.0, offset_y=0.0),
                     b.setEnabled(False)))
             self._form.addRow(name, row)
+
+    def _turn_label(self, item, name, button) -> None:
+        from diagrammer.commands.label_command import change_label
+        label = item.labels.get(name)
+        if label is None:
+            return
+        angle = (label.state.rotation + 90.0) % 360.0
+        change_label(item, name, "Rotate Label", rotation=angle)
+        button.setToolTip(f"Rotate the label 90\u00b0 (now {angle:g}\u00b0)")
 
     def _edit_label_text(self, item, name, text, show_box) -> None:
         """Typing new text implies the user wants to see it."""

@@ -89,6 +89,6 @@
     <circle class="st1" cx="80.3" cy="64.9" r="28.1"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="80" y="17" data-dir="up">CIRC</text>
+    <text id="label:name" x="80" y="17" data-dir="up" font-size="10">CIRC</text>
   </g>
 </svg>

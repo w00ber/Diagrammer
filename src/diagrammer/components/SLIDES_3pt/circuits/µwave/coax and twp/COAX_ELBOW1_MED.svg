@@ -63,7 +63,7 @@
   <rect class="st5" x="6.5" y="-7.4" width="13.5" height="7.4"/>
   <rect class="st5" x="20" y="-7.4" width="13.5" height="7.4"/>
   <g id="labels">
-    <text id="label:name" x="43.2" y="58.4" data-dir="down"></text>
-    <text id="label:value" x="1.7" y="26.8" data-dir="left">1 m</text>
+    <text id="label:name" x="43.2" y="58.4" data-dir="down" font-size="14"></text>
+    <text id="label:value" x="1.7" y="26.8" data-dir="left" font-size="14">$Z_\mathrm{tx}= 50$ Ω</text>
   </g>
 </svg>

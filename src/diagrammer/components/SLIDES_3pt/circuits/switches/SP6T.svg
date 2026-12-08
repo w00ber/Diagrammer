@@ -67,6 +67,6 @@
     <line id="com" class="st2" x1="19.7" y1="80" y2="80"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="40" y="2.3" data-dir="up">SW</text>
+    <text id="label:name" x="40" y="2.3" data-dir="up" font-size="14">SW</text>
   </g>
 </svg>

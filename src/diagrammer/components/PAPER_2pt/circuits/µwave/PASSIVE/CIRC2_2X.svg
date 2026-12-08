@@ -78,6 +78,6 @@
     <polygon points="39.2 28.9 51.5 26.3 47.7 38.2 39.2 28.9"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="90" y="2.9" data-dir="up">CIRC</text>
+    <text id="label:name" x="90" y="2.9" data-dir="up" font-size="10">CIRC</text>
   </g>
 </svg>

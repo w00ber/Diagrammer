@@ -58,7 +58,7 @@
     <line class="st1" x1="26" y1="30.3" x2="54.2" y2="30.3"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="45.5" y="30" data-dir="right">QPS</text>
-    <text id="label:value" x="34.5" y="30" data-dir="left">$E_S$</text>
+    <text id="label:name" x="45.5" y="30" data-dir="right" font-size="14">QPS</text>
+    <text id="label:value" x="34.5" y="30" data-dir="left" font-size="14">$E_S$</text>
   </g>
 </svg>
