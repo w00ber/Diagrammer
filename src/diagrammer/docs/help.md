@@ -392,6 +392,13 @@ that has a twin is swapped, in one undo step. The status bar says how many
 were converted and names any part left as it was for want of a twin; if any
 wiring findings remain, the Check Wiring panel opens with them.
 
+The library panel follows the conversion: the library you converted to is
+shown and its twin hidden, so new parts come in at the diagram's weight.
+Folders you had hidden in one library stay hidden in the other, and every
+other library keeps its setting. Turn this off under **Settings → Library →
+Switch the library panel to the target library on Convert Diagram to
+Library**.
+
 ### Lead overrides
 
 Select a part and the Properties panel lists its **Leads**: one row per port,
