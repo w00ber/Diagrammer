@@ -249,18 +249,62 @@ Edge detection tolerance: 2 pt from the viewBox edge.
 
 **Recommendation:** Always define at least one port, even for simple shapes. Ports control snap-to-grid alignment and connection behavior.
 
-### `labels` — Label Placeholders
+### `labels` — Optional Labels
 
-Defines positions where text labels can be placed on the component.
+> **Status: proposed, not yet implemented.** This section is the agreed design
+> (tracked in issue #56). Today the app parses `label:*` names and
+> positions and does nothing else with them.
+
+A label is a piece of editable text the *user* may switch on for a placed part:
+a designator such as `R`, a value such as `50 Ω`, a short note. Labels are
+optional and **off by default**. That is the difference from `upright`
+lettering, which is part of the drawing and always shows.
 
 ```xml
 <g id="labels">
-  <text id="label:value" x="50" y="15"/>
-  <text id="label:name"  x="50" y="45"/>
+  <text id="label:name"  class="lbl" x="50" y="-6"  data-dir="up">R</text>
+  <text id="label:value" class="lbl" x="50" y="26"  data-dir="down">50 Ω</text>
 </g>
 ```
 
-**Label naming:** `id="label:{name}"` where `{name}` identifies the label type.
+Each `<text>` child is one **slot**:
+
+| Declares | How | Notes |
+| -------- | --- | ----- |
+| Slot name | `id="label:{name}"` | Use `name` (designator), `value`, or `note` where they fit, so the app, the MCP server and wirecheck can rely on them. Other names are allowed. |
+| Anchor | `x`, `y` | In viewBox coordinates, like a port. |
+| Default text | element text content | What the label reads when the user first turns it on. May contain `$…$` math. Empty is allowed. |
+| Growth direction | `data-dir` = `up` / `down` / `left` / `right` / `center` | Which way the text extends from the anchor. Default `center`. See *Rotation* below. |
+| Style | `class` from the file's `<style>` | Size and weight come from the library, so a SLIDES label is larger than a PAPER one. Font family defaults to the app settings. |
+| Stretch rule | `data-stretch` = `follow` / `center` | `follow` (default): the anchor moves by the same break-line rule as a port. `center`: the anchor tracks the middle of the stretched body, for a centred title on a flowchart box or a tiled inductor. |
+
+The layer stays hidden when the SVG renders; the app draws labels itself as
+live text so they can be edited and dragged.
+
+**Per instance** the `.dgm` stores, for each slot the user has touched: whether
+it is shown, its text, and an optional drag offset. The offset is kept in the
+part's *local* frame, so a nudged label still travels with the part when it is
+rotated or flipped. Every change is an undo command.
+
+**User interaction**
+
+- Show or hide a slot from the part's context menu or the properties panel.
+- Edit the text in the properties panel, or by double-clicking the label on
+  the canvas.
+- Drag a label away from its default position; *Reset label position* puts it
+  back.
+- A document-wide toggle hides every label without forgetting which ones were
+  on.
+
+**Rotation.** With the *Keep labels upright* setting on (the default), a label
+is compensated the way `upright` glyphs are: its anchor follows the part, the
+text stays readable, and the growth direction rotates with the part. A label
+that grows `right` of a vertical resistor grows `down` once the resistor is
+laid horizontal, so it is never stranded off to one side. With the setting off,
+the label rotates and mirrors rigidly with the part.
+
+**No auto-numbering.** `name` carries whatever default the author wrote; the
+app does not number designators (`R1`, `R2`, …). That may come later.
 
 ### `stretch` — Stretch Axes (optional override)
 
@@ -394,8 +438,10 @@ of the problem:
   leaves it alone. Get the clearance right as well, or the knockout will punch a
   gap in the component's own lead.
 
-This is for lettering that is part of the drawing. It is not the `labels` layer,
-which is a separate (currently unimplemented) hook for editable placeholders.
+This is for lettering that is part of the drawing, so it always shows. The
+`labels` layer is the optional counterpart the user switches on per part. The
+plan is for `upright` lettering to become editable too (override the text on
+one instance) while staying always on; see issue #56.
 
 > The `_LBL` filter components predate this and bake their lettering directly
 > into `artwork`, so they still mirror when flipped. Moving them into an

@@ -595,7 +595,7 @@ Key layers in a component SVG:
 - `artwork` — the visual body
 - `leads` — connection stems (dynamically shortened for rounded corners)
 - `ports` — connection points
-- `labels` — text placeholders (reserved for future use)
+- `labels` — optional per-part labels (designed, not yet implemented; issue #56)
 - `stretch` — break lines for stretchable components
 - `tile` — repeating stretch content
 - `snap` — snap anchor for decorative components
