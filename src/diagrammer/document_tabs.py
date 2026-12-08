@@ -218,6 +218,8 @@ class DocumentTabsMixin:
         scene.undo_stack.cleanChanged.connect(
             lambda _clean, d=doc: self._from_document(
                 d, self._refresh_document_tab, d, active_only=False))
+        scene.labels_hidden_changed.connect(
+            lambda _h, d=doc: self._from_document(d, self._sync_labels_hidden_action))
         # Regularize Wiring (#47): a just-drawn wire joins disagreeing leads.
         from diagrammer.canvas.wiring_notice import show_wiring_notice
         scene.wiring_disagreement.connect(
@@ -317,6 +319,7 @@ class DocumentTabsMixin:
         doc.mode_label.setText(f"Mode: {doc.scene.mode.name.capitalize()}")
 
         self._sync_panels_to_document()
+        self._sync_labels_hidden_action()
         if hasattr(self, "_shortcut_overlay_on"):
             self._update_shortcut_overlay()
         self._update_title()

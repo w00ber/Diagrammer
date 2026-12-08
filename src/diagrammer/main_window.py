@@ -301,6 +301,24 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._wiring_panel.recheck()
         self.statusBar().showMessage(msg, 10000)
 
+    def _set_labels_hidden(self, hidden: bool) -> None:
+        """View ▸ Hide Component Labels, for the diagram in front. A
+        document property saved in the .dgm, so it is an undo step."""
+        scene = self._scene
+        if scene is None or bool(scene.labels_hidden) == bool(hidden):
+            return
+        from diagrammer.commands.label_command import SetLabelsHiddenCommand
+        scene.undo_stack.push(SetLabelsHiddenCommand(scene, hidden))
+
+    def _sync_labels_hidden_action(self) -> None:
+        act = getattr(self, "_hide_labels_act", None)
+        scene = self._scene
+        if act is None or scene is None:
+            return
+        act.blockSignals(True)
+        act.setChecked(bool(getattr(scene, "labels_hidden", False)))
+        act.blockSignals(False)
+
     def _set_polarity(self, inverted: bool) -> None:
         """View ▸ Invert Polarity. Window-wide, like the grid: every open
         diagram repaints, and exports follow. Not an undo step — nothing in
@@ -834,6 +852,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             # Full scene repaint for items update_connections doesn't touch
             # (junction dots react to the "Show junction dots" toggle)
             doc.scene.update()
+            # Component labels follow "Keep labels upright"
+            from diagrammer.items.component_item import ComponentItem
+            for item in doc.scene.items():
+                if isinstance(item, ComponentItem):
+                    item.refresh_labels()
 
     def _apply_library_visibility(self) -> None:
         """Rebuild library panel with only visible categories."""

@@ -10,6 +10,6 @@
     <circle id="port:bottom" cx="60" cy="48" r="3"/>
   </g>
   <g id="labels" display="none">
-    <text id="label:title" x="60" y="25"/>
+    <text id="label:title" x="60" y="25" data-stretch="center">Start</text>
   </g>
 </svg>

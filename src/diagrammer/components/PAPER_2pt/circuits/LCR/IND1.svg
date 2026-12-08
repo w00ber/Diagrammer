@@ -41,4 +41,8 @@
     <circle id="port:top" class="st0" cx="20" r="3"/>
     <circle id="port:bottom" class="st0" cx="20" cy="100" r="3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="37" y="50" data-dir="right">L</text>
+    <text id="label:value" x="-4" y="50" data-dir="left">1 nH</text>
+  </g>
 </svg>

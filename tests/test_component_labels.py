@@ -1,0 +1,310 @@
+"""Optional component labels (spec: svg-component-spec.md, *labels*; issue #56).
+
+A slot declared in the SVG's ``labels`` layer becomes a hidden child item the
+user can switch on, edit and drag. These tests pin the parts that are easy to
+get subtly wrong: the slot attributes the parser reads, where the label lands
+under rotate/flip/stretch, that it stays upright, and that state survives undo
+and a save/load round trip.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QPointF, QRectF
+
+from diagrammer import svglint
+from diagrammer.canvas.scene import DiagramScene
+from diagrammer.commands.label_command import SetLabelsHiddenCommand, change_label
+from diagrammer.io.serializer import DiagramSerializer
+from diagrammer.items.component_item import ComponentItem
+from diagrammer.items.label_item import LabelState, align_point
+from diagrammer.models.component_def import ComponentDef
+from diagrammer.models.library import ComponentLibrary
+
+COMPONENTS = Path(__file__).resolve().parent.parent / "src/diagrammer/components"
+RES1 = COMPONENTS / "PAPER_2pt/circuits/LCR/RES1.svg"
+PROCESS = COMPONENTS / "flowchart/process.svg"
+
+SLOTS_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 100">
+  <style>.lbl { font-size: 9px; font-family: 'CMU Serif', serif; }</style>
+  <g id="artwork"><path d="M20,20v60" stroke="#000" stroke-width="2"/></g>
+  <g id="ports">
+    <circle id="port:top" cx="20" cy="0" r="3"/>
+    <circle id="port:bottom" cx="20" cy="100" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" class="lbl" x="34" y="50" data-dir="right">R</text>
+    <text id="label:value" x="6" y="50" data-dir="LEFT" data-stretch="center">50 Ω</text>
+    <text id="label:bad" x="0" y="0" data-dir="sideways"/>
+  </g>
+</svg>"""
+
+
+@pytest.fixture
+def scene():
+    return DiagramScene(library=ComponentLibrary())
+
+
+def _place(scene, path=RES1) -> ComponentItem:
+    item = ComponentItem(ComponentDef.from_svg(path))
+    item.setPos(QPointF(100, 100))
+    scene.addItem(item)
+    return item
+
+
+def _scene_rect(label):
+    return label.mapRectToScene(label._text_rect())
+
+
+def _body(item):
+    """RES1's zigzag on the canvas: x 9..31, y 21.7..78.1 in its viewBox."""
+    return item.mapRectToScene(QRectF(9, 21.7, 22, 56.4))
+
+
+def _anchor(label):
+    """Where the label's anchor sits on the canvas."""
+    return label.component.mapToScene(label.pos())
+
+
+# -- Parsing -------------------------------------------------------------
+
+def test_slot_attributes_are_parsed(tmp_path):
+    p = tmp_path / "part.svg"
+    p.write_text(SLOTS_SVG, encoding="utf-8")
+    labels = {lb.name: lb for lb in ComponentDef.from_svg(p).labels}
+    assert labels["name"].default_text == "R"
+    assert labels["name"].direction == "right"
+    assert labels["name"].font_size == 9.0
+    assert labels["name"].font_family == "CMU Serif"
+    assert labels["value"].direction == "left"          # case-insensitive
+    assert labels["value"].stretch_mode == "center"
+    assert labels["value"].default_text == "50 Ω"
+    assert labels["bad"].direction == "center"           # unknown -> default
+
+
+def test_svglint_reports_bad_slot_attributes(tmp_path):
+    p = tmp_path / "part.svg"
+    p.write_text(SLOTS_SVG.replace(
+        '<text id="label:bad"', '<text id="label:name"'), encoding="utf-8")
+    ids = {f.check_id for f in svglint.check_file(p, profile=svglint.GENERIC_PROFILE)}
+    assert "label-bad-attribute" in ids
+    assert "label-duplicate" in ids
+
+
+def test_align_point_follows_growth_direction():
+    assert align_point((1, 0), 20, 10) == QPointF(0, 5)     # grows right
+    assert align_point((-1, 0), 20, 10) == QPointF(20, 5)
+    assert align_point((0, 1), 20, 10) == QPointF(10, 0)    # grows down
+    assert align_point((0, -1), 20, 10) == QPointF(10, 10)
+    assert align_point((0, 0), 20, 10) == QPointF(10, 5)
+
+
+# -- Placement -----------------------------------------------------------
+
+def test_labels_are_off_until_switched_on(scene):
+    item = _place(scene)
+    assert set(item.labels) == {"name", "value"}
+    assert not any(lb.isVisible() for lb in item.labels.values())
+    assert change_label(item, "name", shown=True)
+    assert item.labels["name"].isVisible()
+    scene.undo_stack.undo()
+    assert not item.labels["name"].isVisible()
+
+
+def test_label_grows_away_from_a_vertical_part(scene):
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    change_label(item, "value", shown=True)
+    body = _body(item)
+    name, value = _scene_rect(item.labels["name"]), _scene_rect(item.labels["value"])
+    assert name.left() >= body.right()          # "R" to the right
+    assert value.right() <= body.left()         # "50 Ω" to the left
+    anchor = item.mapToScene(QPointF(35, 50))
+    assert name.center().y() == pytest.approx(anchor.y(), abs=0.5)
+
+
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+@pytest.mark.parametrize("flip", [False, True])
+def test_label_stays_upright_and_clear_of_the_part(scene, rotation, flip):
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    if flip:
+        item.set_flip_h(True)
+    item.rotate_by(rotation)
+    label = item.labels["name"]
+    t = label.sceneTransform()
+    # The text's own frame is unrotated and unmirrored on the canvas.
+    assert t.m11() == pytest.approx(1) and t.m22() == pytest.approx(1)
+    assert t.m12() == pytest.approx(0, abs=1e-9) and t.m21() == pytest.approx(0, abs=1e-9)
+    # It still grows away from the body, whichever way that now points.
+    body = _body(item)
+    assert not _scene_rect(label).intersects(body)
+
+
+def test_rigid_labels_turn_with_the_part(scene, monkeypatch):
+    from diagrammer.panels.settings_dialog import app_settings
+    monkeypatch.setattr(app_settings, "keep_labels_upright", False)
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    item.rotate_by(90)
+    t = item.labels["name"].sceneTransform()
+    assert t.m11() == pytest.approx(0, abs=1e-9)
+
+
+def test_drag_offset_is_in_the_part_frame(scene):
+    item = _place(scene)
+    change_label(item, "name", shown=True, offset_x=0.0, offset_y=-10.0)
+    label = item.labels["name"]
+    before = _anchor(label)
+    item.rotate_by(90)
+    after = _anchor(label)
+    # The anchor+offset point is a fixed point of the part, so it moves
+    # exactly as the part's own point (35, 40) does.
+    assert after == item.mapToScene(QPointF(35, 40))
+    assert before != after
+
+
+def test_center_slot_tracks_the_middle_of_a_stretched_body(scene):
+    item = _place(scene, PROCESS)
+    change_label(item, "title", shown=True)
+    item.set_stretch(40, 0)
+    label = item.labels["title"]
+    mid = item.mapToScene(QPointF((120 + 40) / 2, 30))
+    assert _anchor(label) == mid
+
+
+# -- Persistence and document toggle ---------------------------------------
+
+def test_label_state_round_trips_through_dgm(scene, tmp_path):
+    item = _place(scene)
+    change_label(item, "value", shown=True, text="$R_s$", knockout=True,
+                 offset_x=2.0, offset_y=-3.0)
+    scene.undo_stack.push(SetLabelsHiddenCommand(scene, True))
+    out = tmp_path / "labels.dgm"
+    DiagramSerializer.save(scene, out)
+    data = json.loads(out.read_text())
+    assert data["labels_hidden"] is True
+    assert list(data["components"][0]["labels"]) == ["value"]
+
+    fresh = DiagramScene(library=ComponentLibrary())
+    DiagramSerializer.load(fresh, out)
+    [loaded] = [i for i in fresh.items() if isinstance(i, ComponentItem)]
+    assert loaded.label_state("value") == LabelState(
+        shown=True, text="$R_s$", offset_x=2.0, offset_y=-3.0, knockout=True)
+    assert fresh.labels_hidden
+    assert not loaded.labels["value"].isVisible()
+    fresh.set_labels_hidden(False)
+    assert loaded.labels["value"].isVisible()
+
+
+def test_document_toggle_is_undoable_and_keeps_slot_state(scene):
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    scene.undo_stack.push(SetLabelsHiddenCommand(scene, True))
+    assert not item.labels["name"].isVisible()
+    assert item.label_state("name").shown
+    scene.undo_stack.undo()
+    assert item.labels["name"].isVisible()
+
+
+def test_unknown_slot_in_a_file_is_ignored(scene):
+    item = _place(scene)
+    item.labels_from_dict({"gone": {"shown": True}, "name": {"shown": True}})
+    assert item.label_state("name").shown
+
+
+# -- On the canvas ------------------------------------------------------------
+
+@pytest.fixture
+def win(isolate_component_overlay, _ensure_qapp):
+    from PySide6.QtWidgets import QApplication
+
+    from diagrammer.main_window import MainWindow
+
+    w = MainWindow()
+    w.resize(1000, 700)
+    w.show()
+    QApplication.processEvents()
+    yield w
+    # Not close(): a dirty diagram would prompt and block under offscreen Qt.
+    w._scene.undo_stack.clear()
+    w.hide()
+    w.deleteLater()
+
+
+def _shown_resistor(win):
+    item = _place(win._scene)
+    change_label(item, "name", shown=True)
+    win._view.centerOn(item)
+    return item, item.labels["name"]
+
+
+def _vp(win, scene_pt):
+    return win._view.mapFromScene(scene_pt)
+
+
+def test_dragging_a_label_moves_only_the_label(win):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    item, label = _shown_resistor(win)
+    part_pos = QPointF(item.pos())
+    start = _vp(win, label.mapToScene(label._text_rect().center()))
+    end = start + type(start)(0, -30)
+    vp = win._view.viewport()
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+    QTest.mouseMove(vp, end)
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+    assert item.pos() == part_pos
+    assert item.isSelected()
+    assert item.label_state("name").offset_y < -10
+    assert win._scene.undo_stack.undoText() == "Move Label"
+    win._scene.undo_stack.undo()
+    assert item.label_state("name").offset_y == 0
+
+
+def test_double_click_edits_the_label_text(win):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    _item, label = _shown_resistor(win)
+    pos = _vp(win, label.mapToScene(label._text_rect().center()))
+    vp = win._view.viewport()
+    QTest.mouseDClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+    assert label.is_editing
+    label.setPlainText("R_load")
+    QTest.keyClick(vp, Qt.Key.Key_Return)
+    if label.is_editing:          # focus may not have reached the item offscreen
+        label.finish_editing()
+    assert label.text == "R_load"
+    assert win._scene.undo_stack.undoText() == "Edit Label"
+
+
+def test_context_menu_offers_the_part_labels(win):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtGui import QContextMenuEvent
+    from PySide6.QtWidgets import QApplication
+
+    item, label = _shown_resistor(win)
+    pos = _vp(win, label.mapToScene(label._text_rect().center()))
+    vp = win._view.viewport()
+    seen: list[str] = []
+
+    def grab():
+        menu = QApplication.activePopupWidget()
+        if menu is not None:
+            seen.extend(a.text() for a in menu.actions() if a.text())
+            menu.close()
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    QTest.mousePress(vp, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, pos)
+    QTest.mouseRelease(vp, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, pos)
+    QTimer.singleShot(50, win, grab)
+    QApplication.sendEvent(vp, QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, pos, vp.mapToGlobal(pos)))
+    assert "Labels" in seen
+    assert "Edit Label Text" in seen
+    assert item.isSelected()

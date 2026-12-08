@@ -28,6 +28,7 @@ from diagrammer.items.annotation_item import AnnotationItem
 from diagrammer.items.component_item import ComponentItem
 from diagrammer.items.connection_item import ConnectionItem
 from diagrammer.items.junction_item import JunctionItem
+from diagrammer.items.label_item import ComponentLabelItem
 from diagrammer.items.port_item import PortItem
 from diagrammer.panels.library_panel import COMPONENT_MIME_TYPE
 
@@ -59,6 +60,8 @@ class DiagramView(QGraphicsView):
         # The view decides the movers and the delta; the session owns
         # the snapshot, the per-move placement and the undo macro.
         self._drag = None
+        # Dragging one component label: (label, press scene pos, start state)
+        self._label_drag = None
         self._drag_mouse_start: QPointF | None = None
         self._drag_macro_open = False  # an Alt-drag's "Duplicate" macro spans the drag
         # Waypoint selection (rubber band / shift-click), shared by the
@@ -839,6 +842,25 @@ class DiagramView(QGraphicsView):
                 event.accept()
                 return
 
+            # -- Component label: a label being edited takes its own clicks;
+            # a plain click selects the part and drags just the label; any
+            # other click acts on the part, as a port click does.
+            if isinstance(item, ComponentLabelItem):
+                if item.is_editing:
+                    super().mousePressEvent(event)
+                    return
+                if not self._trace_routing and not event.modifiers():
+                    comp = item.component
+                    if not comp.isSelected():
+                        self._diagram_scene.clearSelection()
+                        comp.setSelected(True)
+                        self._expand_group_selection(comp)
+                    self._label_drag = (item, scene_pos, item.state)
+                    self.setDragMode(QGraphicsView.DragMode.NoDrag)
+                    event.accept()
+                    return
+                item = item.component
+
             # Resolve PortItem to its parent component for drag/selection
             # purposes (ports sit at z=10, above their parent, so they
             # intercept clicks meant for the component/junction).
@@ -1146,6 +1168,15 @@ class DiagramView(QGraphicsView):
         self._diagram_scene.cursor_scene_pos_changed.emit(scene_pos.x(), scene_pos.y())
 
     def mouseMoveEvent(self, event) -> None:
+        if self._label_drag is not None:
+            label, start, st = self._label_drag
+            comp = label.component
+            now = self.mapToScene(event.position().toPoint())
+            d = comp.mapFromScene(now) - comp.mapFromScene(start)
+            label.set_state(label.with_changes(
+                offset_x=st.offset_x + d.x(), offset_y=st.offset_y + d.y()))
+            event.accept()
+            return
         # Group resize drag
         if self._group_resizing and self._group_resize_start_mouse is not None:
             scene_pos = self.mapToScene(event.position().toPoint())
@@ -1279,6 +1310,18 @@ class DiagramView(QGraphicsView):
         self._diagram_scene.cursor_scene_pos_changed.emit(scene_pos.x(), scene_pos.y())
 
     def mouseReleaseEvent(self, event) -> None:
+        if self._label_drag is not None and event.button() == Qt.MouseButton.LeftButton:
+            label, _start, old = self._label_drag
+            self._label_drag = None
+            self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+            new = label.state
+            if new != old:
+                from diagrammer.commands.label_command import SetLabelStateCommand
+                label.set_state(old)
+                self._diagram_scene.undo_stack.push(SetLabelStateCommand(
+                    label.component, label.name, old, new, "Move Label"))
+            event.accept()
+            return
         # Zoom window — complete
         if self._zoom_window_mode and event.button() == Qt.MouseButton.LeftButton:
             if self._zoom_rect_item and self._zoom_rect_start:
@@ -1642,7 +1685,7 @@ class DiagramView(QGraphicsView):
         alone.
         """
         item = self._item_at_pos(viewport_pos)
-        if isinstance(item, PortItem):
+        if isinstance(item, (PortItem, ComponentLabelItem)):
             item = item.component
         if item is None or item.isSelected():
             return
@@ -1858,6 +1901,7 @@ class DiagramView(QGraphicsView):
                 if not item.style_overrides.is_empty():
                     import copy
                     clone.set_style_overrides(copy.deepcopy(item.style_overrides))
+                clone.labels_from_dict(item.labels_to_dict())
                 clone.setPos(item.pos())
                 clone.setZValue(item.zValue() + 0.01)
         elif isinstance(item, JunctionItem):
@@ -2122,6 +2166,9 @@ class DiagramView(QGraphicsView):
 
         scene_pos = self.mapToScene(event.pos())
         item = self._item_at_pos(event.pos())
+        clicked_label = item if isinstance(item, ComponentLabelItem) else None
+        if clicked_label is not None:
+            item = clicked_label.component
         menu = QMenu(self)
         main_win = self.window()
 
@@ -2256,6 +2303,7 @@ class DiagramView(QGraphicsView):
             adopt_act.triggered.connect(lambda: self._adopt_shape_style(item))
         elif isinstance(item, ComponentItem):
             self._add_swap_action(menu, item)
+            self._add_label_actions(menu, item, clicked_label)
 
         selected = self._diagram_scene.selectedItems()
 
@@ -2313,6 +2361,44 @@ class DiagramView(QGraphicsView):
         if menu.actions():
             menu.exec(event.globalPos())
         event.accept()
+
+    def _add_label_actions(self, menu, comp, clicked_label=None) -> None:
+        """Labels submenu: show/hide each slot, edit, reset positions."""
+        if not comp.labels:
+            return
+        from diagrammer.commands.label_command import change_label
+        if clicked_label is not None:
+            edit_act = menu.addAction("Edit Label Text")
+            edit_act.triggered.connect(clicked_label.start_editing)
+            ko_act = menu.addAction("Knockout Behind Label")
+            ko_act.setCheckable(True)
+            ko_act.setChecked(clicked_label.state.knockout)
+            ko_act.toggled.connect(
+                lambda on, c=comp, n=clicked_label.name:
+                change_label(c, n, "Label Knockout", knockout=on))
+        sub = menu.addMenu("Labels")
+        for name, label in comp.labels.items():
+            text = label.text or name
+            act = sub.addAction(f"{name} ({text})" if text != name else name)
+            act.setCheckable(True)
+            act.setChecked(label.state.shown)
+            act.toggled.connect(
+                lambda on, c=comp, n=name: change_label(
+                    c, n, "Show Label" if on else "Hide Label", shown=on))
+        moved = [n for n, lb in comp.labels.items()
+                 if lb.state.offset_x or lb.state.offset_y]
+        if moved:
+            sub.addSeparator()
+            reset = sub.addAction("Reset Label Positions")
+
+            def _reset(_c=False, c=comp, names=tuple(moved)):
+                stack = self._diagram_scene.undo_stack
+                stack.beginMacro("Reset Label Positions")
+                for n in names:
+                    change_label(c, n, "Reset Label Position",
+                                 offset_x=0.0, offset_y=0.0)
+                stack.endMacro()
+            reset.triggered.connect(_reset)
 
     def _set_wire_end_marker(self, junction, marker: str) -> None:
         """Set a free wire end's terminal marker (undoable)."""

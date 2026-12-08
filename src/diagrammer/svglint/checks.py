@@ -675,6 +675,65 @@ def check_near_black(text: str, path: Path,
     )]
 
 
+def check_label_slots(text: str, path: Path,
+                      profile: LibraryProfile) -> list[Finding]:
+    """A label slot the app would read differently from what it says.
+
+    ``_parse_labels`` falls back to ``center`` / ``follow`` on a value it does
+    not know, and keeps only the first slot of a name, so a typo or a
+    duplicate silently puts the label somewhere the author did not ask for.
+    """
+    import xml.etree.ElementTree as ET
+
+    from diagrammer.models.component_def import (
+        LABEL_DIRECTIONS,
+        LABEL_STRETCH_MODES,
+    )
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return []  # check_parse already reported it
+    group = next((e for e in root.iter()
+                  if e.tag.rsplit("}", 1)[-1] == "g" and e.get("id") == "labels"),
+                 None)
+    if group is None:
+        return []
+    out: list[Finding] = []
+    seen: set[str] = set()
+    for elem in group:
+        eid = elem.get("id", "")
+        if not eid.startswith("label:"):
+            continue
+        name = eid[6:]
+        if name in seen:
+            out.append(Finding(
+                check_id="label-duplicate",
+                severity="error",
+                message=f"label slot {name!r} is declared twice",
+                detail=("Only the first slot of a name is used, so the second "
+                        "one's position, direction and default text never "
+                        "appear. Rename it or remove it."),
+                element_id=eid,
+            ))
+        seen.add(name)
+        for attr, allowed, default in (
+                ("data-dir", tuple(LABEL_DIRECTIONS), "center"),
+                ("data-stretch", LABEL_STRETCH_MODES, "follow")):
+            raw = elem.get(attr)
+            if raw is not None and raw.strip().lower() not in allowed:
+                out.append(Finding(
+                    check_id="label-bad-attribute",
+                    severity="error",
+                    message=f"{eid}: {attr}={raw!r} is not one of "
+                            + ", ".join(allowed),
+                    detail=(f"The app reads an unknown {attr} as {default!r}, "
+                            "so the label is placed as if the attribute were "
+                            "missing."),
+                    element_id=eid,
+                ))
+    return out
+
+
 #: Run order. ``check_parse`` is first because a file the app cannot load makes
 #: every other result meaningless; the rest are grouped structure, then ports,
 #: then leads, then style, which is also roughly how a reader wants them.
@@ -684,6 +743,7 @@ ALL_CHECKS = (
     check_mangled_ids,
     check_degraded_primitives,
     check_duplicate_upright,
+    check_label_slots,
     check_phantom_stretch,
     check_lead_like_layer,
     check_viewbox,

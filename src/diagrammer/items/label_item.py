@@ -1,0 +1,399 @@
+"""ComponentLabelItem — an optional, editable label on a placed component.
+
+A component SVG declares label *slots* in its ``labels`` layer (see the
+component spec, *labels* section). Each slot becomes one of these child
+items. They are hidden until the user switches the slot on.
+
+Geometry, all in the parent component's local (viewBox) frame:
+
+* the slot's anchor, moved by stretch the way a port is (``follow``) or
+  kept at the middle of the stretched body (``center``);
+* plus a per-instance drag offset, also in the local frame, so a nudged
+  label travels with the part when it is rotated or flipped;
+* the text box is placed so that it grows from that point in the slot's
+  direction.
+
+With *Keep labels upright* on (the default), the item's own transform
+cancels the linear part of the parent's transform, the same compensation
+``ComponentItem._apply_upright`` gives baked lettering, and the growth
+direction is taken *after* the part's rotation. With it off the label
+turns and mirrors rigidly with the part.
+
+The item is not selectable on its own: a click on it selects the part,
+and the view drags just the label (see ``DiagramView``). Every change
+goes through ``commands.label_command``.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPicture,
+    QTextCursor,
+    QTransform,
+)
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QGraphicsItem, QGraphicsTextItem
+
+from diagrammer.models.component_def import LABEL_DIRECTIONS
+from diagrammer.utils.polarity import display_color
+
+if TYPE_CHECKING:
+    from diagrammer.items.component_item import ComponentItem
+    from diagrammer.models.component_def import LabelDef
+
+logger = logging.getLogger(__name__)
+
+#: Padding around the text for the knockout box, in scene units.
+KNOCKOUT_PAD = 1.5
+
+
+@dataclass(frozen=True)
+class LabelState:
+    """Per-instance state of one label slot. ``text`` None = the default."""
+
+    shown: bool = False
+    text: str | None = None
+    offset_x: float = 0.0
+    offset_y: float = 0.0
+    knockout: bool = False
+
+    def is_default(self) -> bool:
+        return self == LabelState()
+
+    def to_dict(self) -> dict:
+        d: dict = {"shown": self.shown}
+        if self.text is not None:
+            d["text"] = self.text
+        if self.offset_x or self.offset_y:
+            d["offset"] = [self.offset_x, self.offset_y]
+        if self.knockout:
+            d["knockout"] = True
+        return d
+
+    @classmethod
+    def from_dict(cls, d: dict) -> LabelState:
+        off = d.get("offset") or [0.0, 0.0]
+        text = d.get("text")
+        return cls(
+            shown=bool(d.get("shown", False)),
+            text=str(text) if text is not None else None,
+            offset_x=float(off[0]),
+            offset_y=float(off[1]),
+            knockout=bool(d.get("knockout", False)),
+        )
+
+
+def _settings():
+    # Imported late: settings_dialog pulls in the whole widget stack.
+    from diagrammer.panels.settings_dialog import app_settings
+    return app_settings
+
+
+def _keep_upright() -> bool:
+    return bool(getattr(_settings(), "keep_labels_upright", True))
+
+
+def _background_color() -> QColor:
+    return _settings().current_background_color()
+
+
+def _default_font() -> tuple[str, float]:
+    s = _settings()
+    return (str(s.default_annotation_font), float(s.default_annotation_size))
+
+
+def align_point(direction: tuple[float, float], w: float, h: float) -> QPointF:
+    """The point of a ``w`` x ``h`` text box that sits on the anchor when
+    the text grows in *direction* (a screen-aligned unit vector, or 0,0)."""
+    dx, dy = direction
+    if abs(dx) < 0.5 and abs(dy) < 0.5:
+        return QPointF(w / 2, h / 2)
+    if abs(dx) >= abs(dy):
+        return QPointF(0.0, h / 2) if dx > 0 else QPointF(w, h / 2)
+    return QPointF(w / 2, 0.0) if dy > 0 else QPointF(w / 2, h)
+
+
+class ComponentLabelItem(QGraphicsTextItem):
+    """One label slot of a component. See the module docstring."""
+
+    def __init__(self, label_def: LabelDef, component: ComponentItem) -> None:
+        super().__init__(component)
+        self._def = label_def
+        self._component = component
+        self._state = LabelState()
+        self._editing = False
+        self._math_renderer: QSvgRenderer | None = None
+        self._math_rect = QRectF()
+
+        family, size = _default_font()
+        if label_def.font_family:
+            family = label_def.font_family
+        if label_def.font_size:
+            size = label_def.font_size
+        font = QFont(family)
+        font.setPointSizeF(size)
+        self.setFont(font)
+        self.document().setDocumentMargin(0)
+        self.setDefaultTextColor(QColor(0, 0, 0))
+
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        self.setVisible(False)
+        self._set_display_text()
+
+    # -- State --------------------------------------------------------------
+
+    @property
+    def component(self) -> ComponentItem:
+        return self._component
+
+    @property
+    def name(self) -> str:
+        return self._def.name
+
+    @property
+    def label_def(self) -> LabelDef:
+        return self._def
+
+    @property
+    def state(self) -> LabelState:
+        return self._state
+
+    @property
+    def text(self) -> str:
+        """The text shown: the instance's own, or the slot default."""
+        return self._state.text if self._state.text is not None else self._def.default_text
+
+    @property
+    def is_editing(self) -> bool:
+        return self._editing
+
+    def set_state(self, state: LabelState) -> None:
+        text_changed = (state.text != self._state.text)
+        self._state = state
+        if text_changed and not self._editing:
+            self._set_display_text()
+        self.refresh()
+
+    def with_changes(self, **kw) -> LabelState:
+        return replace(self._state, **kw)
+
+    # -- Geometry -----------------------------------------------------------
+
+    def _anchor_local(self) -> QPointF:
+        """The slot's anchor in the parent's local frame, after stretch."""
+        comp = self._component
+        cdef = comp.component_def
+        x, y = self._def.x, self._def.y
+        sdx, sdy = comp.stretch_dx, comp.stretch_dy
+        if self._def.stretch_mode == "center":
+            x += sdx / 2
+            y += sdy / 2
+        else:
+            if cdef.stretch_v_pos is not None and x > cdef.stretch_v_pos or cdef.stretch_v_repeat is not None and x > cdef.stretch_v_repeat[1]:
+                x += sdx
+            if cdef.stretch_h_pos is not None and y > cdef.stretch_h_pos or cdef.stretch_h_repeat is not None and y > cdef.stretch_h_repeat[1]:
+                y += sdy
+        return QPointF(x + self._state.offset_x, y + self._state.offset_y)
+
+    def _text_rect(self) -> QRectF:
+        if self._math_renderer is not None and not self._editing:
+            return QRectF(self._math_rect)
+        return super().boundingRect()
+
+    def refresh(self) -> None:
+        """Re-place the label after any change to the part or the slot."""
+        self.prepareGeometryChange()
+        comp = self._component
+        pt = comp.transform()
+        linear = QTransform(pt.m11(), pt.m12(), pt.m21(), pt.m22(), 0.0, 0.0)
+        d = LABEL_DIRECTIONS.get(self._def.direction, (0.0, 0.0))
+        upright = _keep_upright()
+        if upright:
+            screen = linear.map(QPointF(*d))
+            direction = (screen.x(), screen.y())
+        else:
+            direction = d
+        r = self._text_rect()
+        a = align_point(direction, r.width(), r.height())
+        a += r.topLeft()
+        t = QTransform.fromTranslate(-a.x(), -a.y())
+        if upright:
+            inv, ok = linear.inverted()
+            if ok:
+                t = t * inv
+        self.setTransform(t)
+        self.setPos(self._anchor_local())
+        hidden_doc = bool(getattr(comp.scene(), "labels_hidden", False))
+        self.setVisible(self._state.shown and not hidden_doc)
+        self.update()
+
+    def boundingRect(self) -> QRectF:
+        r = self._text_rect()
+        return r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
+
+    def shape(self) -> QPainterPath:
+        p = QPainterPath()
+        p.addRect(self.boundingRect())
+        return p
+
+    # -- Text and math ------------------------------------------------------
+
+    def _set_display_text(self) -> None:
+        from diagrammer.items.annotation_item import _has_any_math, _render_latex_svg
+        text = self.text
+        self._math_renderer = None
+        self._math_rect = QRectF()
+        self.setPlainText(text)
+        if not _has_any_math(text):
+            return
+        try:
+            svg = _render_latex_svg(text, self.font().pointSizeF(),
+                                    display_color(self.defaultTextColor()),
+                                    font_family=self.font().family())
+        except Exception:
+            logger.debug("Label math render failed", exc_info=True)
+            svg = None
+        if not svg:
+            return
+        renderer = QSvgRenderer(svg)
+        if not renderer.isValid():
+            return
+        vb = renderer.viewBoxF()
+        self._math_renderer = renderer
+        self._math_rect = QRectF(0, 0, vb.width(), vb.height())
+
+    # -- Editing ------------------------------------------------------------
+
+    def start_editing(self) -> None:
+        if self._editing:
+            return
+        self._editing = True
+        self.setPlainText(self.text)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        cursor = self.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        self.setTextCursor(cursor)
+        self.refresh()
+
+    def finish_editing(self, commit: bool = True) -> None:
+        if not self._editing:
+            return
+        self._editing = False
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        cursor = self.textCursor()
+        cursor.clearSelection()
+        self.setTextCursor(cursor)
+        new_text = self.toPlainText()
+        scene = self._component.scene()
+        if commit and new_text != self.text and scene is not None \
+                and hasattr(scene, "undo_stack"):
+            from diagrammer.commands.label_command import SetLabelStateCommand
+            scene.undo_stack.push(SetLabelStateCommand(
+                self._component, self.name, self._state,
+                self.with_changes(text=new_text), "Edit Label"))
+        else:
+            self._set_display_text()
+            self.refresh()
+
+    def keyPressEvent(self, event) -> None:
+        if self._editing:
+            if event.key() == Qt.Key.Key_Escape:
+                self.finish_editing(commit=False)
+                event.accept()
+                return
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and \
+                    not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.finish_editing()
+                event.accept()
+                return
+        super().keyPressEvent(event)
+        if self._editing:
+            self.refresh()
+
+    def focusOutEvent(self, event) -> None:
+        super().focusOutEvent(event)
+        if self._editing:
+            self.finish_editing()
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and not self._editing:
+            self.start_editing()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    # -- Painting -----------------------------------------------------------
+
+    def paint(self, painter: QPainter, option, widget=None) -> None:
+        # Never let an exception escape into Qt's C++ paint call (see
+        # CLAUDE.md, the single-process crash notes).
+        try:
+            self._paint(painter, option, widget)
+        except Exception:
+            logger.debug("Label paint failed", exc_info=True)
+
+    def _paint(self, painter: QPainter, option, widget) -> None:
+        from diagrammer.items.annotation_item import (
+            _outlines_setting_enabled,
+            _paint_document_as_outlines,
+            _painter_target_is_vector_export,
+        )
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        r = self._text_rect()
+        if self._state.knockout:
+            painter.fillRect(
+                r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD),
+                display_color(_background_color()))
+
+        if self._math_renderer is not None and not self._editing:
+            from PySide6.QtSvg import QSvgGenerator
+            vs = self._math_renderer.viewBoxF()
+            painter.save()
+            painter.translate(-vs.x(), -vs.y())
+            if isinstance(painter.device(), QSvgGenerator):
+                pic = QPicture()
+                pp = QPainter(pic)
+                pp.setPen(Qt.PenStyle.NoPen)
+                self._math_renderer.render(pp, vs)
+                pp.end()
+                pic.play(painter)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+                self._math_renderer.render(painter, vs)
+            painter.restore()
+            return
+
+        if (not self._editing and _painter_target_is_vector_export(painter)
+                and _outlines_setting_enabled()):
+            _paint_document_as_outlines(painter, self.document(),
+                                        display_color(self.defaultTextColor()))
+            return
+
+        # Inverted polarity: draw the document with the colour mapped, as
+        # AnnotationItem does. Swapping defaultTextColor here would schedule
+        # another paint from inside this one.
+        shown = display_color(self.defaultTextColor())
+        if not self._editing and shown != self.defaultTextColor():
+            from PySide6.QtGui import QAbstractTextDocumentLayout, QPalette
+            ctx = QAbstractTextDocumentLayout.PaintContext()
+            pal = QPalette(ctx.palette)
+            pal.setColor(QPalette.ColorRole.Text, shown)
+            ctx.palette = pal
+            ctx.clip = option.exposedRect
+            painter.save()
+            self.document().documentLayout().draw(painter, ctx)
+            painter.restore()
+            return
+        super().paint(painter, option, widget)

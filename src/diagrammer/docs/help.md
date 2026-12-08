@@ -105,6 +105,26 @@ you compare the two side by side, keep yours, or revert.
 
 Some components (e.g., coax cables) can be stretched. When selected, orange diamond handles appear at the edges. Drag a handle to stretch the component while keeping connections intact.
 
+### Component Labels
+
+Some parts carry optional labels, such as a designator (`R`) and a value
+(`50 Ω`). They are off until you switch them on:
+
+- **Right-click the part ▸ Labels** and tick a label, or use the **Labels**
+  rows at the bottom of the Properties panel.
+- **Edit the text** in the Properties panel, or **double-click the label** on
+  the canvas. Press Return to finish, Escape to cancel. `$...$` gives math,
+  as in annotations.
+- **Drag a label** to move it. It keeps that place relative to the part when
+  you rotate or flip it. **Labels ▸ Reset Label Positions** puts it back.
+- **Knockout** (the *KO* box, or right-click the label) paints the canvas
+  colour behind the text, so a wire routed through the label stops short of
+  the text instead of striking through it.
+- **View ▸ Hide Component Labels** hides every label in the diagram without
+  forgetting which ones were on.
+- **Settings ▸ Keep component labels upright** (on by default) keeps labels
+  readable when a part is rotated or flipped. Off, they turn with the part.
+
 ### Compound Components
 
 Create reusable components from your diagrams:
@@ -595,7 +615,7 @@ Key layers in a component SVG:
 - `artwork` — the visual body
 - `leads` — connection stems (dynamically shortened for rounded corners)
 - `ports` — connection points
-- `labels` — optional per-part labels (designed, not yet implemented; issue #56)
+- `labels` — optional per-part label slots (see *Component Labels*)
 - `stretch` — break lines for stretchable components
 - `tile` — repeating stretch content
 - `snap` — snap anchor for decorative components

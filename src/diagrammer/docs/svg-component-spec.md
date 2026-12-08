@@ -251,9 +251,9 @@ Edge detection tolerance: 2 pt from the viewBox edge.
 
 ### `labels` — Optional Labels
 
-> **Status: proposed, not yet implemented.** This section is the agreed design
-> (tracked in issue #56). Today the app parses `label:*` names and
-> positions and does nothing else with them.
+> **Status: implemented for a pilot set** (PAPER_2pt `RES1`, `CAP1`, `IND1`
+> and the three flowchart shapes). Other parts get slots in a later pass;
+> tracked in issue #56.
 
 A label is a piece of editable text the *user* may switch on for a placed part:
 a designator such as `R`, a value such as `50 Ω`, a short note. Labels are

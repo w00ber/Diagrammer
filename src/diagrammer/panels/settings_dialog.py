@@ -167,6 +167,9 @@ class AppSettings:
         # silently fall back to a different glyph set in Illustrator.
         # LaTeX math is unaffected: it's already path-based.
         self.annotation_text_as_outlines: bool = True
+        # Optional component labels turn with the part but stay readable
+        # (items/label_item.py). Off: they rotate and mirror rigidly.
+        self.keep_labels_upright: bool = True
 
         # Shape/line annotation defaults
         self.default_shape_stroke_color = QColor(_d("shape", "stroke_color", "#323232"))
@@ -337,6 +340,7 @@ class AppSettings:
                 "default_annotation_bold": self.default_annotation_bold,
                 "default_annotation_italic": self.default_annotation_italic,
                 "annotation_text_as_outlines": self.annotation_text_as_outlines,
+                "keep_labels_upright": self.keep_labels_upright,
                 "default_shape_stroke_color": self.default_shape_stroke_color.name(),
                 "default_shape_stroke_width": self.default_shape_stroke_width,
                 # Serialize the fill color as both an explicit RGBA
@@ -449,6 +453,8 @@ class AppSettings:
                     self.default_annotation_color = QColor(ac)
                 self.default_annotation_bold = data.get("default_annotation_bold", self.default_annotation_bold)
                 self.default_annotation_italic = data.get("default_annotation_italic", self.default_annotation_italic)
+                self.keep_labels_upright = bool(data.get(
+                    "keep_labels_upright", self.keep_labels_upright))
                 self.annotation_text_as_outlines = data.get(
                     "annotation_text_as_outlines",
                     self.annotation_text_as_outlines)
@@ -1114,6 +1120,14 @@ class SettingsDialog(QDialog):
             "is unaffected."
         )
         annot_layout.addWidget(self._annot_outlines_cb)
+
+        self._labels_upright_cb = QCheckBox(
+            "Keep component labels upright when a part is rotated or flipped")
+        self._labels_upright_cb.setChecked(settings.keep_labels_upright)
+        self._labels_upright_cb.setToolTip(
+            "On: a part's optional labels move with it but stay readable. "
+            "Off: they rotate and mirror with the part.")
+        annot_layout.addWidget(self._labels_upright_cb)
 
         annot_hint = QLabel("Use $...$ in annotations for inline LaTeX math\n"
                             "and $$...$$ for display math (matrices, etc.).\n"
@@ -1896,6 +1910,7 @@ class SettingsDialog(QDialog):
         self._settings.default_annotation_size = self._annot_size_spin.value()
         self._settings.default_annotation_color = QColor(self._annot_color)
         self._settings.annotation_text_as_outlines = self._annot_outlines_cb.isChecked()
+        self._settings.keep_labels_upright = self._labels_upright_cb.isChecked()
         # Shortcut-hints overlay defaults
         self._settings.show_shortcut_overlay = self._overlay_default_cb.isChecked()
         self._settings.shortcut_overlay_corner = (
