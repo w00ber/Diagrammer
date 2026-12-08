@@ -308,3 +308,15 @@ def test_context_menu_offers_the_part_labels(win):
     assert "Labels" in seen
     assert "Edit Label Text" in seen
     assert item.isSelected()
+
+
+def test_math_font_setting_overrides_the_text_font(monkeypatch):
+    from diagrammer.items.annotation_item import _math_fontset_for
+    from diagrammer.panels.settings_dialog import app_settings
+    monkeypatch.setattr(app_settings, "math_fontset", "auto")
+    assert _math_fontset_for("Helvetica") == "stixsans"     # follows the text
+    assert _math_fontset_for("STIX Two Text") == "stix"
+    monkeypatch.setattr(app_settings, "math_fontset", "cm")
+    assert _math_fontset_for("Helvetica") == "cm"
+    monkeypatch.setattr(app_settings, "math_fontset", "bogus")
+    assert _math_fontset_for("Helvetica") == "stixsans"

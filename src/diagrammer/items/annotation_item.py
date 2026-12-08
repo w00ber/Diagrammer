@@ -339,6 +339,30 @@ _MATH_FONTSET_MAP = {
 }
 
 
+#: Choices for Settings > Math font: (mathtext fontset or "auto", label).
+MATH_FONTSETS = (
+    ("auto", "Automatic (follow the text font)"),
+    ("cm", "Computer Modern (serif)"),
+    ("stix", "STIX (serif)"),
+    ("stixsans", "STIX Sans"),
+    ("dejavusans", "DejaVu Sans"),
+)
+
+
+def _math_fontset_for(font_family: str) -> str:
+    """The mathtext fontset for inline math: the user's choice in
+    Settings, or by default one that matches *font_family*."""
+    try:
+        from diagrammer.panels.settings_dialog import app_settings
+        chosen = str(getattr(app_settings, "math_fontset", "auto"))
+    except Exception:
+        logger.debug("Could not load app_settings for math_fontset", exc_info=True)
+        chosen = "auto"
+    if chosen in {k for k, _ in MATH_FONTSETS} and chosen != "auto":
+        return chosen
+    return _MATH_FONTSET_MAP.get(font_family, "stix")
+
+
 def _is_pure_display_math(text: str) -> str | None:
     """If ``text`` is essentially one or more ``$$...$$`` blocks plus
     whitespace (no inline math, no surrounding prose), return the
@@ -898,8 +922,7 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
             # don't need to set mathtext.fontset.
         else:
             matplotlib.rcParams["text.usetex"] = False
-            matplotlib.rcParams["mathtext.fontset"] = (
-                _MATH_FONTSET_MAP.get(font_family, "stix"))
+            matplotlib.rcParams["mathtext.fontset"] = _math_fontset_for(font_family)
 
         fig = plt.figure(figsize=(0.01, 0.01))
         mpl_color = f"#{color.red():02x}{color.green():02x}{color.blue():02x}"
@@ -928,8 +951,7 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
         if use_real_latex:
             try:
                 matplotlib.rcParams["text.usetex"] = False
-                matplotlib.rcParams["mathtext.fontset"] = (
-                    _MATH_FONTSET_MAP.get(font_family, "stix"))
+                matplotlib.rcParams["mathtext.fontset"] = _math_fontset_for(font_family)
                 # Re-convert without \displaystyle since mathtext can't
                 # parse that macro.
                 fallback_text = (

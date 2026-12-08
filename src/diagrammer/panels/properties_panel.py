@@ -401,7 +401,9 @@ class PropertiesPanel(QDockWidget):
             reset.setToolTip("Put the label back at its default position")
             reset.setEnabled(bool(st.offset_x or st.offset_y))
             lay.addWidget(show)
+            lay.addSpacing(6)       # macOS draws the box flush to its edge
             lay.addWidget(edit, 1)
+            lay.addSpacing(6)
             lay.addWidget(knock)
             lay.addWidget(reset)
             show.toggled.connect(

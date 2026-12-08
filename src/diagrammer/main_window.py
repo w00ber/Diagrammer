@@ -303,6 +303,22 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._wiring_panel.recheck()
         self.statusBar().showMessage(msg, 10000)
 
+    def _rerender_math(self) -> None:
+        """Settings ▸ Math font changed: re-typeset math already on the
+        canvas, in annotations and component labels, in every diagram."""
+        from diagrammer.items.annotation_item import AnnotationItem, _has_any_math
+        from diagrammer.items.label_item import ComponentLabelItem
+        for doc in self._documents():
+            for item in doc.scene.items():
+                if isinstance(item, AnnotationItem) and not item.is_editing \
+                        and _has_any_math(item.source_text):
+                    item._try_render_math()
+                    item.update()
+                elif isinstance(item, ComponentLabelItem) and not item.is_editing \
+                        and _has_any_math(item.text):
+                    item._set_display_text()
+                    item.refresh()
+
     def _set_labels_hidden(self, hidden: bool) -> None:
         """View ▸ Hide Component Labels, for the diagram in front. A
         document property saved in the .dgm, so it is an undo step."""
@@ -835,8 +851,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(app_settings, self, library=self._library)
+        math_font_before = app_settings.math_fontset
         if dlg.exec() == SettingsDialog.DialogCode.Accepted:
             dlg.apply()
+            if app_settings.math_fontset != math_font_before:
+                self._rerender_math()
             self._apply_settings()
             self._apply_appearance()
             # If the user changed the LaTeX bin path, force the next math
