@@ -51,7 +51,7 @@ With **Regularize Wiring** on (the default; toggle with `Shift+W`), a new wire s
 
 Some common workflows:
 
-- **Turning a paper figure into a slide:** *Routing → Convert Diagram to Library → SLIDES_3pt* swaps every part that has a twin, in one undo step, and restyles the wires that follow those leads. The status bar names any part that has no twin. If anything is left over, the Check Wiring panel opens with it.
+- **Turning a paper figure into a slide:** *Routing → Convert Diagram to Library → SLIDES_3pt* swaps every part that has a twin, in one undo step, and restyles the wires that follow those leads. The status bar names any part that has no twin. If anything is left over, the Check Wiring panel opens with it. The library panel switches to SLIDES_3pt too (a setting under Settings → Library).
 - **Tidying an older diagram:** *Routing → Check Wiring…* lists every wire that doesn't match its leads. Click a finding to zoom to it, then **Accept** the suggested fix or **Reject** to keep the wire as it is. **Accept all like this** fixes every finding of that kind in one step.
 - **One part from the wrong library:** right-click it and choose **Swap to … Twin**. It keeps its place, rotation, flip, stretch and wires.
 - **One lead that should look different:** select the part and change that port's lead under **Leads** in the Properties panel. **Reset** puts it back.

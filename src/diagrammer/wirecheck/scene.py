@@ -448,3 +448,43 @@ def swap_hint(scene, finding) -> str:
     return ("No library dominates this diagram. "
             + "; ".join(f"{it.component_def.name} also comes in {dst}"
                         for it, _src, dst in twins) + ".")
+
+
+def hidden_after_convert(categories, hidden: set[str],
+                         library_name: str) -> set[str]:
+    """``hidden_libraries`` once the panel follows a convert to
+    *library_name* (Settings ▸ Library, "Switch the library panel…").
+
+    The other weight libraries are hidden and *library_name* is shown, so
+    the panel offers parts at the weight the diagram is now drawn in.
+    Folders the user had hidden carry across: a folder of the target shows
+    iff the same folder of a library being hidden was showing. When none of
+    the other weight libraries was showing, the target is left as the user
+    set it, unless it too was wholly hidden, in which case all of it shows.
+    Every category outside the weight libraries (FLAIR, CRYO_WIRING_6pt,
+    flowchart, custom paths) keeps its state.
+    """
+    if library_name not in WEIGHT_LIBRARIES:
+        raise ValueError(f"not a weight library: {library_name!r}")
+    cats = list(categories)
+
+    def split(cat: str) -> tuple[str, str]:
+        top, _, rest = cat.partition("/")
+        return top, rest
+
+    others = [c for c in cats
+              if split(c)[0] in WEIGHT_LIBRARIES and split(c)[0] != library_name]
+    target = [c for c in cats if split(c)[0] == library_name]
+    shown_rel = {split(c)[1] for c in others if c not in hidden}
+    others_rel = {split(c)[1] for c in others}
+    out = set(hidden) | set(others)
+    if shown_rel:
+        for c in target:
+            rel = split(c)[1]
+            if rel in others_rel and rel not in shown_rel:
+                out.add(c)
+            else:
+                out.discard(c)
+    elif all(c in hidden for c in target):
+        out.difference_update(target)
+    return out

@@ -295,11 +295,31 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         if left:
             msg += (f" No twin for {len(left)}: "
                     + ", ".join(sorted(set(left))) + ".")
+        if self._sync_library_panel(library_name):
+            msg += f" Library panel now shows {library_name}."
         if remaining:
             msg += f" {len(remaining)} wiring finding(s) remain."
             self._show_wiring_check()
             self._wiring_panel.recheck()
         self.statusBar().showMessage(msg, 10000)
+
+    def _sync_library_panel(self, library_name: str) -> bool:
+        """After a convert, show *library_name* in the library panel and
+        hide its twin, when Settings ▸ Library asks for it. Not an undo
+        step: it changes the window, not the diagram. True if the panel's
+        visible libraries changed."""
+        if not app_settings.sync_library_panel_on_convert:
+            return False
+        from diagrammer.wirecheck.scene import hidden_after_convert
+        before = set(app_settings.hidden_libraries)
+        after = hidden_after_convert(
+            self._library.categories.keys(), before, library_name)
+        if after == before:
+            return False
+        app_settings.hidden_libraries = after
+        app_settings.save()
+        self._apply_library_visibility()
+        return True
 
     def _set_polarity(self, inverted: bool) -> None:
         """View ▸ Invert Polarity. Window-wide, like the grid: every open
