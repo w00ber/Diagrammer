@@ -217,6 +217,11 @@ class AppSettings:
         # reappear on next launch.
         self.auto_add_saved_compounds: bool = True
         self.user_compound_files: list[str] = []
+        # Routing ▸ Convert Diagram to Library also switches the library
+        # panel to the target weight library (PAPER_2pt <-> SLIDES_3pt), so
+        # new parts are drawn at the weight the diagram is now in. Edits
+        # hidden_libraries; see wirecheck.scene.hidden_after_convert.
+        self.sync_library_panel_on_convert: bool = True
         # Per-library convention overrides, keyed by profile name, holding
         # ONLY the fields the user changed. Storing a full profile would
         # freeze the shipped defaults, so a later correction to one — a
@@ -324,6 +329,7 @@ class AppSettings:
                 "last_directory": self.last_directory,
                 "recent_files": self.recent_files[:10],
                 "auto_add_saved_compounds": self.auto_add_saved_compounds,
+                "sync_library_panel_on_convert": self.sync_library_panel_on_convert,
                 "user_compound_files": self.user_compound_files,
                 "library_profiles": self.library_profiles,
                 "external_editors": self.external_editors,
@@ -427,6 +433,9 @@ class AppSettings:
                 self.auto_add_saved_compounds = data.get(
                     "auto_add_saved_compounds", self.auto_add_saved_compounds)
                 self.user_compound_files = data.get("user_compound_files", [])
+                self.sync_library_panel_on_convert = bool(data.get(
+                    "sync_library_panel_on_convert",
+                    self.sync_library_panel_on_convert))
                 raw_profiles = data.get("library_profiles", {})
                 if isinstance(raw_profiles, dict):
                     self.library_profiles = {
@@ -894,6 +903,17 @@ class SettingsDialog(QDialog):
             "Automatically add saved compounds to the library")
         self._auto_add_compounds_cb.setChecked(settings.auto_add_saved_compounds)
         lib_layout.addWidget(self._auto_add_compounds_cb)
+
+        # Convert Diagram to Library also switches the panel's weight library
+        self._sync_convert_cb = QCheckBox(
+            "Switch the library panel to the target library on "
+            "Convert Diagram to Library (PAPER_2pt \u21c4 SLIDES_3pt)")
+        self._sync_convert_cb.setToolTip(
+            "After Routing \u25b8 Convert Diagram to Library, show the "
+            "library converted to and hide its twin, keeping any folders "
+            "you had hidden. Other libraries are untouched.")
+        self._sync_convert_cb.setChecked(settings.sync_library_panel_on_convert)
+        lib_layout.addWidget(self._sync_convert_cb)
 
         # External editors offered by the library panel's "Open With" submenu.
         editors_group = QGroupBox("External Editors")
@@ -1878,6 +1898,7 @@ class SettingsDialog(QDialog):
         self._settings.custom_library_paths = new_paths
         # Auto-add toggle for compounds saved via "Create Component"
         self._settings.auto_add_saved_compounds = self._auto_add_compounds_cb.isChecked()
+        self._settings.sync_library_panel_on_convert = self._sync_convert_cb.isChecked()
         self._settings.library_profiles = self._collect_library_profiles()
         # External "Open With" applications, in menu order
         self._settings.external_editors = [
