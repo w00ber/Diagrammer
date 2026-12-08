@@ -53,4 +53,8 @@
       </g>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="95.2" y="50" data-dir="right">SQUID</text>
+    <text id="label:value" x="19.9" y="50" data-dir="left">$\Phi$</text>
+  </g>
 </svg>

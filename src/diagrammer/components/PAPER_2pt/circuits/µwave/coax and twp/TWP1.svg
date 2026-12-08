@@ -101,4 +101,8 @@
       </g>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="50" y="4.9" data-dir="up" data-stretch="center"></text>
+    <text id="label:value" x="50" y="35.1" data-dir="down" data-stretch="center">1 m</text>
+  </g>
 </svg>

@@ -38,4 +38,8 @@
       <line class="st0" x1="49.3" y1="44.6" x2="31" y2="55.4"/>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="55.4" y="50" data-dir="right">J</text>
+    <text id="label:value" x="24.9" y="50" data-dir="left">$L_J$</text>
+  </g>
 </svg>

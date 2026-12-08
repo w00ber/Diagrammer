@@ -82,4 +82,7 @@
       </g>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="85" y="40" data-dir="right">bias tee</text>
+  </g>
 </svg>

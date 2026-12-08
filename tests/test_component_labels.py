@@ -161,8 +161,9 @@ def test_drag_offset_is_in_the_part_frame(scene):
     item.rotate_by(90)
     after = _anchor(label)
     # The anchor+offset point is a fixed point of the part, so it moves
-    # exactly as the part's own point (35, 40) does.
-    assert after == item.mapToScene(QPointF(35, 40))
+    # exactly as the part's own point (anchor - 10 in y) does.
+    d = label.label_def
+    assert after == item.mapToScene(QPointF(d.x, d.y - 10))
     assert before != after
 
 
@@ -320,3 +321,77 @@ def test_math_font_setting_overrides_the_text_font(monkeypatch):
     assert _math_fontset_for("Helvetica") == "cm"
     monkeypatch.setattr(app_settings, "math_fontset", "bogus")
     assert _math_fontset_for("Helvetica") == "stixsans"
+
+
+# -- Twins: labels survive Convert to Library ---------------------------------
+
+def test_convert_to_library_keeps_labels(isolate_app_settings):
+    from diagrammer.headless import Diagram, load_library
+    from diagrammer.wirecheck.scene import convert_diagram
+
+    d = Diagram(library=load_library(include_overlay=False, include_custom=False))
+    d.add("PAPER_2pt/circuits/LCR/RES1", (0, 0), id="R")
+    d.add("PAPER_2pt/circuits/quantum/JJ1", (200, 0), rotation=90, id="J")
+    parts = {i.instance_id: i for i in d.scene.items() if isinstance(i, ComponentItem)}
+    r_id = next(k for k, v in parts.items() if "RES1" in v.library_key)
+    j_id = next(k for k, v in parts.items() if "JJ1" in v.library_key)
+    change_label(parts[r_id], "value", shown=True, text="1 kΩ", offset_x=3.0)
+    change_label(parts[j_id], "name", shown=True, knockout=True)
+
+    assert convert_diagram(d.scene, "SLIDES_3pt")[0] == 2
+    now = {i.instance_id: i for i in d.scene.items() if isinstance(i, ComponentItem)}
+    assert now[r_id].library_key.startswith("SLIDES_3pt/")
+    assert now[r_id].label_state("value") == LabelState(
+        shown=True, text="1 kΩ", offset_x=3.0)
+    assert now[r_id].labels["value"].isVisible()
+    assert now[j_id].label_state("name") == LabelState(shown=True, knockout=True)
+
+    convert_diagram(d.scene, "PAPER_2pt")
+    back = {i.instance_id: i for i in d.scene.items() if isinstance(i, ComponentItem)}
+    assert back[r_id].label_state("value").text == "1 kΩ"
+
+
+def test_every_twin_pair_declares_the_same_label_slots():
+    from diagrammer.svglint.twins import check_twins
+    bad = [tf for tf in check_twins(COMPONENTS)
+           if tf.finding.check_id == "twin-label-slots"]
+    assert bad == []
+
+
+def test_twin_check_flags_a_missing_slot(tmp_path):
+    from diagrammer.svglint.twins import check_twins
+    no_value = SLOTS_SVG.replace(
+        '<text id="label:value" x="6" y="50" data-dir="LEFT" data-stretch="center">50 Ω</text>', "")
+    assert no_value != SLOTS_SVG
+    for lib, text in (("PAPER_2pt", SLOTS_SVG), ("SLIDES_3pt", no_value)):
+        p = tmp_path / lib / "X.svg"
+        p.parent.mkdir()
+        p.write_text(text, encoding="utf-8")
+    ids = [tf.finding.check_id for tf in check_twins(tmp_path)]
+    assert "twin-label-slots" in ids
+
+
+def test_generated_label_slots_are_up_to_date():
+    """tools/gen_labels.py owns the twins' labels layers."""
+    import importlib.util
+    root = COMPONENTS.parent.parent.parent
+    spec = importlib.util.spec_from_file_location("gen_labels", root / "tools/gen_labels.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    stale = []
+    for lib in mod.LIBRARIES:
+        for path in sorted((COMPONENTS / lib).rglob("*.svg")):
+            text = path.read_text(encoding="utf-8")
+            if mod.rewrite(text, mod.slots_for(path)) != text:
+                stale.append(path.name)
+    assert stale == []
+
+
+def test_hidden_labels_do_not_pad_the_export_bounds(scene):
+    item = _place(scene)
+    bare = scene.itemsBoundingRect()
+    assert bare == item.sceneBoundingRect()
+    change_label(item, "value", shown=True)       # "50 Ω", left of the body
+    assert scene.itemsBoundingRect().left() < bare.left()
+    scene.undo_stack.undo()
+    assert scene.itemsBoundingRect() == bare

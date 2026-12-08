@@ -44,4 +44,8 @@
       <path class="st3" d="M40.1,43.9v-13.3"/>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="54.7" y="30" data-dir="right" data-stretch="center">J</text>
+    <text id="label:value" x="25.6" y="30" data-dir="left" data-stretch="center">$L_J$</text>
+  </g>
 </svg>

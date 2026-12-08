@@ -14,4 +14,7 @@
     </g>
   </g>
   <circle id="artwork" cx="10" cy="10" r="2"/>
+  <g id="labels">
+    <text id="label:name" x="10" y="4" data-dir="up">IN</text>
+  </g>
 </svg>

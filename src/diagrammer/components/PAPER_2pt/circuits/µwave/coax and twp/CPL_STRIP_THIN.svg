@@ -32,4 +32,8 @@
   <g id="stretch">
     <line id="stretch:v" x1="50" y1="0" x2="50" y2="60"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="50" y="8" data-dir="up" data-stretch="center"></text>
+    <text id="label:value" x="50" y="52" data-dir="down" data-stretch="center">1 m</text>
+  </g>
 </svg>

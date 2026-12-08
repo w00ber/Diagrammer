@@ -41,4 +41,8 @@
     <circle id="port:top" class="st2" cx="30" cy="0" r="3"/>
     <circle id="port:bottom" class="st2" cx="30" cy="100" r="3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="60.1" y="50" data-dir="right">C</text>
+    <text id="label:value" x="-0.1" y="50" data-dir="left">1 pF</text>
+  </g>
 </svg>

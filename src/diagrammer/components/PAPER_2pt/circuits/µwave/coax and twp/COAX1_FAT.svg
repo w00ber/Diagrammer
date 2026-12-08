@@ -30,4 +30,8 @@
     <path d="M40 20 L32.2 20" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M1.2 20 L0 20" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="20.1" y="-3.5" data-dir="up" data-stretch="center"></text>
+    <text id="label:value" x="20.1" y="43.5" data-dir="down" data-stretch="center">1 m</text>
+  </g>
 </svg>

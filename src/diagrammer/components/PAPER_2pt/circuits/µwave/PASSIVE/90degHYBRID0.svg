@@ -78,4 +78,7 @@
     <circle id="port:1" class="st0" cy="40" r="3"/>
     <circle id="port:11" class="st0" cy="80" r="3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="60" y="14.7" data-dir="up">90° hybrid</text>
+  </g>
 </svg>

@@ -49,4 +49,8 @@
     <line class="st0" y1="50" x2="17.6" y2="50"/>
     <line class="st0" x1="101.9" y1="50" x2="120" y2="50"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="60" y="-15.5" data-dir="up"></text>
+    <text id="label:value" x="60" y="100.8" data-dir="down">G = 20 dB</text>
+  </g>
 </svg>

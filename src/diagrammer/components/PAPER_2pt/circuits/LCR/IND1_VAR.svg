@@ -51,4 +51,8 @@
     <line class="st0" x1="6.2" y1="91.7" x2="34.3" y2="16.2"/>
     <polygon points="37.1 20.1 38.5 4.9 29.6 17.3 37.1 20.1"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="34.8" y="50" data-dir="right">L</text>
+    <text id="label:value" x="5.2" y="50" data-dir="left">1 nH</text>
+  </g>
 </svg>

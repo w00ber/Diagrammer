@@ -10,6 +10,9 @@ twin and moves each wire to the port *of the same name*, so:
   refused for that part; a wire on a missing name would have nowhere to go.
 * ``twin-port-positions`` (error): a port of the same name sits elsewhere.
   The swap would go through and drag every wire on that port.
+* ``twin-label-slots`` (error): the twins declare different label slots.
+  The swap carries a label to the slot of the same name, so a slot missing
+  on one side drops that label (tools/gen_labels.py keeps them in step).
 * ``no-twin`` (info): nothing in the other library. Some parts are
   deliberately one-library (the coax cut variants), so this never fails.
 
@@ -72,6 +75,33 @@ def _ports(path: Path) -> dict[str, tuple[float, float]] | None:
     except Exception:
         return None             # the per-file checks report a broken file
     return {p.name: (p.x, p.y) for p in cdef.ports}
+
+
+def _label_slots(path: Path) -> set[str] | None:
+    from diagrammer.models.component_def import ComponentDef
+    try:
+        cdef = ComponentDef.from_svg_text(path.read_text(encoding="utf-8"),
+                                          path=path, infer_stretch=False)
+    except Exception:
+        return None
+    return {lb.name for lb in cdef.labels}
+
+
+def _compare_labels(a: Path, b: Path, other_lib: str) -> list[Finding]:
+    la, lb = _label_slots(a), _label_slots(b)
+    if la is None or lb is None or la == lb:
+        return []
+    return [Finding(
+        check_id="twin-label-slots",
+        severity="error",
+        message=(f"label slots differ from its {other_lib} twin: "
+                 f"only here {', '.join(sorted(la - lb)) or '-'}; "
+                 f"only there {', '.join(sorted(lb - la)) or '-'}"),
+        detail=("Convert to Library carries each label to the twin's slot of "
+                "the same name, so a label on a slot the twin lacks is lost "
+                "in the switch. Re-run tools/gen_labels.py."),
+        data={"twin": b.as_posix()},
+    )]
 
 
 def _keys(root: Path) -> dict[str, Path]:
@@ -155,7 +185,8 @@ def check_twins(components: Path,
                 if order.index(other) > i:        # each pair once
                     tpath = keys[other][match]
                     out.extend(TwinFinding(path, f, tpath)
-                               for f in _compare(path, tpath, other))
+                               for f in (_compare(path, tpath, other)
+                                         + _compare_labels(path, tpath, other)))
             if not twinned:
                 out.append(TwinFinding(path, Finding(
                     check_id="no-twin",

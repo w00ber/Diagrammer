@@ -58,4 +58,8 @@
       <path class="st4" d="M40.1,23.8v-7.7"/>
     </g>
   </g>
+  <g id="labels">
+    <text id="label:name" x="57.3" y="30" data-dir="right" data-stretch="center">J</text>
+    <text id="label:value" x="22.8" y="30" data-dir="left" data-stretch="center">$L_J$</text>
+  </g>
 </svg>

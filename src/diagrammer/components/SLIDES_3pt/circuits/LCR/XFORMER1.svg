@@ -61,4 +61,8 @@
     <path class="st0" d="M20,100V82.3"/>
     <path class="st0" d="M20,17.7V0"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="97.2" y="50" data-dir="right">T</text>
+    <text id="label:value" x="3.1" y="50" data-dir="left">1:1</text>
+  </g>
 </svg>

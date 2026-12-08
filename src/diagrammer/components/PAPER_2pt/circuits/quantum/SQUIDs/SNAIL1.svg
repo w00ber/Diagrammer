@@ -47,4 +47,8 @@
     <line class="st1" x1="3.8" y1="45.8" x2="20.4" y2="54"/>
     <line class="st1" x1="20.4" y1="45.8" x2="3.8" y2="54"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="81.5" y="50" data-dir="right">SNAIL</text>
+    <text id="label:value" x="-1.5" y="50" data-dir="left">$\Phi$</text>
+  </g>
 </svg>

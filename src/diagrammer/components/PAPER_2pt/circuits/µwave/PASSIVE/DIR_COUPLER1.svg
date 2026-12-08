@@ -68,4 +68,8 @@
     <circle id="port:1" class="st0" cy="20" r="3"/>
     <circle id="port:21" class="st0" cx="156.6" cy="80" r="3"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="100" y="-0.9" data-dir="up">DC</text>
+    <text id="label:value" x="100" y="-16.9" data-dir="up">−20 dB</text>
+  </g>
 </svg>

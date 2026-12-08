@@ -58,4 +58,8 @@
     <path class="st2" d="M30,0v21.7"/>
     <path class="st2" d="M30,118.3V140"/>
   </g>
+  <g id="labels">
+    <text id="label:name" x="55.7" y="70" data-dir="right">BP</text>
+    <text id="label:value" x="4.2" y="70" data-dir="left">4–8 GHz</text>
+  </g>
 </svg>

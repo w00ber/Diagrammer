@@ -133,6 +133,10 @@ class ComponentLabelItem(QGraphicsTextItem):
         self._editing = False
         self._math_renderer: QSvgRenderer | None = None
         self._math_rect = QRectF()
+        # Whether the label shows. A hidden label reports an empty bounding
+        # rect: QGraphicsScene.itemsBoundingRect counts hidden items too, so
+        # every switched-off slot would otherwise pad exports.
+        self._showing = False
 
         family, size = _default_font()
         if label_def.font_family:
@@ -234,10 +238,13 @@ class ComponentLabelItem(QGraphicsTextItem):
         self.setTransform(t)
         self.setPos(self._anchor_local())
         hidden_doc = bool(getattr(comp.scene(), "labels_hidden", False))
-        self.setVisible(self._state.shown and not hidden_doc)
+        self._showing = self._state.shown and not hidden_doc
+        self.setVisible(self._showing)
         self.update()
 
     def boundingRect(self) -> QRectF:
+        if not self._showing:
+            return QRectF()
         r = self._text_rect()
         return r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
 
@@ -257,7 +264,12 @@ class ComponentLabelItem(QGraphicsTextItem):
         if not _has_any_math(text):
             return
         try:
-            svg = _render_latex_svg(text, self.font().pointSizeF(),
+            # Match the live text's size on screen. matplotlib sizes in
+            # points of 1/72 in; Qt turns points into pixels at the
+            # screen's logical DPI (72 on macOS, 96 elsewhere).
+            from PySide6.QtGui import QFontInfo
+            px = QFontInfo(self.font()).pixelSize() or self.font().pointSizeF()
+            svg = _render_latex_svg(text, float(px),
                                     display_color(self.defaultTextColor()),
                                     font_family=self.font().family())
         except Exception:

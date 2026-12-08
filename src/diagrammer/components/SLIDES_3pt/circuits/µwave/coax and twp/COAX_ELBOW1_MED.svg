@@ -62,4 +62,8 @@
   <rect class="st1" x="20.1" width="60" height="40"/>
   <rect class="st5" x="6.5" y="-7.4" width="13.5" height="7.4"/>
   <rect class="st5" x="20" y="-7.4" width="13.5" height="7.4"/>
+  <g id="labels">
+    <text id="label:name" x="43.2" y="58.4" data-dir="down"></text>
+    <text id="label:value" x="1.7" y="26.8" data-dir="left">1 m</text>
+  </g>
 </svg>
