@@ -42,6 +42,14 @@ HANDLE_SIZE = 8.0
 HANDLE_COLOR = QColor(0, 120, 215)
 HANDLE_SELECTED_FILL = QColor(255, 160, 0)
 HANDLE_SELECTED_EDGE = QColor(200, 80, 0)
+# With an end marker present the handle is split around it: a translucent
+# fill underneath and the outline on top, so the dot the D key just placed
+# stays visible while the cursor is still over it.
+HANDLE_UNDER_MARKER_ALPHA = 90
+# Clearance between the marker's outer edge and the handle's outline.
+HANDLE_MARKER_GAP = 2.0
+# Half-extent of boundingRect(); the handle is clamped to fit inside it.
+BOUNDS_HALF = 20.0
 
 
 class JunctionItem(QGraphicsItem):
@@ -91,7 +99,7 @@ class JunctionItem(QGraphicsItem):
     def boundingRect(self) -> QRectF:
         # Generous fixed bounds: covers the automatic dot, both end
         # markers (incl. the open ring's stroke) and the selection handle.
-        r = JUNCTION_DOT_RADIUS * 2 + 5.0
+        r = BOUNDS_HALF
         return QRectF(-r, -r, r * 2, r * 2)
 
     def shape(self) -> QPainterPath:
@@ -121,20 +129,53 @@ class JunctionItem(QGraphicsItem):
             return False
         return any(c.isSelected() for c in scene.connections_on_port(self._port))
 
-    def _paint_handle(self, painter: QPainter) -> None:
-        """The grab affordance: diamond when selected, square otherwise."""
+    def _handle_geometry(self, marker_extent: float) -> tuple[float, bool]:
+        """Half-size of the handle and whether it is the selected diamond.
+
+        With no marker it is the fixed waypoint-sized square (diamond
+        when selected). With a marker it grows to clear the marker's
+        outer edge, so its outline never crosses the dot or ring.
+        """
+        selected = self.isSelected()
         r = HANDLE_SIZE / 2
-        if self.isSelected():
-            sr = r * 1.6
-            painter.setPen(QPen(HANDLE_SELECTED_EDGE, 2.0))
-            painter.setBrush(QBrush(HANDLE_SELECTED_FILL))
-            painter.drawPolygon(QPolygonF([
-                QPointF(0, -sr), QPointF(sr, 0), QPointF(0, sr), QPointF(-sr, 0),
-            ]))
+        if marker_extent > 0:
+            r = max(r, marker_extent + HANDLE_MARKER_GAP)
+        if selected:
+            # The diamond's inscribed circle is r * 1.6 / sqrt(2) ~ 1.13 r
+            r *= 1.6
+        return min(r, BOUNDS_HALF - 1.5), selected
+
+    def _handle_shape(self, r: float, selected: bool) -> QPolygonF:
+        if selected:
+            return QPolygonF([
+                QPointF(0, -r), QPointF(r, 0), QPointF(0, r), QPointF(-r, 0),
+            ])
+        return QPolygonF(QRectF(-r, -r, 2 * r, 2 * r))
+
+    def _paint_handle_fill(self, painter: QPainter, marker_extent: float) -> None:
+        """Translucent handle body, painted *under* an end marker."""
+        r, selected = self._handle_geometry(marker_extent)
+        fill = QColor(HANDLE_SELECTED_FILL if selected else HANDLE_COLOR)
+        fill.setAlpha(HANDLE_UNDER_MARKER_ALPHA)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(fill))
+        painter.drawPolygon(self._handle_shape(r, selected))
+
+    def _paint_handle(self, painter: QPainter, marker_extent: float = 0.0) -> None:
+        """The grab affordance: diamond when selected, square otherwise.
+
+        Solid over a bare end, where there is nothing to hide. Over an
+        end marker only the outline is drawn here, on top of the marker
+        (its fill went underneath in ``_paint_handle_fill``).
+        """
+        r, selected = self._handle_geometry(marker_extent)
+        edge = HANDLE_SELECTED_EDGE if selected else HANDLE_COLOR
+        painter.setPen(QPen(edge, 2.0 if selected else 1.0))
+        if marker_extent > 0:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
         else:
-            painter.setPen(QPen(HANDLE_COLOR, 1.0))
-            painter.setBrush(QBrush(HANDLE_COLOR))
-            painter.drawRect(QRectF(-r, -r, HANDLE_SIZE, HANDLE_SIZE))
+            painter.setBrush(QBrush(HANDLE_SELECTED_FILL if selected else HANDLE_COLOR))
+        painter.drawPolygon(self._handle_shape(r, selected))
 
     @property
     def end_marker(self) -> str:
@@ -207,9 +248,33 @@ class JunctionItem(QGraphicsItem):
         clear the selection first, so it never reaches paper.
         """
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        show_handle = (self.isSelected() or self._hovered
+                       or self._attached_wire_selected())
+        extent = self._marker_extent() if show_handle else 0.0
+        if show_handle and extent > 0:
+            self._paint_handle_fill(painter, extent)
         self._paint_marks(painter)
-        if self.isSelected() or self._hovered or self._attached_wire_selected():
-            self._paint_handle(painter)
+        if show_handle:
+            self._paint_handle(painter, extent)
+
+    def _marker_radii(self, width: float) -> tuple[float, float]:
+        """(radius, stroke width) of the explicit end marker for a wire
+        of *width*; stroke is 0 for the filled dot."""
+        if self._end_marker == "filled":
+            return max(JUNCTION_DOT_RADIUS, width * 0.9), 0.0
+        return max(4.5, width * 1.1), max(1.5, width * 0.6)
+
+    def _marker_extent(self) -> float:
+        """Outer radius of the explicit end marker, or 0 when there is none."""
+        if self._end_marker == "none":
+            return 0.0
+        scene = self.scene()
+        conns = (scene.connections_on_port(self._port)
+                 if scene is not None and hasattr(scene, 'connections_on_port')
+                 else [])
+        _color, width = self._attached_style(conns)
+        r, stroke = self._marker_radii(width)
+        return r + stroke / 2
 
     def _paint_marks(self, painter: QPainter) -> None:
         if self._end_marker != "none":
@@ -218,15 +283,14 @@ class JunctionItem(QGraphicsItem):
                      if scene is not None and hasattr(scene, 'connections_on_port')
                      else [])
             color, width = self._attached_style(conns)
+            r, stroke = self._marker_radii(width)
             if self._end_marker == "filled":
-                r = max(JUNCTION_DOT_RADIUS, width * 0.9)
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QBrush(color))
                 painter.drawEllipse(QRectF(-r, -r, r * 2, r * 2))
             else:  # "open" — hollow terminal circle
                 from diagrammer.panels.settings_dialog import app_settings
-                r = max(4.5, width * 1.1)
-                painter.setPen(QPen(color, max(1.5, width * 0.6)))
+                painter.setPen(QPen(color, stroke))
                 # Background fill so the wire visually terminates at the ring
                 painter.setBrush(QBrush(
                     display_color(app_settings.current_background_color())))

@@ -236,3 +236,55 @@ class TestRegistryAndOverlay:
                    if x.shortcut() == QKeySequence("D"))
         act.trigger()
         assert (a.end_marker, b.end_marker) == ("filled", "filled")
+
+
+class TestHandleOverMarker:
+    """The hover/selection handle must not hide the end marker — the D key
+    needs the cursor over the end, so the handle is always up just as the
+    dot appears."""
+
+    @staticmethod
+    def _centre_pixel(junc):
+        from PySide6.QtGui import QColor, QImage, QPainter
+
+        img = QImage(64, 64, QImage.Format.Format_ARGB32)
+        img.fill(QColor("white"))
+        p = QPainter(img)
+        p.translate(32, 32)
+        p.scale(2, 2)
+        junc.paint(p, None)
+        p.end()
+        return img.pixelColor(32, 32)
+
+    @pytest.mark.parametrize("state", ["hover", "selected", "wire_selected"])
+    @pytest.mark.parametrize("marker", ["filled", "open"])
+    def test_marker_centre_unchanged_by_handle(self, wired, state, marker):
+        _view, conn, a, _b = wired
+        a.end_marker = marker
+        bare = self._centre_pixel(a)
+        if state == "hover":
+            a._hovered = True
+        elif state == "selected":
+            a.setSelected(True)
+        else:
+            conn.setSelected(True)
+        assert self._centre_pixel(a) == bare
+
+    def test_handle_clears_marker(self, wired):
+        """The outline sits outside the marker at any wire weight."""
+        _view, conn, a, _b = wired
+        for width in (2.0, 3.0, 6.0):
+            conn.line_width = width
+            for marker in ("filled", "open"):
+                a.end_marker = marker
+                extent = a._marker_extent()
+                half, _sel = a._handle_geometry(extent)
+                assert half > extent
+                assert half < 20.0
+
+    def test_bare_end_keeps_solid_square(self, wired):
+        from diagrammer.items.junction_item import HANDLE_COLOR
+
+        _view, _conn, a, _b = wired
+        a._hovered = True
+        assert self._centre_pixel(a) == HANDLE_COLOR
