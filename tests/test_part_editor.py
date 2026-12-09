@@ -124,6 +124,24 @@ def test_part_keeps_halo_while_editor_open(win, placed):
     assert not placed._part_editor_open
 
 
+def test_keys_that_dismiss_a_dialog_do_not_strand_the_halo(win, placed):
+    """Return after a colour pick used to accept the (QDialog) editor, which
+    hid it without a closeEvent: the halo stayed on with no window to close."""
+    from diagrammer.panels.part_editor import open_part_editor
+
+    ed = open_part_editor(placed, win)
+    QApplication.processEvents()
+    ed.select_paths(["artwork/1"])
+    ed.form.set_style("stroke_color", "#ff0000")
+    QTest.keyClick(ed, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert ed.isVisible() and placed._part_editor_open
+
+    QTest.keyClick(ed, Qt.Key.Key_Escape)
+    QApplication.processEvents()
+    assert not placed._part_editor_open, "Escape closes, and the close clears the halo"
+
+
 def test_edit_is_undoable_and_window_follows_undo(win, placed):
     from diagrammer.panels.part_editor import open_part_editor
 

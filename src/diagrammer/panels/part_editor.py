@@ -39,12 +39,11 @@ import xml.etree.ElementTree as ET
 from weakref import WeakValueDictionary
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QColorDialog,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QFormLayout,
     QGraphicsItem,
@@ -554,14 +553,21 @@ class ElementStyleForm(QWidget):
 # The window
 # ---------------------------------------------------------------------------
 
-class PartEditorWindow(QDialog):
-    """Non-modal editor for one placed part's element styles."""
+class PartEditorWindow(QWidget):
+    """Non-modal editor for one placed part's element styles.
+
+    A plain window, not a ``QDialog``: a dialog can be dismissed through
+    accept/reject (Return reaching an auto-default button, or a colour
+    picker's OK), which hides it *without* a ``closeEvent``, so the part's
+    halo stayed on and the registry kept a hidden window. Here every way out
+    is ``close()``.
+    """
 
     def __init__(self, item, parent=None) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setWindowFlag(Qt.WindowType.Window, True)
-        self.setModal(False)
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self.close)
         self._item = item
         scene = item.scene()
         self._stack = getattr(scene, "undo_stack", None) if scene is not None else None
