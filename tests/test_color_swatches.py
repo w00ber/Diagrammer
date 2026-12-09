@@ -82,3 +82,30 @@ def test_custom_opens_qt_dialog_not_the_native_panel(anchor, monkeypatch):
         QApplication.processEvents()
     assert [c.name() for c in got] == ["#123456"]
     assert seen["options"] & QColorDialog.ColorDialogOption.DontUseNativeDialog
+
+
+def test_diagram_colors_most_used_first_skipping_palette_and_transparent(_ensure_qapp):
+    from PySide6.QtWidgets import QGraphicsScene
+
+    from diagrammer.items.shape_item import RectangleItem
+    from diagrammer.panels.color_swatches import diagram_colors
+
+    scene = QGraphicsScene()
+    for stroke, fill in (("#336699", "#abcdef"), ("#336699", "#000000"),
+                         ("#1f77b4", QColor(0, 0, 0, 0))):
+        r = RectangleItem(width=10, height=10)
+        r.stroke_color = QColor(stroke)
+        r.fill_color = QColor(fill) if isinstance(fill, str) else fill
+        scene.addItem(r)
+    # #1f77b4 and #000000 are palette colours; the transparent fill is unset.
+    assert diagram_colors(scene) == ["#336699", "#abcdef"]
+    assert diagram_colors(None) == []
+
+
+def test_popup_shows_the_diagram_row(anchor):
+    from diagrammer.panels.color_swatches import ColorSwatchPopup, PALETTE
+
+    popup = ColorSwatchPopup(None, anchor, in_diagram=["#336699"])
+    names = [b.property("swatch") for b in popup.swatch_buttons()]
+    assert names == list(PALETTE) + ["#336699"]
+    popup.close()

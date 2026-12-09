@@ -492,8 +492,10 @@ in the Properties panel) to open the **Edit Part** window for that placed part:
   that are hard to click.
 - Change stroke colour, fill, width, line caps and opacity for the selected
   elements. **Reset to Default** removes this part's overrides from them.
-  A colour button drops down a grid of common colours and the ones you used
-  recently this session; **Custom…** opens the full colour dialog.
+  A colour button drops down a grid of common colours, the colours already
+  used in this diagram (wires, shapes, annotations, other parts' element
+  styles; most used first) and the ones you picked recently this session;
+  **Custom…** opens the full colour dialog.
 - Changes apply to this placed part only; other copies and the library
   symbol are unchanged. Every change can be undone from the main window.
 - The window stays on its part when you select something else on the canvas,

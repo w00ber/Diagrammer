@@ -5,12 +5,16 @@ does that without a modal dialog. "Custom…" opens Qt's own ``QColorDialog``,
 not the macOS colour panel: from the Edit Part window the native panel was
 seen to take the window, and the canvas zoom, with it on closing.
 
-Recent colours live for the session only.
+Below the fixed palette, "In this diagram" offers the colours already used
+on the canvas (wires, shapes, annotations, part element styles), most used
+first, so an element can be matched to something drawn elsewhere, whichever
+picker set that colour. Recent colours live for the session only.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
@@ -32,6 +36,7 @@ PALETTE: tuple[str, ...] = (
 )
 COLUMNS = 8
 MAX_RECENT = COLUMNS
+MAX_DIAGRAM = 2 * COLUMNS
 SWATCH = 22
 
 _recent: list[str] = []
@@ -51,6 +56,49 @@ def remember(color: QColor) -> None:
     del _recent[MAX_RECENT:]
 
 
+def _item_colors(item) -> Iterable:
+    """Every colour *item* is drawn with, as QColor or CSS strings.
+
+    Duck-typed on the items' public colour properties, so this module needs
+    none of the item classes.
+    """
+    for attr in ("line_color", "stroke_color", "fill_color", "text_color"):
+        try:
+            value = getattr(item, attr, None)
+        except RuntimeError:
+            continue
+        if value is not None and not callable(value):
+            yield value
+    overrides = getattr(item, "style_overrides", None)
+    for ovr in getattr(overrides, "overrides", {}).values():
+        yield ovr.stroke_color
+        yield ovr.fill_color
+
+
+def diagram_colors(scene, *, exclude: Iterable[str] = PALETTE) -> list[str]:
+    """Colours used in *scene*, most used first, as ``#rrggbb``.
+
+    Transparent and unset colours are skipped; so are those in *exclude*
+    (by default the fixed palette, which already offers them).
+    """
+    if scene is None:
+        return []
+    skip = {QColor(n).name() for n in exclude}
+    counts: Counter[str] = Counter()
+    for item in scene.items():
+        for value in _item_colors(item):
+            if isinstance(value, str):
+                if not value or value.lower() == "none":
+                    continue
+                value = QColor(value)
+            if not isinstance(value, QColor) or not value.isValid() or value.alpha() == 0:
+                continue
+            name = value.name()
+            if name not in skip:
+                counts[name] += 1
+    return [name for name, _ in counts.most_common(MAX_DIAGRAM)]
+
+
 def _swatch(name: str) -> QToolButton:
     b = QToolButton()
     b.setFixedSize(SWATCH, SWATCH)
@@ -66,7 +114,8 @@ class ColorSwatchPopup(QFrame):
 
     picked = Signal(QColor)
 
-    def __init__(self, initial: QColor | None = None, parent: QWidget | None = None) -> None:
+    def __init__(self, initial: QColor | None = None, parent: QWidget | None = None,
+                 *, in_diagram: Iterable[str] = ()) -> None:
         super().__init__(parent, Qt.WindowType.Popup)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -77,6 +126,10 @@ class ColorSwatchPopup(QFrame):
         lay.setContentsMargins(8, 8, 8, 8)
         lay.setSpacing(6)
         lay.addLayout(self._grid(PALETTE))
+        in_diagram = list(in_diagram)
+        if in_diagram:
+            lay.addWidget(QLabel("<small>In this diagram</small>"))
+            lay.addLayout(self._grid(in_diagram))
         recent = recent_colors()
         if recent:
             lay.addWidget(QLabel("<small>Recent</small>"))
@@ -127,12 +180,16 @@ class ColorSwatchPopup(QFrame):
 
 
 def pick_color(anchor: QWidget, initial: QColor | None,
-               on_pick: Callable[[QColor], None]) -> ColorSwatchPopup:
-    """Drop a swatch popup below *anchor*; call *on_pick* with the choice."""
+               on_pick: Callable[[QColor], None], *, scene=None) -> ColorSwatchPopup:
+    """Drop a swatch popup below *anchor*; call *on_pick* with the choice.
+
+    With *scene*, the popup also offers the colours already used in it.
+    """
     # Parented to the window, not the anchor: a colour button's own
     # selector-less stylesheet ("background-color: …") would cascade into
     # every widget of the popup.
-    popup = ColorSwatchPopup(initial, anchor.window())
+    popup = ColorSwatchPopup(initial, anchor.window(),
+                             in_diagram=diagram_colors(scene))
     popup.picked.connect(on_pick)
     popup.adjustSize()
     pos = anchor.mapToGlobal(QPoint(0, anchor.height()))

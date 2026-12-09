@@ -291,3 +291,13 @@ def test_colour_button_drops_swatches_and_a_swatch_sets_the_style(win, placed):
     QApplication.processEvents()
     assert placed.style_overrides.get("artwork/1").stroke_color == "#1f77b4"
     assert ed.isVisible() and placed._part_editor_open
+
+
+def test_element_overrides_count_as_diagram_colours(win, placed):
+    from diagrammer.panels.color_swatches import diagram_colors
+    from diagrammer.panels.part_editor import open_part_editor
+
+    ed = open_part_editor(placed, win)
+    ed.select_paths(["artwork/1"])
+    ed.form.set_style("stroke_color", "#336699")
+    assert "#336699" in diagram_colors(win._scene)

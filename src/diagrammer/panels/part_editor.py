@@ -425,6 +425,12 @@ class ElementStyleForm(QWidget):
             val = original_element_css(self._item.component_def.svg_path, path).get(css_prop)
         return val
 
+    def _scene(self):
+        try:
+            return self._item.scene()
+        except RuntimeError:        # the part is already deleted
+            return None
+
     def _color_button(self, color: QColor, prop: str, *, is_none: bool) -> QPushButton:
         btn = QPushButton()
         btn.setFixedSize(60, 24)
@@ -435,7 +441,7 @@ class ElementStyleForm(QWidget):
             btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
             self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
 
-        btn.clicked.connect(lambda: pick_color(btn, color, apply))
+        btn.clicked.connect(lambda: pick_color(btn, color, apply, scene=self._scene()))
         return btn
 
     def _mixed_button(self, prop: str, initial: QColor) -> QPushButton:
@@ -449,7 +455,7 @@ class ElementStyleForm(QWidget):
             # not while the popup is still emitting.
             QTimer.singleShot(0, self, lambda: self.set_paths(self._paths))
 
-        btn.clicked.connect(lambda: pick_color(btn, initial, apply))
+        btn.clicked.connect(lambda: pick_color(btn, initial, apply, scene=self._scene()))
         return btn
 
     def _color_row(self, prop: str, values: set, default_color: QColor) -> QWidget:
