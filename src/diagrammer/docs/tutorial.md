@@ -71,7 +71,7 @@ Every one of these is undoable. The details are in the help (**F1**, under *Wiri
 You can paste SVGs directly in the canvas from the clipboard, or use *File → Import SVG Image…*. You can create compound components by right-clicking a selection and choosing "Create Component from Selection". This will bundle the selected items into a new component that you can reuse in the library. This is handy if you have, for instance, a logo or a custom symbol that you want to use across multiple diagrams. 
 
 ### Altering the appearance of a component after placement
-Although components can be altered by editing the underlying SVG file, you can also make some adjustments directly in the app after placing them on the canvas. For example, you can change the line color and width of a component instance without affecting the original SVG file. To do this, double-click a component to turn its selection box into an orange dashed line.  This allows you to customize the look of individual instances while keeping the original component intact for reuse.
+Although components can be altered by editing the underlying SVG file, you can also make some adjustments directly in the app after placing them on the canvas. For example, you can change the line color and width of a component instance without affecting the original SVG file. To do this, double-click a component to edit its elements; an orange dashed box marks the component while you do.  This allows you to customize the look of individual instances while keeping the original component intact for reuse.
 
 ## Exporting
 ### PDF/SVG/PNG
