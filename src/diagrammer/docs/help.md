@@ -481,12 +481,22 @@ ports, so wires cannot attach to them.
 
 ### Per-Instance Style Overrides
 
-Double-click a component to enter **isolation mode** for editing individual SVG elements:
+Double-click a component (or right-click ▸ **Edit Part…**, or **Edit Part…**
+in the Properties panel) to open the **Edit Part** window for that placed part:
 
-- The element list shows all artwork and lead elements
-- Click an element to flash-highlight it on the canvas
-- Modify stroke color, fill, width, opacity, and line cap per element
-- Changes are per-instance — other copies of the same component are unaffected
+- The part is drawn large, unrotated and unstretched. Hover over an element
+  to highlight it; click to select it. **Shift**+click adds or removes an
+  element. Where elements overlap, click the same spot again to step to the
+  one beneath.
+- The element list beside the drawing offers the same elements, for ones
+  that are hard to click.
+- Change stroke colour, fill, width, line caps and opacity for the selected
+  elements. **Reset to Default** removes this part's overrides from them.
+- Changes apply to this placed part only; other copies and the library
+  symbol are unchanged. Every change can be undone from the main window.
+- The window stays on its part when you select something else on the canvas,
+  and the part keeps its blue halo while the window is open. Opening it again
+  brings the same window forward; it closes when the part is deleted.
 
 An element style is saved with the diagram by the element's *position* in the
 component's SVG file (the second shape in the artwork layer, say), not by

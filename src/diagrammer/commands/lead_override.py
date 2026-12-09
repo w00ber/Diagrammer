@@ -9,7 +9,7 @@ and duplicate, and is shown and reversed in Properties.
 It is stored as ordinary per-element style overrides
 (``ComponentItem.style_overrides``) on the lead elements that end at the
 port — ``PortDef.lead_paths``, worked out when the part is parsed. That is
-the machinery isolation-mode restyling already uses, so the renderer, the
+the machinery Edit Part restyling already uses, so the renderer, the
 serializer, the clipboard and duplicate all carry it with nothing new; what
 this module adds is the port-shaped view of it, and
 :func:`~diagrammer.commands.connect_command.lead_style_at` reads it back so

@@ -162,9 +162,9 @@ class ComponentItem(QGraphicsItem):
         from diagrammer.models.svg_style_override import ComponentStyleOverrides
         self._style_overrides = ComponentStyleOverrides()
 
-        # Isolation mode (double-click sub-element editing)
-        self._isolation_mode = False
-        self._selected_element_paths: set[str] = set()
+        # True while an Edit Part window (panels/part_editor.py) is open on
+        # this part; it keeps the selection halo so the copy is identifiable.
+        self._part_editor_open = False
         self._element_infos_cache: list | None = None  # cached SvgElementInfo list
 
         # SVG renderer — hide non-rendered groups (NO lead shortening at init;
@@ -277,17 +277,6 @@ class ComponentItem(QGraphicsItem):
             del self._stretched_cache_key
         if hasattr(self, '_stretched_renderer_cache'):
             del self._stretched_renderer_cache
-        self.update()
-
-    @property
-    def isolation_mode(self) -> bool:
-        return self._isolation_mode
-
-    @isolation_mode.setter
-    def isolation_mode(self, value: bool) -> None:
-        self._isolation_mode = value
-        if not value:
-            self._selected_element_paths.clear()
         self.update()
 
     def get_element_infos(self) -> list:
@@ -1252,7 +1241,7 @@ class ComponentItem(QGraphicsItem):
         # Selection is a halo that follows the artwork, drawn beneath it like
         # a wire's (suppressed for grouped items — the view draws the group box).
         selected = self.isSelected() and not self._group_id
-        if selected:
+        if selected or getattr(self, "_part_editor_open", False):
             self._halo.paint(painter, renderer, target_rect)
 
         renderer.render(painter, target_rect)
@@ -1261,33 +1250,6 @@ class ComponentItem(QGraphicsItem):
             self._paint_stretch_handles(painter)
 
         # Isolation mode: show orange border to indicate editing mode
-        if self._isolation_mode:
-            pen = QPen(QColor(255, 140, 0), 2.0)
-            pen.setDashPattern([4, 2])
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(target_rect)
-            # Element flashing is done via style overrides — no bbox drawing needed
-
-    def _element_bbox_in_local(self, info) -> QRectF:
-        """Map an SvgElementInfo bbox from viewBox coords to local item coords.
-
-        For non-stretched components, viewBox coords == local coords.
-        For stretched components, elements past the break are shifted.
-        """
-        bbox = info.bbox
-        cdef = self._def
-        x, y, w, h = bbox.x(), bbox.y(), bbox.width(), bbox.height()
-        # Apply stretch offset if element is past the break line
-        if cdef.stretch_v_pos is not None and x > cdef.stretch_v_pos:
-            x += self._stretch_dx
-        elif cdef.stretch_v_repeat is not None and x > cdef.stretch_v_repeat[1]:
-            x += self._stretch_dx
-        if cdef.stretch_h_pos is not None and y > cdef.stretch_h_pos:
-            y += self._stretch_dy
-        elif cdef.stretch_h_repeat is not None and y > cdef.stretch_h_repeat[1]:
-            y += self._stretch_dy
-        return QRectF(x, y, w, h)
 
     def _get_stretched_renderer(self) -> QSvgRenderer:
         """Create a QSvgRenderer from SVG with coordinates shifted past the break.
@@ -1842,59 +1804,16 @@ class ComponentItem(QGraphicsItem):
         return round(value / spacing) * spacing
 
     def mouseDoubleClickEvent(self, event) -> None:
-        """Double-click enters isolation mode for sub-element editing."""
+        """Double-click opens the Edit Part window on this placed part."""
         if event.button() == Qt.MouseButton.LeftButton:
-            self.isolation_mode = True
-            # Hit-test to select the clicked sub-element
-            local_pos = event.pos()
-            hit = self._hit_test_element(local_pos)
-            if hit:
-                self._selected_element_paths = {hit}
-            else:
-                self._selected_element_paths.clear()
-            self.update()
-            # Notify the properties panel
-            scene = self.scene()
-            if scene:
-                scene.selectionChanged.emit()
+            from diagrammer.panels.part_editor import open_part_editor
+            views = self.scene().views() if self.scene() else []
+            open_part_editor(self, views[0].window() if views else None)
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
 
-    def _hit_test_element(self, local_pos: QPointF) -> str | None:
-        """Find the topmost SVG element at the given local position."""
-        hit = None
-        for info in self.get_element_infos():
-            bbox = self._element_bbox_in_local(info)
-            if bbox.contains(local_pos):
-                hit = info.element_path  # last match = topmost
-        return hit
-
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self._isolation_mode:
-            # In isolation mode: click to select sub-elements
-            local_pos = event.pos()
-            hit = self._hit_test_element(local_pos)
-            shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-            if hit:
-                if shift:
-                    # Toggle selection
-                    if hit in self._selected_element_paths:
-                        self._selected_element_paths.discard(hit)
-                    else:
-                        self._selected_element_paths.add(hit)
-                else:
-                    self._selected_element_paths = {hit}
-            elif not shift:
-                self._selected_element_paths.clear()
-            self.update()
-            # Notify properties panel
-            scene = self.scene()
-            if scene:
-                scene.selectionChanged.emit()
-            event.accept()
-            return
-
         if event.button() == Qt.MouseButton.LeftButton and self.isSelected():
             local_pos = event.pos()
 

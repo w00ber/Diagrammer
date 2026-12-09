@@ -1005,7 +1005,7 @@ def _fix_strip_stray_anchors(text: str, ctx: FixContext) -> FixResult:
     if not count:
         return _nop(text)
     # Removing an element renumbers its later siblings, and a diagram stores
-    # each per-element style (isolation mode, lead overrides) by that number.
+    # each per-element style (Edit Part, lead overrides) by that number.
     # No diagram is opened here to renumber, so say so (issue #49).
     return FixResult(text=new, changed=True,
                      notes=(f"removed {count} stray anchor point(s)",

@@ -1,4 +1,4 @@
-"""SVG element identification and bounding box computation for isolation mode.
+"""SVG element identification and bounding box computation for per-element editing.
 
 Enumerates leaf SVG elements within the artwork and leads layers,
 assigning each a stable path string (e.g. ``artwork/0``, ``leads/1``)
