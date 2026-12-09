@@ -372,9 +372,10 @@ class PropertiesPanel(QDockWidget):
     def _build_label_rows(self, item) -> None:
         """One row per label slot the part declares: show it, edit its text,
         knock out wires behind it, put a dragged label back."""
-        from PySide6.QtWidgets import QCheckBox, QLineEdit
+        from PySide6.QtWidgets import QCheckBox
 
         from diagrammer.commands.label_command import change_label
+        from diagrammer.panels.multiline_field import MultilineField
         if not item.labels:
             return
         title = QLabel("<b>Labels</b>")
@@ -387,12 +388,16 @@ class PropertiesPanel(QDockWidget):
             lay = QHBoxLayout(row)
             lay.setContentsMargins(0, 0, 0, 0)
             lay.setSpacing(4)
+            # A multi-line label makes the text field taller; keep the
+            # buttons level with its first line.
+            lay.setAlignment(Qt.AlignmentFlag.AlignTop)
             show = QCheckBox()
             show.setChecked(st.shown)
             show.setToolTip(f"Show the {name} label")
-            edit = QLineEdit(label.text)
+            edit = MultilineField(label.text)
             edit.setPlaceholderText(label.label_def.default_text or name)
-            edit.setToolTip("Label text; $...$ for math")
+            edit.setToolTip("Label text; $...$ for math. "
+                            "Shift+Return starts a new line.")
             size = QDoubleSpinBox()
             size.setRange(4.0, 72.0)
             size.setSingleStep(1.0)
