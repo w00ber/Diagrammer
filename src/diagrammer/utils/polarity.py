@@ -189,7 +189,11 @@ def svg_renderer(data: bytes):
     that a polarity toggle only has to rebuild renderers, not find them.
     """
     from PySide6.QtSvg import QSvgRenderer
-    return QSvgRenderer(map_svg_bytes(data))
+    renderer = QSvgRenderer(map_svg_bytes(data))
+    # The canonical bytes, for chrome built from the same drawing (the
+    # selection halo in ``items/selection_halo.py``).
+    renderer._dgm_source = data
+    return renderer
 
 
 def display_color(color):

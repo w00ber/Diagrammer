@@ -219,7 +219,8 @@ class ShapeItem(QGraphicsItem):
         return pen
 
     def boundingRect(self) -> QRectF:
-        m = max(self._stroke_width, SELECTION_PEN_WIDTH, HANDLE_SIZE) / 2 + 2
+        from diagrammer.items.selection_halo import HALO_EXTRA
+        m = max(self._stroke_width + HALO_EXTRA, SELECTION_PEN_WIDTH, HANDLE_SIZE) / 2 + 2
         return QRectF(-m, -m, self._width + 2 * m, self._height + 2 * m)
 
     # -- Handle positions (8 points around the bounding box) --
@@ -240,15 +241,28 @@ class ShapeItem(QGraphicsItem):
                 return i
         return None
 
+    def _draw_halo(self, painter: QPainter, outline: QPainterPath) -> None:
+        """Selection halo beneath the outline, as for wires and components.
+
+        One path, so a translucent pen has no overlaps to darken; no image
+        is needed here, unlike ``selection_halo.SvgHalo``.
+        """
+        if not self.isSelected() or self._group_id:
+            return
+        from diagrammer.items.selection_halo import HALO_ALPHA, HALO_EXTRA, HALO_RGB
+        color = QColor(*HALO_RGB)
+        color.setAlphaF(HALO_ALPHA)
+        pen = QPen(color, self._stroke_width + HALO_EXTRA)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.save()
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(outline)
+        painter.restore()
+
     def _draw_selection(self, painter: QPainter) -> None:
         if not self.isSelected() or self._group_id:
             return
-        pen = QPen(SELECTION_PEN_COLOR, SELECTION_PEN_WIDTH)
-        pen.setDashPattern(SELECTION_DASH_PATTERN)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(QRectF(0, 0, self._width, self._height))
         # Resize handles
         painter.setPen(QPen(HANDLE_COLOR, 1.0))
         painter.setBrush(QBrush(HANDLE_FILL))
@@ -338,10 +352,16 @@ class RectangleItem(ShapeItem):
     """A rectangle with optional corner radius."""
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
-        painter.setPen(self._make_pen())
-        painter.setBrush(QBrush(display_color(self._fill_color)))
         r = self._corner_radius
         rect = QRectF(0, 0, self._width, self._height)
+        outline = QPainterPath()
+        if r > 0:
+            outline.addRoundedRect(rect, r, r)
+        else:
+            outline.addRect(rect)
+        self._draw_halo(painter, outline)
+        painter.setPen(self._make_pen())
+        painter.setBrush(QBrush(display_color(self._fill_color)))
         if r > 0:
             painter.drawRoundedRect(rect, r, r)
         else:
@@ -353,6 +373,9 @@ class EllipseItem(ShapeItem):
     """A simple ellipse shape."""
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
+        outline = QPainterPath()
+        outline.addEllipse(QRectF(0, 0, self._width, self._height))
+        self._draw_halo(painter, outline)
         painter.setPen(self._make_pen())
         painter.setBrush(QBrush(display_color(self._fill_color)))
         painter.drawEllipse(QRectF(0, 0, self._width, self._height))

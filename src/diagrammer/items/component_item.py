@@ -176,6 +176,8 @@ class ComponentItem(QGraphicsItem):
         _svg_bytes = self._prepare_svg_bytes(component_def.svg_path)
         self._has_upright = b'id="upright"' in _svg_bytes
         self._renderer = svg_renderer(_svg_bytes)
+        from diagrammer.items.selection_halo import SvgHalo
+        self._halo = SvgHalo()
         # Cache for dynamic lead shortening: maps port_name -> shorten_amount
         self._cached_lead_shortening: dict[str, float] = {}
         self._lead_renderer: QSvgRenderer | None = None  # rebuilt when shortening changes
@@ -1135,7 +1137,9 @@ class ComponentItem(QGraphicsItem):
     # -- QGraphicsItem interface --
 
     def boundingRect(self) -> QRectF:
-        margin = max(SELECTION_PEN_WIDTH, STRETCH_HANDLE_SIZE + STRETCH_HANDLE_HIT_MARGIN) / 2 + 1
+        from diagrammer.items.selection_halo import HALO_EXTRA
+        margin = max(SELECTION_PEN_WIDTH, STRETCH_HANDLE_SIZE + STRETCH_HANDLE_HIT_MARGIN,
+                     2 * HALO_EXTRA) / 2 + 1
         return QRectF(-margin, -margin, self._width + 2 * margin, self._height + 2 * margin)
 
     def _compute_lead_shortening(self) -> dict[str, float]:
@@ -1237,26 +1241,23 @@ class ComponentItem(QGraphicsItem):
 
         if cdef.decorative:
             # Decorative: just scale the SVG to fit the current size
-            self._renderer.render(painter, target_rect)
+            renderer = self._renderer
         elif ((cdef.stretch_v_pos is not None or cdef.stretch_v_repeat is not None) and self._stretch_dx != 0.0) or \
              ((cdef.stretch_h_pos is not None or cdef.stretch_h_repeat is not None) and self._stretch_dy != 0.0):
             renderer = self._get_stretched_renderer()
-            renderer.render(painter, target_rect)
         else:
             # Use dynamically shortened leads based on actual connections
             renderer = self._get_lead_renderer()
-            renderer.render(painter, target_rect)
 
-        # Selection highlight (suppressed for grouped items — group box is drawn by the view)
-        if self.isSelected() and not self._group_id:
-            pen = QPen(SELECTION_PEN_COLOR, SELECTION_PEN_WIDTH)
-            pen.setDashPattern(SELECTION_DASH_PATTERN)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(target_rect)
+        # Selection is a halo that follows the artwork, drawn beneath it like
+        # a wire's (suppressed for grouped items — the view draws the group box).
+        selected = self.isSelected() and not self._group_id
+        if selected:
+            self._halo.paint(painter, renderer, target_rect)
 
-            # Draw stretch/resize handles
+        renderer.render(painter, target_rect)
+
+        if selected:
             self._paint_stretch_handles(painter)
 
         # Isolation mode: show orange border to indicate editing mode
