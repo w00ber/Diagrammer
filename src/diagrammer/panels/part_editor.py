@@ -635,6 +635,23 @@ class PartEditorWindow(QWidget):
         item._part_editor_open = True
         item.update()
         self._refresh(rebuild_form=True)
+        self._reserve_form_height()
+
+    def _reserve_form_height(self) -> None:
+        """Give the style form its populated height from the start.
+
+        Empty, it is one line of hint; filled, several rows. Growing on the
+        first pick shrank the list above it, so the row just clicked could
+        drop out of view.
+        """
+        drawn = [self.list.item(i).data(Qt.ItemDataRole.UserRole)
+                 for i in range(min(2, self.list.count()))]
+        if not drawn:
+            return
+        self.form.set_paths(drawn)       # two: includes the "N selected" row
+        height = self.form.sizeHint().height()
+        self.form.set_paths(self._selected)
+        self.form.setMinimumHeight(height)
 
     # -- state --
 
@@ -659,6 +676,8 @@ class PartEditorWindow(QWidget):
 
     def _rebuild_list(self) -> None:
         self.list.blockSignals(True)
+        # clear() scrolls to the top; an edit far down the list must not.
+        scroll = self.list.verticalScrollBar().value()
         self.list.clear()
         drawn = self.view.picker.drawn if self.view.picker is not None else None
         for info in self._item.get_element_infos():
@@ -672,6 +691,8 @@ class PartEditorWindow(QWidget):
                 li.setToolTip("Overridden on this part")
             self.list.addItem(li)
             li.setSelected(info.element_path in self._selected)
+        self.list.doItemsLayout()        # or the restore is clamped short
+        self.list.verticalScrollBar().setValue(scroll)
         self.list.blockSignals(False)
 
     def select_paths(self, paths) -> None:

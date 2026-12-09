@@ -232,3 +232,37 @@ def test_properties_panel_offers_edit_part(win, placed):
     QApplication.processEvents()
     labels = [b.text() for b in win.findChildren(QPushButton)]
     assert "Edit Part…" in labels
+
+
+def test_list_keeps_its_scroll_through_a_pick_and_an_edit(win):
+    """Picking grew the style form and shrank the list; an edit rebuilt the
+    list, which scrolled it to the top. Either lost the row just clicked."""
+    import diagrammer
+    from diagrammer.commands.add_command import AddComponentCommand
+    from diagrammer.models.component_def import ComponentDef
+    from diagrammer.panels.part_editor import open_part_editor
+
+    svg = (Path(diagrammer.__file__).parent / "components" / "SLIDES_3pt"
+           / "circuits" / "quantum" / "SQUIDs" / "dcSQUID1_flux.svg")
+    cmd = AddComponentCommand(win._scene, ComponentDef.from_svg(svg), QPointF(200, 200))
+    win._scene.undo_stack.push(cmd)
+    ed = open_part_editor(cmd.item, win)
+    ed.resize(900, 400)
+    QApplication.processEvents()
+    sb = ed.list.verticalScrollBar()
+    assert sb.maximum() > 0, "the test needs a list that scrolls"
+    sb.setValue(sb.maximum())
+    QApplication.processEvents()
+    list_h, bottom = ed.list.height(), sb.value()
+
+    li = ed.list.item(ed.list.count() - 1)
+    QTest.mouseClick(ed.list.viewport(), Qt.MouseButton.LeftButton,
+                     Qt.KeyboardModifier.NoModifier, ed.list.visualItemRect(li).center())
+    QApplication.processEvents()
+    assert ed.selected_paths == [li.data(Qt.ItemDataRole.UserRole)]
+    assert ed.list.height() == list_h
+    assert sb.value() == bottom
+
+    ed.form.set_style("stroke_color", "#ff0000")
+    QApplication.processEvents()
+    assert sb.value() == bottom
