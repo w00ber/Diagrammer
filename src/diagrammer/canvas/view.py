@@ -1509,10 +1509,6 @@ class DiagramView(QGraphicsView):
             self._trace_vertices.clear()
             self._diagram_scene._cancel_connection()
             self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
-        # Exit any component isolation modes
-        for item in self._diagram_scene.items():
-            if isinstance(item, ComponentItem) and getattr(item, '_isolation_mode', False):
-                item.isolation_mode = False
         self._diagram_scene.clear_rotation_pivot()
         self._diagram_scene.clear_alignment_ports()
 
@@ -2302,6 +2298,11 @@ class DiagramView(QGraphicsView):
             adopt_act = menu.addAction("Use as Default Style")
             adopt_act.triggered.connect(lambda: self._adopt_shape_style(item))
         elif isinstance(item, ComponentItem):
+            edit_act = menu.addAction("Edit Part\u2026")
+            edit_act.setToolTip("Restyle this placed part's elements")
+            from diagrammer.panels.part_editor import open_part_editor
+            edit_act.triggered.connect(
+                lambda _c=False, it=item: open_part_editor(it, main_win))
             self._add_swap_action(menu, item)
             self._add_label_actions(menu, item, clicked_label)
 

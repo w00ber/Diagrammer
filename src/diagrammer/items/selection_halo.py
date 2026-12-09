@@ -206,7 +206,8 @@ class SvgHalo:
         self._image = None
         self._image_key: tuple | None = None
 
-    def paint(self, painter, renderer, target_rect, extra: float = HALO_EXTRA) -> None:
+    def paint(self, painter, renderer, target_rect, extra: float = HALO_EXTRA,
+              alpha: float = HALO_ALPHA) -> None:
         from PySide6.QtCore import QRectF, Qt
         from PySide6.QtGui import QImage, QPainter
         from PySide6.QtSvg import QSvgRenderer
@@ -254,6 +255,6 @@ class SvgHalo:
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        painter.setOpacity(painter.opacity() * HALO_ALPHA)
+        painter.setOpacity(painter.opacity() * alpha)
         painter.drawImage(rect, self._image)
         painter.restore()
