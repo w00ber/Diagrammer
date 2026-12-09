@@ -176,15 +176,34 @@ def test_window_closes_when_part_is_deleted(win, placed):
     assert closed
 
 
-def test_double_click_opens_the_editor(win, placed):
+def test_double_click_opens_the_editor_only_after_release(win, placed):
+    """Opening on the press left the scene's mouse grab on the part when the
+    new window took the release, and the part could not be deselected."""
+    from PySide6.QtGui import QMouseEvent
+
     from diagrammer.panels import part_editor
 
-    pos = win._view.mapFromScene(placed.mapToScene(QPointF(15, 20)))
-    QTest.mouseDClick(win._view.viewport(), Qt.MouseButton.LeftButton,
-                      Qt.KeyboardModifier.NoModifier, pos)
+    vp = win._view.viewport()
+    pos = QPointF(win._view.mapFromScene(placed.mapToScene(QPointF(15, 20))))
+    gpos = QPointF(vp.mapToGlobal(pos.toPoint()))
+    left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+    mods = Qt.KeyboardModifier.NoModifier
+    E = QMouseEvent.Type
+
+    def send(kind, buttons):
+        QApplication.sendEvent(vp, QMouseEvent(kind, pos, gpos, left, buttons, mods))
+
+    send(E.MouseButtonPress, left)
+    send(E.MouseButtonRelease, none)
+    send(E.MouseButtonPress, left)
+    send(E.MouseButtonDblClick, left)
     QApplication.processEvents()
-    ed = part_editor._open_editors.get(placed.instance_id)
-    assert ed is not None and ed.item is placed
+    assert part_editor._open_editors.get(placed.instance_id) is None
+
+    send(E.MouseButtonRelease, none)
+    QApplication.processEvents()
+    assert part_editor._open_editors.get(placed.instance_id) is not None
+    assert win._scene.mouseGrabberItem() is None
 
 
 def test_properties_panel_offers_edit_part(win, placed):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
@@ -1249,8 +1249,6 @@ class ComponentItem(QGraphicsItem):
         if selected:
             self._paint_stretch_handles(painter)
 
-        # Isolation mode: show orange border to indicate editing mode
-
     def _get_stretched_renderer(self) -> QSvgRenderer:
         """Create a QSvgRenderer from SVG with coordinates shifted past the break.
 
@@ -1804,14 +1802,29 @@ class ComponentItem(QGraphicsItem):
         return round(value / spacing) * spacing
 
     def mouseDoubleClickEvent(self, event) -> None:
-        """Double-click opens the Edit Part window on this placed part."""
+        """Double-click opens the Edit Part window on this placed part.
+
+        Not here, though: on the button's release. A window that opens while
+        the button is still down takes focus, the release goes to it, and the
+        scene is left believing this part is mid-press, so the next click on
+        empty canvas is swallowed and the part cannot be deselected.
+        """
         if event.button() == Qt.MouseButton.LeftButton:
-            from diagrammer.panels.part_editor import open_part_editor
-            views = self.scene().views() if self.scene() else []
-            open_part_editor(self, views[0].window() if views else None)
+            self._edit_part_on_release = True
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
+
+    def _open_part_editor(self) -> None:
+        from diagrammer.panels.part_editor import open_part_editor
+        try:
+            scene = self.scene()
+        except RuntimeError:        # deleted before the timer fired
+            return
+        if scene is None:
+            return
+        views = scene.views()
+        open_part_editor(self, views[0].window() if views else None)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.isSelected():
@@ -1922,6 +1935,14 @@ class ComponentItem(QGraphicsItem):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
+        if getattr(self, "_edit_part_on_release", False):
+            self._edit_part_on_release = False
+            super().mouseReleaseEvent(event)
+            # After the view has finished with this release too.
+            views = self.scene().views() if self.scene() else []
+            if views:
+                QTimer.singleShot(0, views[0], self._open_part_editor)
+            return
         if self._dragging_stretch_h or self._dragging_stretch_v:
             # Push undo command for the stretch change
             old_dx = self._stretch_drag_start_dx
