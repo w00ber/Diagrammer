@@ -266,3 +266,28 @@ def test_list_keeps_its_scroll_through_a_pick_and_an_edit(win):
     ed.form.set_style("stroke_color", "#ff0000")
     QApplication.processEvents()
     assert sb.value() == bottom
+
+
+def test_colour_button_drops_swatches_and_a_swatch_sets_the_style(win, placed):
+    from PySide6.QtWidgets import QPushButton
+
+    from diagrammer.panels.color_swatches import ColorSwatchPopup
+    from diagrammer.panels.part_editor import open_part_editor
+
+    ed = open_part_editor(placed, win)
+    ed.select_paths(["artwork/1"])
+    QApplication.processEvents()
+    stroke_btn = next(b for b in ed.form.findChildren(QPushButton)
+                      if b.isVisible() and b.text() == "")
+    QTest.mouseClick(stroke_btn, Qt.MouseButton.LeftButton)
+    QApplication.processEvents()
+    popup = next(w for w in QApplication.topLevelWidgets()
+                 if isinstance(w, ColorSwatchPopup) and w.isVisible())
+    # Not a child of the button, whose selector-less stylesheet would paint
+    # the whole popup in the button's colour.
+    assert popup.parentWidget() is ed
+    blue = next(b for b in popup.swatch_buttons() if b.property("swatch") == "#1f77b4")
+    QTest.mouseClick(blue, Qt.MouseButton.LeftButton)
+    QApplication.processEvents()
+    assert placed.style_overrides.get("artwork/1").stroke_color == "#1f77b4"
+    assert ed.isVisible() and placed._part_editor_open

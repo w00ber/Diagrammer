@@ -38,11 +38,10 @@ import re
 import xml.etree.ElementTree as ET
 from weakref import WeakValueDictionary
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QColorDialog,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -58,6 +57,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from diagrammer.panels.color_swatches import pick_color
 
 logger = logging.getLogger(__name__)
 
@@ -126,15 +127,6 @@ def preview_paths(preview: bytes) -> list[str]:
 # ---------------------------------------------------------------------------
 # Hit testing
 # ---------------------------------------------------------------------------
-
-def _color_options():
-    # Qt's own dialog, not the macOS colour panel: the native panel's modal
-    # session ends by re-activating windows on its own terms, and from the
-    # Edit Part window that was seen to take the window (and the canvas zoom)
-    # with it.
-    return (QColorDialog.ColorDialogOption.ShowAlphaChannel
-            | QColorDialog.ColorDialogOption.DontUseNativeDialog)
-
 
 def _is_drawn(halo: bytes, path: str) -> bool:
     """Whether the element tagged *path* survives in *halo* (see
@@ -439,14 +431,11 @@ class ElementStyleForm(QWidget):
         btn.setStyleSheet(_NONE_SWATCH_STYLE if is_none
                           else f"background-color: {color.name()}; border: 1px solid #888;")
 
-        def pick():
-            c = QColorDialog.getColor(color, self, "Choose Color",
-                                      _color_options())
-            if c.isValid():
-                btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
-                self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
+        def apply(c: QColor) -> None:
+            btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
+            self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
 
-        btn.clicked.connect(pick)
+        btn.clicked.connect(lambda: pick_color(btn, color, apply))
         return btn
 
     def _mixed_button(self, prop: str, initial: QColor) -> QPushButton:
@@ -454,14 +443,13 @@ class ElementStyleForm(QWidget):
         btn.setFixedSize(60, 24)
         btn.setStyleSheet(_MIXED_SWATCH_STYLE)
 
-        def pick():
-            c = QColorDialog.getColor(initial, self, "Choose Color",
-                                      _color_options())
-            if c.isValid():
-                self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
-                self.set_paths(self._paths)
+        def apply(c: QColor) -> None:
+            self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
+            # Rebuilding the form deletes this button, and the popup with it:
+            # not while the popup is still emitting.
+            QTimer.singleShot(0, self, lambda: self.set_paths(self._paths))
 
-        btn.clicked.connect(pick)
+        btn.clicked.connect(lambda: pick_color(btn, initial, apply))
         return btn
 
     def _color_row(self, prop: str, values: set, default_color: QColor) -> QWidget:
