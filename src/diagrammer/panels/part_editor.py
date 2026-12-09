@@ -127,6 +127,15 @@ def preview_paths(preview: bytes) -> list[str]:
 # Hit testing
 # ---------------------------------------------------------------------------
 
+def _color_options():
+    # Qt's own dialog, not the macOS colour panel: the native panel's modal
+    # session ends by re-activating windows on its own terms, and from the
+    # Edit Part window that was seen to take the window (and the canvas zoom)
+    # with it.
+    return (QColorDialog.ColorDialogOption.ShowAlphaChannel
+            | QColorDialog.ColorDialogOption.DontUseNativeDialog)
+
+
 def _is_drawn(halo: bytes, path: str) -> bool:
     """Whether the element tagged *path* survives in *halo* (see
     ``selection_halo.halo_svg_bytes``, which hides what draws nothing)."""
@@ -432,7 +441,7 @@ class ElementStyleForm(QWidget):
 
         def pick():
             c = QColorDialog.getColor(color, self, "Choose Color",
-                                      QColorDialog.ColorDialogOption.ShowAlphaChannel)
+                                      _color_options())
             if c.isValid():
                 btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
                 self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
@@ -447,7 +456,7 @@ class ElementStyleForm(QWidget):
 
         def pick():
             c = QColorDialog.getColor(initial, self, "Choose Color",
-                                      QColorDialog.ColorDialogOption.ShowAlphaChannel)
+                                      _color_options())
             if c.isValid():
                 self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
                 self.set_paths(self._paths)
