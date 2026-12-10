@@ -19,11 +19,21 @@ rightwards, flush right for one growing leftwards, centred otherwise
 (see ``line_alignment``), the same for plain text and for math. A label
 can override that with its own ``justify``.
 
-With *Keep labels upright* on (the default), the item's own transform
-cancels the linear part of the parent's transform, the same compensation
-``ComponentItem._apply_upright`` gives baked lettering, and the growth
-direction is taken *after* the part's rotation. With it off the label
-turns and mirrors rigidly with the part.
+How a label turns with its part is the *Component label orientation*
+setting (``label_orientation``, see ``label_tilt``):
+
+* ``smart`` (the default): the item's own transform cancels the part's
+  mirroring and quarter turns, the same compensation
+  ``ComponentItem._apply_upright`` gives baked lettering, but keeps the
+  rest of the part's tilt, at most 45 degrees either way. A label on a part
+  turned 30 degrees leans 30 degrees with it; one on a part turned 150
+  degrees leans 30 degrees too, rather than reading upside down; a part
+  at a quarter turn gets level text, as before.
+* ``horizontal``: the text is always level on the page, whatever the tilt.
+* ``rigid``: the label turns and mirrors with the part.
+
+In the first two the growth direction is taken *after* the part's
+transform, so a label still grows away from the body.
 
 The item is not selectable on its own: a click on it selects the part,
 and the view drags just the label (see ``DiagramView``). Every change
@@ -79,7 +89,8 @@ class LabelState:
     knockout: bool = False
     size: float | None = None
     #: Degrees, counter-clockwise as read on the page (or in the part's
-    #: frame when keep-upright is off). Kept in [0, 360).
+    #: frame when the label orientation is rigid), on top of the part's
+    #: tilt in smart mode. Kept in [0, 360).
     rotation: float = 0.0
     #: How the lines of a multi-line label line up: ``left``, ``center`` or
     #: ``right``. None (the default) lines them up on the side facing the
@@ -127,8 +138,36 @@ def _settings():
     return app_settings
 
 
-def _keep_upright() -> bool:
-    return bool(getattr(_settings(), "keep_labels_upright", True))
+#: The choices for the ``label_orientation`` setting; the first is the default.
+LABEL_ORIENTATIONS = ("smart", "horizontal", "rigid")
+
+
+def _orientation() -> str:
+    mode = getattr(_settings(), "label_orientation", "smart")
+    return mode if mode in LABEL_ORIENTATIONS else "smart"
+
+
+def label_tilt(linear: QTransform, mode: str = "smart") -> float | None:
+    """The angle, in degrees clockwise on the page (Qt's sense), at which a
+    label's text runs on a part whose transform has linear part *linear*.
+    None means rigid: the label simply inherits the part's transform.
+
+    ``smart`` keeps the part's tilt away from the nearest quarter turn, in
+    [-45, 45), and drops the quarter turns and any mirroring, so the text
+    follows a slanted part without ever reading upside down or backwards.
+    The part's axes on the page sit at the angle of its x axis plus
+    multiples of 90 degrees whichever way it is mirrored, so that angle mod
+    90 is the tilt."""
+    if mode == "rigid":
+        return None
+    if mode == "horizontal":
+        return 0.0
+    import math
+    x_axis = linear.map(QPointF(1.0, 0.0))
+    angle = math.degrees(math.atan2(x_axis.y(), x_axis.x()))
+    tilt = (angle + 45.0) % 90.0 - 45.0
+    # Snap the float noise of a quarter turn (89.9999999) to level.
+    return 0.0 if abs(tilt) < 1e-6 else tilt
 
 
 def _background_color() -> QColor:
@@ -321,9 +360,11 @@ class ComponentLabelItem(QGraphicsTextItem):
         pt = comp.transform()
         linear = QTransform(pt.m11(), pt.m12(), pt.m21(), pt.m22(), 0.0, 0.0)
         d = LABEL_DIRECTIONS.get(self._def.direction, (0.0, 0.0))
-        upright = _keep_upright()
-        if upright:
-            screen = linear.map(QPointF(*d))
+        tilt = label_tilt(linear, _orientation())
+        if tilt is not None:
+            # The growth direction as seen in the text's own (tilted) frame.
+            screen = (QTransform().rotate(-tilt) if tilt else QTransform()) \
+                .map(linear.map(QPointF(*d)))
             direction = (screen.x(), screen.y())
         else:
             direction = d
@@ -337,9 +378,11 @@ class ComponentLabelItem(QGraphicsTextItem):
         a = align_point(direction, r.width(), r.height())
         a += r.topLeft()
         t = rot * QTransform.fromTranslate(-a.x(), -a.y())
-        if upright:
+        if tilt is not None:
             inv, ok = linear.inverted()
             if ok:
+                if tilt:
+                    t = t * QTransform().rotate(tilt)
                 t = t * inv
         self.setTransform(t)
         self.setPos(self._anchor_local())

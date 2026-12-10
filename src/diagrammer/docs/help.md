@@ -134,8 +134,12 @@ Some parts carry optional labels, such as a designator (`R`) and a value
   the text instead of striking through it.
 - **View ▸ Hide Component Labels** hides every label in the diagram without
   forgetting which ones were on.
-- **Settings ▸ Keep component labels upright** (on by default) keeps labels
-  readable when a part is rotated or flipped. Off, they turn with the part.
+- **Settings ▸ Component labels on a rotated part** chooses how labels turn
+  with their part. The default, *Lean with the part, never upside down*, tilts
+  a label with a slanted part (by at most 45°) but never lets it read upside
+  down or mirrored: a part turned 150° gets a label leaning 30°, and a part at
+  a quarter turn gets level text. *Always horizontal* keeps every label level;
+  *Turn and mirror with the part* rotates labels rigidly with it.
 
 ### Compound Components
 
