@@ -820,8 +820,13 @@ def _render_with_ziamath(math_body: str, font_size: float,
 
 
 def _render_latex_svg(text: str, font_size: float, color: QColor,
-                      font_family: str = "serif") -> bytes | None:
+                      font_family: str = "serif",
+                      align: str = "center") -> bytes | None:
     """Render a string (with $...$ or $$...$$ math) to SVG bytes via matplotlib.
+
+    *align* (``left`` / ``center`` / ``right``) sets how the lines of a
+    multi-line string line up with each other (matplotlib's
+    ``multialignment``); a single line is unaffected.
 
     Two rendering modes are used depending on the input:
 
@@ -932,6 +937,7 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
             color=mpl_color,
             family=font_family,
             ha="center", va="center",
+            multialignment=align,
         )
         buf = io.BytesIO()
         fig.savefig(buf, format="svg", transparent=True,
@@ -968,6 +974,7 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
                     color=mpl_color,
                     family=font_family,
                     ha="center", va="center",
+                    multialignment=align,
                 )
                 buf = io.BytesIO()
                 fig.savefig(buf, format="svg", transparent=True,
@@ -1488,8 +1495,12 @@ class AnnotationItem(QGraphicsTextItem):
             self.finish_editing()
             event.accept()
             return
+        # Shift+Return or Cmd/Ctrl+Return commits; plain Return is a new
+        # line. Cmd+Return also commits a component label, so it is the one
+        # "done" key that works in both editors.
         if self._editing and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and \
-                event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                event.modifiers() & (Qt.KeyboardModifier.ShiftModifier
+                                     | Qt.KeyboardModifier.ControlModifier):
             self.finish_editing()
             event.accept()
             return

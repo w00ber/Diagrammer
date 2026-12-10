@@ -113,8 +113,15 @@ Some parts carry optional labels, such as a designator (`R`) and a value
 - **Right-click the part ▸ Labels** and tick a label, or use the **Labels**
   rows at the bottom of the Properties panel.
 - **Edit the text** in the Properties panel, or **double-click the label** on
-  the canvas. Press Return to finish, Escape to cancel. `$...$` gives math,
-  as in annotations.
+  the canvas. Press Return (or Cmd/Ctrl+Return) to finish, Escape to cancel.
+  `$...$` gives math, as in annotations.
+- **Several lines**: press **Shift+Return** for a line break, on the canvas or
+  in the Properties field. The lines line up on the side facing the part:
+  flush left for a label to the right of the part, flush right for one to its
+  left, centred above, below or inside it. Math labels follow the same rule.
+  To choose for yourself, set **Left**, **Centre** or **Right** in the
+  label's justify box in the Properties panel, or right-click the label ▸
+  Justify Label Lines; **Auto** goes back to the rule above.
 - **Drag a label** to move it. It keeps that place relative to the part when
   you rotate or flip it. **Labels ▸ Reset Label Positions** puts it back.
 - **Size**: each library sets a default (10 pt in PAPER, 14 pt in SLIDES).
@@ -453,7 +460,8 @@ Select a wire to edit in the Properties panel: width, color, corner radius, and 
 Add text annotations to your diagrams:
 
 - **Ctrl+Shift+T** — add a text annotation at the center of the view
-- Double-click an annotation to edit its text
+- Double-click an annotation to edit its text. Return starts a new line;
+  Shift+Return or Cmd/Ctrl+Return finishes, as does Escape or clicking elsewhere
 - Supports **LaTeX math**: `$...$` for inline math, `$$...$$` for display math (matrices, `align`, …)
 - Edit font, size, bold/italic, and color in the Properties panel
 

@@ -2377,6 +2377,19 @@ class DiagramView(QGraphicsView):
             ko_act.toggled.connect(
                 lambda on, c=comp, n=clicked_label.name:
                 change_label(c, n, "Label Knockout", knockout=on))
+            from PySide6.QtGui import QActionGroup
+
+            from diagrammer.commands.label_command import JUSTIFY_ITEMS
+            jmenu = menu.addMenu("Justify Label Lines")
+            group = QActionGroup(jmenu)
+            for text, value in JUSTIFY_ITEMS:
+                act = jmenu.addAction(text)
+                act.setCheckable(True)
+                act.setChecked(clicked_label.state.justify == value)
+                group.addAction(act)
+                act.triggered.connect(
+                    lambda _c=False, c=comp, n=clicked_label.name, v=value:
+                    change_label(c, n, "Justify Label", justify=v))
             rot_act = menu.addAction("Rotate Label 90\u00b0")
             rot_act.triggered.connect(
                 lambda _c=False, c=comp, lb=clicked_label: change_label(

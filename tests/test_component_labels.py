@@ -480,3 +480,25 @@ def test_blank_filter_box_labels_its_middle(scene):
     c = _scene_rect(item.labels["name"]).center()
     assert c.x() == pytest.approx(box.center().x(), abs=1.0)
     assert c.y() == pytest.approx(box.center().y(), abs=1.0)
+
+
+def test_justify_from_the_panel_and_the_context_menu(win):
+    """Multi-line labels: the Properties combo and the label's right-click
+    menu both set the per-label justification (test_multiline_labels.py)."""
+    from PySide6.QtWidgets import QApplication, QComboBox, QMenu
+
+    item = _place(win._scene)
+    change_label(item, "name", shown=True, text="a\nbb")
+    item.setSelected(True)
+    QApplication.processEvents()
+    combos = [c for c in win.findChildren(QComboBox) if c.findText("Centre") >= 0]
+    assert combos, "justify combo not found"
+    combos[0].setCurrentIndex(combos[0].findText("Centre"))
+    assert item.labels["name"].alignment == "center"
+    menu = QMenu()
+    win._view._add_label_actions(menu, item, item.labels["name"])
+    sub = [m for m in menu.findChildren(QMenu) if m.title() == "Justify Label Lines"][0]
+    acts = {a.text(): a for a in sub.actions()}
+    assert acts["Centre"].isChecked()
+    acts["Right"].trigger()
+    assert item.labels["name"].alignment == "right"

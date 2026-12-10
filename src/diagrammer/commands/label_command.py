@@ -11,6 +11,16 @@ if TYPE_CHECKING:
     from diagrammer.items.label_item import LabelState
 
 
+#: Menu / combo entries for a label's line justification, with the
+#: ``LabelState.justify`` value each sets (None = automatic).
+JUSTIFY_ITEMS = (
+    ("Auto", None),
+    ("Left", "left"),
+    ("Centre", "center"),
+    ("Right", "right"),
+)
+
+
 class SetLabelStateCommand(QUndoCommand):
     """Replace one label slot's per-instance state (show, text, offset,
     knockout). One command covers every kind of label edit."""
@@ -54,7 +64,8 @@ class SetLabelsHiddenCommand(QUndoCommand):
 def change_label(component: ComponentItem, name: str,
                  title: str = "Change Label", **changes) -> bool:
     """Push a :class:`SetLabelStateCommand` changing the given fields of one
-    slot (``shown``, ``text``, ``offset_x``, ``offset_y``, ``knockout``).
+    slot (``shown``, ``text``, ``offset_x``, ``offset_y``, ``knockout``,
+    ``size``, ``rotation``, ``justify``).
     Returns False when nothing changed or the part is not in an undoable
     scene."""
     item = component.labels.get(name)

@@ -380,9 +380,10 @@ class PropertiesPanel(QDockWidget):
     def _build_label_rows(self, item) -> None:
         """One row per label slot the part declares: show it, edit its text,
         knock out wires behind it, put a dragged label back."""
-        from PySide6.QtWidgets import QCheckBox, QLineEdit
+        from PySide6.QtWidgets import QCheckBox
 
-        from diagrammer.commands.label_command import change_label
+        from diagrammer.commands.label_command import JUSTIFY_ITEMS, change_label
+        from diagrammer.panels.multiline_field import MultilineField
         if not item.labels:
             return
         title = QLabel("<b>Labels</b>")
@@ -395,12 +396,16 @@ class PropertiesPanel(QDockWidget):
             lay = QHBoxLayout(row)
             lay.setContentsMargins(0, 0, 0, 0)
             lay.setSpacing(4)
+            # A multi-line label makes the text field taller; keep the
+            # buttons level with its first line.
+            lay.setAlignment(Qt.AlignmentFlag.AlignTop)
             show = QCheckBox()
             show.setChecked(st.shown)
             show.setToolTip(f"Show the {name} label")
-            edit = QLineEdit(label.text)
+            edit = MultilineField(label.text)
             edit.setPlaceholderText(label.label_def.default_text or name)
-            edit.setToolTip("Label text; $...$ for math")
+            edit.setToolTip("Label text; $...$ for math. "
+                            "Shift+Return starts a new line.")
             size = QDoubleSpinBox()
             size.setRange(4.0, 72.0)
             size.setSingleStep(1.0)
@@ -415,6 +420,14 @@ class PropertiesPanel(QDockWidget):
             knock = QCheckBox("KO")
             knock.setChecked(st.knockout)
             knock.setToolTip("Knockout: hide wires that pass behind the label")
+            just = QComboBox()
+            for text, value in JUSTIFY_ITEMS:
+                just.addItem(text, value)
+            just.setCurrentIndex(just.findData(st.justify))
+            just.setToolTip(
+                "How the lines of a multi-line label line up. Auto: flush "
+                "on the side facing the part (left of a label to its right, "
+                "and so on), centred above or below it")
             turn = QPushButton("\u27f2")
             turn.setToolTip(f"Rotate the label 90\u00b0 (now {st.rotation:g}\u00b0)")
             # Not "Reset": that names the lead rows' button above.
@@ -427,6 +440,7 @@ class PropertiesPanel(QDockWidget):
             lay.addWidget(size)
             lay.addSpacing(6)
             lay.addWidget(knock)
+            lay.addWidget(just)
             lay.addWidget(turn)
             lay.addWidget(reset)
             show.toggled.connect(
@@ -442,6 +456,9 @@ class PropertiesPanel(QDockWidget):
             knock.toggled.connect(
                 lambda on, it=item, n=name: change_label(
                     it, n, "Label Knockout", knockout=on))
+            just.currentIndexChanged.connect(
+                lambda _i, it=item, n=name, c=just: change_label(
+                    it, n, "Justify Label", justify=c.currentData()))
             turn.clicked.connect(
                 lambda _c=False, it=item, n=name, b=turn: self._turn_label(it, n, b))
             reset.clicked.connect(

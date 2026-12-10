@@ -13,6 +13,12 @@ Geometry, all in the parent component's local (viewBox) frame:
 * the text box is placed so that it grows from that point in the slot's
   direction.
 
+A label may run to several lines (Shift+Return while editing). The lines
+line up on the side that faces the part: flush left for a label growing
+rightwards, flush right for one growing leftwards, centred otherwise
+(see ``line_alignment``), the same for plain text and for math. A label
+can override that with its own ``justify``.
+
 With *Keep labels upright* on (the default), the item's own transform
 cancels the linear part of the parent's transform, the same compensation
 ``ComponentItem._apply_upright`` gives baked lettering, and the growth
@@ -37,7 +43,9 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPicture,
+    QPen,
     QTextCursor,
+    QTextOption,
     QTransform,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -51,6 +59,9 @@ if TYPE_CHECKING:
     from diagrammer.models.component_def import LabelDef
 
 logger = logging.getLogger(__name__)
+
+#: The explicit choices for ``LabelState.justify`` (None means automatic).
+JUSTIFY_CHOICES = ("left", "center", "right")
 
 #: Padding around the text for the knockout box, in scene units.
 KNOCKOUT_PAD = 1.5
@@ -70,6 +81,10 @@ class LabelState:
     #: Degrees, counter-clockwise as read on the page (or in the part's
     #: frame when keep-upright is off). Kept in [0, 360).
     rotation: float = 0.0
+    #: How the lines of a multi-line label line up: ``left``, ``center`` or
+    #: ``right``. None (the default) lines them up on the side facing the
+    #: part, see ``line_alignment``.
+    justify: str | None = None
 
     def is_default(self) -> bool:
         return self == LabelState()
@@ -86,6 +101,8 @@ class LabelState:
             d["size"] = self.size
         if self.rotation:
             d["rotation"] = self.rotation
+        if self.justify is not None:
+            d["justify"] = self.justify
         return d
 
     @classmethod
@@ -100,6 +117,7 @@ class LabelState:
             knockout=bool(d.get("knockout", False)),
             size=float(d["size"]) if d.get("size") else None,
             rotation=float(d.get("rotation", 0.0)) % 360.0,
+            justify=d.get("justify") if d.get("justify") in JUSTIFY_CHOICES else None,
         )
 
 
@@ -133,6 +151,30 @@ def align_point(direction: tuple[float, float], w: float, h: float) -> QPointF:
     return QPointF(w / 2, 0.0) if dy > 0 else QPointF(w / 2, h)
 
 
+def line_alignment(direction: tuple[float, float], rotation: float = 0.0) -> str:
+    """How the lines of a multi-line label line up: ``left``, ``right`` or
+    ``center``. *direction* is the growth direction as drawn (see
+    ``align_point``) and *rotation* the label's own turn, so the answer is
+    taken along the text's reading direction: the side facing the part
+    stays flush."""
+    v = QTransform().rotate(rotation).map(QPointF(*direction))
+    if v.x() > 0.5:
+        return "left"
+    if v.x() < -0.5:
+        return "right"
+    return "center"
+
+
+_QT_ALIGN = {
+    "left": Qt.AlignmentFlag.AlignLeft,
+    "right": Qt.AlignmentFlag.AlignRight,
+    "center": Qt.AlignmentFlag.AlignHCenter,
+}
+
+#: Outline drawn around a label while its text is being edited.
+EDIT_OUTLINE = QColor(40, 120, 220)
+
+
 class ComponentLabelItem(QGraphicsTextItem):
     """One label slot of a component. See the module docstring."""
 
@@ -148,6 +190,10 @@ class ComponentLabelItem(QGraphicsTextItem):
         # rect: QGraphicsScene.itemsBoundingRect counts hidden items too, so
         # every switched-off slot would otherwise pad exports.
         self._showing = False
+        # A first guess from the slot alone (the part's turn is not known
+        # yet), so a math default is not rendered twice for nothing.
+        self._align = line_alignment(
+            LABEL_DIRECTIONS.get(label_def.direction, (0.0, 0.0)))
 
         family, size = _default_font()
         if label_def.font_family:
@@ -159,6 +205,10 @@ class ComponentLabelItem(QGraphicsTextItem):
         font.setPointSizeF(size)
         self.setFont(font)
         self.document().setDocumentMargin(0)
+        opt = self.document().defaultTextOption()
+        opt.setWrapMode(QTextOption.WrapMode.NoWrap)
+        opt.setAlignment(_QT_ALIGN[self._align])
+        self.document().setDefaultTextOption(opt)
         self.setDefaultTextColor(QColor(0, 0, 0))
 
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
@@ -236,6 +286,29 @@ class ComponentLabelItem(QGraphicsTextItem):
                 y += sdy
         return QPointF(x + self._state.offset_x, y + self._state.offset_y)
 
+    @property
+    def alignment(self) -> str:
+        """``left`` / ``right`` / ``center``: how the lines line up."""
+        return self._align
+
+    def _fit_text_width(self) -> None:
+        """Size the document to its longest line, so the line alignment has
+        a width to work in (with no text width every line sits flush left)."""
+        self.setTextWidth(-1)
+        self.setTextWidth(self.document().idealWidth())
+
+    def _set_alignment(self, align: str) -> None:
+        if align == self._align:
+            return
+        self._align = align
+        doc = self.document()
+        opt = doc.defaultTextOption()
+        opt.setAlignment(_QT_ALIGN[align])
+        doc.setDefaultTextOption(opt)
+        # Math is laid out by the renderer, so it has to be drawn again.
+        if self._math_renderer is not None and not self._editing:
+            self._set_display_text()
+
     def _text_rect(self) -> QRectF:
         if self._math_renderer is not None and not self._editing:
             return QRectF(self._math_rect)
@@ -254,6 +327,9 @@ class ComponentLabelItem(QGraphicsTextItem):
             direction = (screen.x(), screen.y())
         else:
             direction = d
+        self._set_alignment(self._state.justify
+                            or line_alignment(direction, self._state.rotation))
+        self._fit_text_width()
         # Turn the text first, then align the turned box, so a rotated label
         # beside a part still sits clear of it rather than swinging into it.
         rot = QTransform().rotate(-self._state.rotation)
@@ -301,7 +377,8 @@ class ComponentLabelItem(QGraphicsTextItem):
             px = QFontInfo(self.font()).pixelSize() or self.font().pointSizeF()
             svg = _render_latex_svg(text, float(px),
                                     display_color(self.defaultTextColor()),
-                                    font_family=self.font().family())
+                                    font_family=self.font().family(),
+                                    align=self._align)
         except Exception:
             logger.debug("Label math render failed", exc_info=True)
             svg = None
@@ -336,7 +413,9 @@ class ComponentLabelItem(QGraphicsTextItem):
         cursor = self.textCursor()
         cursor.clearSelection()
         self.setTextCursor(cursor)
-        new_text = self.toPlainText()
+        # A line break typed with Shift+Return comes back as "\n". Drop a
+        # trailing one: it would only pad the label with an empty line.
+        new_text = self.toPlainText().rstrip("\n")
         scene = self._component.scene()
         if commit and new_text != self.text and scene is not None \
                 and hasattr(scene, "undo_stack"):
@@ -349,6 +428,8 @@ class ComponentLabelItem(QGraphicsTextItem):
             self.refresh()
 
     def keyPressEvent(self, event) -> None:
+        # Return or Cmd/Ctrl+Return commits, Shift+Return starts a new line
+        # (Qt's own line break, read back as "\n"), Escape cancels.
         if self._editing:
             if event.key() == Qt.Key.Key_Escape:
                 self.finish_editing(commit=False)
@@ -394,10 +475,20 @@ class ComponentLabelItem(QGraphicsTextItem):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         r = self._text_rect()
-        if self._state.knockout:
-            painter.fillRect(
-                r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD),
-                display_color(_background_color()))
+        box = r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
+        # While editing, always knock out and outline the box, so the text
+        # being typed reads clearly over wires and it is plain that this is
+        # an edit (never seen in an export: editing ends before one).
+        if self._state.knockout or self._editing:
+            painter.fillRect(box, display_color(_background_color()))
+        if self._editing:
+            pen = QPen(EDIT_OUTLINE, 1.0)
+            pen.setCosmetic(True)
+            painter.save()
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(r.adjusted(-1.0, -1.0, 1.0, 1.0))
+            painter.restore()
 
         if self._math_renderer is not None and not self._editing:
             from PySide6.QtSvg import QSvgGenerator
