@@ -48,6 +48,11 @@ LINE = 16.0
 #: override it per label in the Properties panel.
 LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
 
+#: Default label font per library (font-family on each slot), or None to
+#: follow the app's default annotation font (Settings). The user can
+#: override it per label in the Properties panel.
+LABEL_FONT: dict[str, str | None] = {"PAPER_2pt": None, "SLIDES_3pt": None}
+
 #: (name, value) sizes on a "port" placement: the name fills the box, and
 #: the value (its impedance, a signal name) is secondary. Joe's settings
 #: from port_prefs.dgm, 2026-12-10.
@@ -230,12 +235,14 @@ def slots_for(path: Path) -> str | None:
             if lib:
                 sizes["value"] = PORT_SIZES[lib][1]
     # A stretchable part's labels ride the middle of the stretched body.
-    stretch = ' data-stretch="center"' if stretches else ""
+    attrs = ' data-stretch="center"' if stretches else ""
+    if lib and LABEL_FONT.get(lib):
+        attrs += f' font-family="{escape(LABEL_FONT[lib], {chr(34): "&quot;"})}"'
     lines = ['  <g id="labels">']
     for slot, x, y, direction, text in slots:
         size = f' font-size="{_fmt(sizes[slot])}"' if slot in sizes else ""
         lines.append(f'    <text id="label:{slot}" x="{_fmt(x)}" y="{_fmt(y)}" '
-                     f'data-dir="{direction}"{stretch}{size}>{escape(text)}</text>')
+                     f'data-dir="{direction}"{attrs}{size}>{escape(text)}</text>')
     lines.append("  </g>")
     return "\n".join(lines) + "\n"
 

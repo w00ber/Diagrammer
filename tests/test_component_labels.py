@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QFont
 
 from diagrammer import svglint
 from diagrammer.canvas.scene import DiagramScene
@@ -573,3 +574,42 @@ def test_port_name_sits_in_its_box_and_value_outside_smaller(lib, name_size, val
     assert name.direction == "center" and name.font_size == name_size
     assert value.x > 50.25 and value.direction == "right"
     assert value.y == name.y and value.font_size == value_size
+
+
+# -- Label font: per-library default, per-label override -------------------
+
+def test_font_override_is_undoable_and_round_trips(scene, tmp_path):
+    item = _place(scene)
+    label = item.labels["value"]
+    default = label.default_family
+    other = "Courier New" if default != "Courier New" else "Menlo"
+    change_label(item, "value", title="Label Font", shown=True, font=other)
+    assert label.font_family == other
+    assert label.font().family() == QFont(other).family()
+
+    out = tmp_path / "font.dgm"
+    DiagramSerializer.save(scene, out)
+    assert json.loads(out.read_text())["components"][0]["labels"]["value"]["font"] == other
+    s2 = DiagramScene(library=ComponentLibrary())
+    DiagramSerializer.load(s2, out)
+    loaded = next(i for i in s2.items() if isinstance(i, ComponentItem))
+    assert loaded.labels["value"].font_family == other
+
+    scene.undo_stack.undo()
+    assert label.state.font is None
+    assert label.font_family == default
+    assert label.font().family() == QFont(default).family()
+
+
+def test_generator_emits_a_library_font(monkeypatch):
+    import importlib.util
+    root = COMPONENTS.parent.parent.parent
+    spec = importlib.util.spec_from_file_location("gen_labels", root / "tools/gen_labels.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setitem(mod.LABEL_FONT, "PAPER_2pt", "Helvetica")
+    block = mod.slots_for(RES1)
+    assert 'font-family="Helvetica"' in block
+    svg = RES1.read_text(encoding="utf-8")
+    cdef = ComponentDef.from_svg_text(mod.rewrite(svg, block), path=RES1)
+    assert cdef.labels and all(s.font_family == "Helvetica" for s in cdef.labels)
