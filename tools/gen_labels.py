@@ -48,8 +48,15 @@ LINE = 16.0
 #: override it per label in the Properties panel.
 LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
 
+#: Size of the ``value`` slot on a "port" placement: a port's value (its
+#: impedance, a signal name) is secondary to the port name in its box.
+PORT_VALUE_SIZE = {"PAPER_2pt": 8.0, "SLIDES_3pt": 11.0}
+
 #: (file-name pattern, name default, value default or None for no value slot
-#: [, "inside"]). "inside" centres ``name`` in the body, for empty boxes.
+#: [, placement]). "inside" centres ``name`` in the body, for empty boxes.
+#: "port" is the port pentagon (a box with its point at the bottom): ``name``
+#: is centred in the box, ``value`` sits outside beside it at
+#: ``PORT_VALUE_SIZE``, level with the name.
 #: First match wins. Patterns match the file stem, case-sensitively.
 #: A part matching nothing gets no slots.
 TABLE: list[tuple] = [
@@ -68,7 +75,8 @@ TABLE: list[tuple] = [
     (r"^VDC", "V", "$V_{dc}$"),
     (r"^current", "I", "$I_b$"),
     # terminals (cross_over is a wire crossing, not a part)
-    (r"^(port_blank|terminal_)", "IN", None),
+    (r"^port_blank", "IN", "50 Ω", "port"),
+    (r"^terminal_", "IN", None),
     # µwave
     (r"^AMPG_(HEMT|TWPA)", "", "G = 20 dB"),  # lettering is baked in
     (r"^AMP", "AMP", "G = 20 dB"),
@@ -97,12 +105,12 @@ TABLE: list[tuple] = [
 _GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)
 
 
-def _defaults(stem: str) -> tuple[str, str | None, bool] | None:
+def _defaults(stem: str) -> tuple[str, str | None, str | None] | None:
     for pattern, name, value, *placement in TABLE:
         if re.search(pattern, stem):
             if stem.endswith("_LBL"):     # lettering is baked into the part
                 name = ""
-            return name, value, placement == ["inside"]
+            return name, value, (placement[0] if placement else None)
     return None
 
 
@@ -169,7 +177,7 @@ def slots_for(path: Path) -> str | None:
     d = _defaults(path.stem)
     if d is None:
         return None
-    name, value, inside = d
+    name, value, placement = d
     body, ports, (w, h), stretches = _body_and_ports(path)
     # Sides with a port on them carry a lead; a label there would sit on it.
     taken = set()
@@ -195,18 +203,28 @@ def slots_for(path: Path) -> str | None:
             else:
                 y += LINE         # below, or beside: the next line down
         slots.append((slot, x, y, direction, text))
-    if inside:
+    lib = next((lb for lb in LABEL_SIZE if lb in path.parts), None)
+    sizes = {slot: LABEL_SIZE[lib] for slot, *_ in slots} if lib else {}
+    if placement == "inside":
         c = body.center()
         slots = [("name", c.x(), c.y(), "center", name)]
+    elif placement == "port":
+        # The box is the square at the top of the body; the point is below.
+        cx, cy = body.center().x(), body.top() + body.width() / 2
+        side = next(s for s in ("right", "left") if s in free)
+        vx = body.right() + GAP if side == "right" else body.left() - GAP
+        slots = [("name", cx, cy, "center", name)]
+        if value is not None:
+            slots.append(("value", vx, cy, side, value))
+            if lib:
+                sizes["value"] = PORT_VALUE_SIZE[lib]
     # A stretchable part's labels ride the middle of the stretched body.
-    extra = ' data-stretch="center"' if stretches else ""
-    lib = next((lb for lb in LABEL_SIZE if lb in path.parts), None)
-    if lib is not None:
-        extra += f' font-size="{_fmt(LABEL_SIZE[lib])}"'
+    stretch = ' data-stretch="center"' if stretches else ""
     lines = ['  <g id="labels">']
     for slot, x, y, direction, text in slots:
+        size = f' font-size="{_fmt(sizes[slot])}"' if slot in sizes else ""
         lines.append(f'    <text id="label:{slot}" x="{_fmt(x)}" y="{_fmt(y)}" '
-                     f'data-dir="{direction}"{extra}>{escape(text)}</text>')
+                     f'data-dir="{direction}"{stretch}{size}>{escape(text)}</text>')
     lines.append("  </g>")
     return "\n".join(lines) + "\n"
 

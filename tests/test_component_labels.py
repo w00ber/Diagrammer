@@ -502,3 +502,18 @@ def test_justify_from_the_panel_and_the_context_menu(win):
     assert acts["Centre"].isChecked()
     acts["Right"].trigger()
     assert item.labels["name"].alignment == "right"
+
+
+@pytest.mark.parametrize("lib, name_size, value_size",
+                         [("PAPER_2pt", 10.0, 8.0), ("SLIDES_3pt", 14.0, 11.0)])
+def test_port_name_sits_in_its_box_and_value_outside_smaller(lib, name_size, value_size):
+    """The port pentagon reads its name inside the box; the value (e.g. its
+    impedance) is secondary, so it sits outside beside the box, smaller."""
+    cdef = ComponentDef.from_svg(COMPONENTS / lib / "circuits/terminals/port_blank.svg")
+    slots = {s.name: s for s in cdef.labels}
+    name, value = slots["name"], slots["value"]
+    # The box is x 9.75..50.25, y 0..42.3; the point runs on to y 59.
+    assert 9.75 < name.x < 50.25 and 0 < name.y < 42.3
+    assert name.direction == "center" and name.font_size == name_size
+    assert value.x > 50.25 and value.direction == "right"
+    assert value.y == name.y and value.font_size == value_size
