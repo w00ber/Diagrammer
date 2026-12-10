@@ -34,6 +34,17 @@ class PropertiesPanel(QDockWidget):
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setInterval(250)
         self._refresh_timer.timeout.connect(self._live_refresh)
+        # Label text typed in this panel is shown on the canvas as it is
+        # typed: at once for plain text, after a pause for math (rendering
+        # through matplotlib on every keystroke would stall typing). Nothing
+        # reaches the undo stack until the edit is committed.
+        from diagrammer.items.label_item import MATH_PREVIEW_DELAY_MS
+        self._label_preview_timer = QTimer(self)
+        self._label_preview_timer.setSingleShot(True)
+        self._label_preview_timer.setInterval(MATH_PREVIEW_DELAY_MS)
+        self._label_preview_timer.timeout.connect(self._flush_label_preview)
+        self._pending_label_preview = None   # (label item, text)
+        self._previewing_labels: list = []
 
         container = QWidget()
         self._layout = QVBoxLayout(container)
@@ -116,6 +127,7 @@ class PropertiesPanel(QDockWidget):
             self._form_widget.hide()
 
     def _clear_form(self) -> None:
+        self._end_label_previews()
         while self._form.rowCount() > 0:
             self._form.removeRow(0)
         self._live_widgets = {}
@@ -449,6 +461,10 @@ class PropertiesPanel(QDockWidget):
             edit.editingFinished.connect(
                 lambda it=item, n=name, e=edit, b=show: self._edit_label_text(
                     it, n, e.text(), b))
+            # Live: the canvas follows the field as it is typed in.
+            edit.textChanged.connect(
+                lambda it=item, n=name, e=edit: self._preview_label_text(
+                    it, n, e.text()))
             size.valueChanged.connect(
                 lambda v, it=item, n=name: change_label(
                     it, n, "Label Size",
@@ -477,13 +493,66 @@ class PropertiesPanel(QDockWidget):
         change_label(item, name, "Rotate Label", rotation=angle)
         button.setToolTip(f"Rotate the label 90\u00b0 (now {angle:g}\u00b0)")
 
+    # -- Live label preview --
+
+    def _preview_label_text(self, item, name, text) -> None:
+        from diagrammer.items.annotation_item import _has_any_math
+        label = item.labels.get(name)
+        if label is None or item.scene() is None:
+            return
+        if label not in self._previewing_labels:
+            self._previewing_labels.append(label)
+        if _has_any_math(text) or _has_any_math(label.shown_text):
+            self._pending_label_preview = (label, text)
+            self._label_preview_timer.start()
+        else:
+            self._pending_label_preview = None
+            self._label_preview_timer.stop()
+            label.preview_text(text)
+
+    def _flush_label_preview(self) -> None:
+        # A timer slot: never let an exception escape into Qt (CLAUDE.md).
+        try:
+            pending, self._pending_label_preview = self._pending_label_preview, None
+            if pending is None:
+                return
+            label, text = pending
+            if label.scene() is not None:
+                label.preview_text(text)
+        except Exception:
+            logger.debug("Label preview failed", exc_info=True)
+
+    def _end_label_previews(self) -> None:
+        """Put every label previewed from this panel back to its own text
+        (a selection change or rebuild with an edit still uncommitted)."""
+        self._label_preview_timer.stop()
+        self._pending_label_preview = None
+        labels, self._previewing_labels = self._previewing_labels, []
+        for label in labels:
+            try:
+                if label.is_previewing:
+                    label.preview_text(None)
+            except RuntimeError:     # the C++ item is gone
+                continue
+
     def _edit_label_text(self, item, name, text, show_box) -> None:
         """Typing new text implies the user wants to see it."""
         from diagrammer.commands.label_command import change_label
         label = item.labels.get(name)
-        if label is None or text == label.text:
+        if label is None:
             return
-        change_label(item, name, "Edit Label", text=text, shown=True)
+        self._label_preview_timer.stop()
+        self._pending_label_preview = None
+        if label in self._previewing_labels:
+            self._previewing_labels.remove(label)
+        if text == label.text:
+            label.preview_text(None)
+            return
+        # Drop the preview first so the command records the real old state;
+        # setting the new state redraws the label.
+        label.clear_preview()
+        if not change_label(item, name, "Edit Label", text=text, shown=True):
+            label.redraw()
         show_box.blockSignals(True)
         show_box.setChecked(True)
         show_box.blockSignals(False)

@@ -114,7 +114,10 @@ Some parts carry optional labels, such as a designator (`R`) and a value
   rows at the bottom of the Properties panel.
 - **Edit the text** in the Properties panel, or **double-click the label** on
   the canvas. Press Return (or Cmd/Ctrl+Return) to finish, Escape to cancel.
-  `$...$` gives math, as in annotations.
+  `$...$` gives math, as in annotations. The canvas follows as you type:
+  text typed in the Properties field shows on the part at once (math after
+  a short pause), and while you edit a math label on the canvas its rendered
+  form is shown just below the edit box. The whole edit is one undo step.
 - **Several lines**: press **Shift+Return** for a line break, on the canvas or
   in the Properties field. The lines line up on the side facing the part:
   flush left for a label to the right of the part, flush right for one to its
