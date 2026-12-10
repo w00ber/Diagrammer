@@ -301,12 +301,15 @@ rotated or flipped. Every change is an undo command.
   background colour behind the text, so a wire routed through the label is cut
   cleanly instead of striking through it.
 
-**Rotation.** With the *Keep labels upright* setting on (the default), a label
-is compensated the way `upright` glyphs are: its anchor follows the part, the
-text stays readable, and the growth direction rotates with the part. A label
-that grows `right` of a vertical resistor grows `down` once the resistor is
-laid horizontal, so it is never stranded off to one side. With the setting off,
-the label rotates and mirrors rigidly with the part.
+**Rotation.** The *Component labels on a rotated part* setting picks one of
+three behaviours. In the default, *lean*, a label is compensated the way
+`upright` glyphs are for mirroring and quarter turns, but keeps whatever is
+left of the part's tilt (within ±45°): its anchor follows the part, the text
+leans with a slanted part and never reads upside down, and the growth direction
+rotates with the part. A label that grows `right` of a vertical resistor grows
+`down` once the resistor is laid horizontal, so it is never stranded off to one
+side. *Always horizontal* is the same with no lean. *Turn and mirror* rotates
+and mirrors the label rigidly with the part.
 
 **No auto-numbering.** `name` carries whatever default the author wrote; the
 app does not number designators (`R1`, `R2`, …). That may come later.

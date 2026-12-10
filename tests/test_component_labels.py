@@ -145,12 +145,68 @@ def test_label_stays_upright_and_clear_of_the_part(scene, rotation, flip):
 
 def test_rigid_labels_turn_with_the_part(scene, monkeypatch):
     from diagrammer.panels.settings_dialog import app_settings
-    monkeypatch.setattr(app_settings, "keep_labels_upright", False)
+    monkeypatch.setattr(app_settings, "label_orientation", "rigid")
     item = _place(scene)
     change_label(item, "name", shown=True)
     item.rotate_by(90)
     t = item.labels["name"].sceneTransform()
     assert t.m11() == pytest.approx(0, abs=1e-9)
+
+
+@pytest.mark.parametrize("rotation,lean", [
+    (30, 30), (150, -30), (210, 30), (-30, -30), (120, 30), (60, -30),
+    (90, 0), (180, 0)])
+@pytest.mark.parametrize("flip", [False, True])
+def test_smart_label_leans_with_the_part_but_never_upside_down(
+        scene, rotation, lean, flip):
+    import math
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    if flip:
+        item.set_flip_h(True)
+    item.rotate_by(rotation)
+    t = item.labels["name"].sceneTransform()
+    # Pure rotation on the page: no mirroring, no scale.
+    assert t.m11() * t.m22() - t.m12() * t.m21() == pytest.approx(1)
+    assert t.m11() == pytest.approx(t.m22())
+    # The text's baseline runs left-to-right, tilted by the part's lean.
+    x_axis = t.map(QPointF(1, 0)) - t.map(QPointF(0, 0))
+    assert x_axis.x() > 0
+    expected = lean
+    if rotation % 90 == 0:
+        expected = 0
+    assert math.degrees(math.atan2(x_axis.y(), x_axis.x())) == pytest.approx(
+        expected, abs=1e-6)
+    # Tilted, so compare the true outlines rather than their bounding boxes.
+    label = item.labels["name"]
+    outline = label.mapToScene(label._text_rect())
+    body = item.mapToScene(QRectF(9, 21.7, 22, 56.4))
+    assert not outline.intersects(body)
+
+
+def test_horizontal_mode_keeps_slanted_labels_level(scene, monkeypatch):
+    from diagrammer.panels.settings_dialog import app_settings
+    monkeypatch.setattr(app_settings, "label_orientation", "horizontal")
+    item = _place(scene)
+    change_label(item, "name", shown=True)
+    item.rotate_by(30)
+    t = item.labels["name"].sceneTransform()
+    assert t.m12() == pytest.approx(0, abs=1e-9)
+    assert t.m11() == pytest.approx(1)
+
+
+def test_old_upright_setting_migrates(tmp_path, monkeypatch):
+    from diagrammer.panels import settings_dialog
+    s = settings_dialog.app_settings
+    f = tmp_path / "settings.json"
+    monkeypatch.setattr(settings_dialog, "_SETTINGS_FILE", f)
+    f.write_text(json.dumps({"keep_labels_upright": False}))
+    s.load()
+    assert s.label_orientation == "rigid"
+    s.reset_all()
+    f.write_text(json.dumps({"keep_labels_upright": True}))
+    s.load()
+    assert s.label_orientation == "smart"
 
 
 def test_drag_offset_is_in_the_part_frame(scene):

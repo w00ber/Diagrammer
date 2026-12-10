@@ -891,7 +891,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             # Full scene repaint for items update_connections doesn't touch
             # (junction dots react to the "Show junction dots" toggle)
             doc.scene.update()
-            # Component labels follow "Keep labels upright"
+            # Component labels follow the label-orientation setting
             from diagrammer.items.component_item import ComponentItem
             for item in doc.scene.items():
                 if isinstance(item, ComponentItem):

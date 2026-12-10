@@ -167,9 +167,11 @@ class AppSettings:
         # silently fall back to a different glyph set in Illustrator.
         # LaTeX math is unaffected: it's already path-based.
         self.annotation_text_as_outlines: bool = True
-        # Optional component labels turn with the part but stay readable
-        # (items/label_item.py). Off: they rotate and mirror rigidly.
-        self.keep_labels_upright: bool = True
+        # How optional component labels turn with their part
+        # (items/label_item.py, LABEL_ORIENTATIONS): "smart" leans with a
+        # slanted part but never reads upside down or mirrored,
+        # "horizontal" is always level, "rigid" turns and mirrors with it.
+        self.label_orientation: str = "smart"
         # Font for inline $...$ math (matplotlib mathtext fontset), for
         # annotations and component labels. "auto" follows the text font:
         # a sans text font gives sans math. See annotation_item.
@@ -350,7 +352,7 @@ class AppSettings:
                 "default_annotation_bold": self.default_annotation_bold,
                 "default_annotation_italic": self.default_annotation_italic,
                 "annotation_text_as_outlines": self.annotation_text_as_outlines,
-                "keep_labels_upright": self.keep_labels_upright,
+                "label_orientation": self.label_orientation,
                 "math_fontset": self.math_fontset,
                 "default_shape_stroke_color": self.default_shape_stroke_color.name(),
                 "default_shape_stroke_width": self.default_shape_stroke_width,
@@ -467,8 +469,14 @@ class AppSettings:
                     self.default_annotation_color = QColor(ac)
                 self.default_annotation_bold = data.get("default_annotation_bold", self.default_annotation_bold)
                 self.default_annotation_italic = data.get("default_annotation_italic", self.default_annotation_italic)
-                self.keep_labels_upright = bool(data.get(
-                    "keep_labels_upright", self.keep_labels_upright))
+                if "label_orientation" in data:
+                    lo = str(data["label_orientation"])
+                    if lo in ("smart", "horizontal", "rigid"):
+                        self.label_orientation = lo
+                elif data.get("keep_labels_upright") is False:
+                    # Settings from before the three-way choice: "off"
+                    # meant rigid; "on" becomes the new smart default.
+                    self.label_orientation = "rigid"
                 self.math_fontset = str(data.get("math_fontset", self.math_fontset))
                 self.annotation_text_as_outlines = data.get(
                     "annotation_text_as_outlines",
@@ -1159,13 +1167,24 @@ class SettingsDialog(QDialog):
         )
         annot_layout.addWidget(self._annot_outlines_cb)
 
-        self._labels_upright_cb = QCheckBox(
-            "Keep component labels upright when a part is rotated or flipped")
-        self._labels_upright_cb.setChecked(settings.keep_labels_upright)
-        self._labels_upright_cb.setToolTip(
-            "On: a part's optional labels move with it but stay readable. "
-            "Off: they rotate and mirror with the part.")
-        annot_layout.addWidget(self._labels_upright_cb)
+        orient_row = QHBoxLayout()
+        orient_row.addWidget(QLabel("Component labels on a rotated part:"))
+        self._label_orient_combo = QComboBox()
+        for text, value in (
+                ("Lean with the part, never upside down", "smart"),
+                ("Always horizontal", "horizontal"),
+                ("Turn and mirror with the part", "rigid")):
+            self._label_orient_combo.addItem(text, value)
+        idx = self._label_orient_combo.findData(settings.label_orientation)
+        self._label_orient_combo.setCurrentIndex(max(idx, 0))
+        self._label_orient_combo.setToolTip(
+            "Lean: a label tilts with a slanted part (at most 45°) but is "
+            "never upside down or mirrored; at a quarter turn it is level.\n"
+            "Always horizontal: labels stay level whatever the part's angle.\n"
+            "Turn and mirror: labels rotate and mirror rigidly with the part.")
+        orient_row.addWidget(self._label_orient_combo)
+        orient_row.addStretch(1)
+        annot_layout.addLayout(orient_row)
 
         annot_hint = QLabel("Use $...$ in annotations for inline LaTeX math\n"
                             "and $$...$$ for display math (matrices, etc.).\n"
@@ -1949,7 +1968,8 @@ class SettingsDialog(QDialog):
         self._settings.default_annotation_size = self._annot_size_spin.value()
         self._settings.default_annotation_color = QColor(self._annot_color)
         self._settings.annotation_text_as_outlines = self._annot_outlines_cb.isChecked()
-        self._settings.keep_labels_upright = self._labels_upright_cb.isChecked()
+        self._settings.label_orientation = (
+            self._label_orient_combo.currentData() or "smart")
         self._settings.math_fontset = self._math_font_combo.currentData() or "auto"
         # Shortcut-hints overlay defaults
         self._settings.show_shortcut_overlay = self._overlay_default_cb.isChecked()
