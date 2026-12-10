@@ -16,7 +16,8 @@ Geometry, all in the parent component's local (viewBox) frame:
 A label may run to several lines (Shift+Return while editing). The lines
 line up on the side that faces the part: flush left for a label growing
 rightwards, flush right for one growing leftwards, centred otherwise
-(see ``line_alignment``), the same for plain text and for math.
+(see ``line_alignment``), the same for plain text and for math. A label
+can override that with its own ``justify``.
 
 With *Keep labels upright* on (the default), the item's own transform
 cancels the linear part of the parent's transform, the same compensation
@@ -59,6 +60,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: The explicit choices for ``LabelState.justify`` (None means automatic).
+JUSTIFY_CHOICES = ("left", "center", "right")
+
 #: Padding around the text for the knockout box, in scene units.
 KNOCKOUT_PAD = 1.5
 
@@ -77,6 +81,10 @@ class LabelState:
     #: Degrees, counter-clockwise as read on the page (or in the part's
     #: frame when keep-upright is off). Kept in [0, 360).
     rotation: float = 0.0
+    #: How the lines of a multi-line label line up: ``left``, ``center`` or
+    #: ``right``. None (the default) lines them up on the side facing the
+    #: part, see ``line_alignment``.
+    justify: str | None = None
 
     def is_default(self) -> bool:
         return self == LabelState()
@@ -93,6 +101,8 @@ class LabelState:
             d["size"] = self.size
         if self.rotation:
             d["rotation"] = self.rotation
+        if self.justify is not None:
+            d["justify"] = self.justify
         return d
 
     @classmethod
@@ -107,6 +117,7 @@ class LabelState:
             knockout=bool(d.get("knockout", False)),
             size=float(d["size"]) if d.get("size") else None,
             rotation=float(d.get("rotation", 0.0)) % 360.0,
+            justify=d.get("justify") if d.get("justify") in JUSTIFY_CHOICES else None,
         )
 
 
@@ -316,7 +327,8 @@ class ComponentLabelItem(QGraphicsTextItem):
             direction = (screen.x(), screen.y())
         else:
             direction = d
-        self._set_alignment(line_alignment(direction, self._state.rotation))
+        self._set_alignment(self._state.justify
+                            or line_alignment(direction, self._state.rotation))
         self._fit_text_width()
         # Turn the text first, then align the turned box, so a rotated label
         # beside a part still sits clear of it rather than swinging into it.

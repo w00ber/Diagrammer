@@ -181,3 +181,40 @@ def test_multiline_field_keys_and_height(_ensure_qapp):
     f.insertPlainText(" x")
     _key(f, Qt.Key.Key_Escape, NO)
     assert f.text() == "R\nload"
+
+
+# -- Justify override ----------------------------------------------------------
+
+def test_justify_overrides_the_automatic_alignment_and_undoes(scene):
+    item = _resistor(scene)
+    change_label(item, "name", shown=True, text="R1\nload resistor")
+    name = item.labels["name"]
+    assert name.alignment == "left"
+    change_label(item, "name", "Justify Label", justify="right")
+    assert name.alignment == "right"
+    rights = {e[1] for e in _line_edges(name)}
+    assert len(rights) == 1, _line_edges(name)
+    # An explicit choice survives turning the part.
+    item.rotate_by(180)
+    name.refresh()
+    assert name.alignment == "right"
+    scene.undo_stack.undo()
+    name.refresh()
+    assert name.alignment == "right"      # automatic again: now facing left
+    item.rotate_by(180)
+    name.refresh()
+    assert name.alignment == "left"
+
+
+def test_justify_round_trips_and_is_omitted_when_automatic():
+    from diagrammer.items.label_item import LabelState
+    assert "justify" not in LabelState(shown=True).to_dict()
+    st = LabelState(shown=True, justify="center")
+    assert LabelState.from_dict(st.to_dict()) == st
+    assert LabelState.from_dict({"shown": True, "justify": "sideways"}).justify is None
+
+
+def test_properties_and_menu_offer_every_choice():
+    from diagrammer.commands.label_command import JUSTIFY_ITEMS
+    from diagrammer.items.label_item import JUSTIFY_CHOICES
+    assert [v for _t, v in JUSTIFY_ITEMS] == [None, *JUSTIFY_CHOICES]

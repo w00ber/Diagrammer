@@ -119,6 +119,9 @@ Some parts carry optional labels, such as a designator (`R`) and a value
   in the Properties field. The lines line up on the side facing the part:
   flush left for a label to the right of the part, flush right for one to its
   left, centred above, below or inside it. Math labels follow the same rule.
+  To choose for yourself, set **Left**, **Centre** or **Right** in the
+  label's justify box in the Properties panel, or right-click the label ▸
+  Justify Label Lines; **Auto** goes back to the rule above.
 - **Drag a label** to move it. It keeps that place relative to the part when
   you rotate or flip it. **Labels ▸ Reset Label Positions** puts it back.
 - **Size**: each library sets a default (10 pt in PAPER, 14 pt in SLIDES).
