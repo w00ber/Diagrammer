@@ -46,7 +46,7 @@ import logging
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -220,6 +220,14 @@ _QT_ALIGN = {
 #: Outline drawn around a label while its text is being edited.
 EDIT_OUTLINE = QColor(40, 120, 220)
 
+#: Pause in typing before a math label is rendered again for its live
+#: preview (on the canvas or from the Properties panel). Plain text is
+#: redrawn on every keystroke; matplotlib is too slow for that.
+MATH_PREVIEW_DELAY_MS = 250
+
+#: Gap between the canvas edit box and the rendered math shown below it.
+EDIT_PREVIEW_GAP = 3.0
+
 
 class ComponentLabelItem(QGraphicsTextItem):
     """One label slot of a component. See the module docstring."""
@@ -230,8 +238,18 @@ class ComponentLabelItem(QGraphicsTextItem):
         self._component = component
         self._state = LabelState()
         self._editing = False
+        # Text shown while it is typed in the Properties panel, before the
+        # edit is committed (None: show the committed text). Never saved and
+        # never on the undo stack; see preview_text().
+        self._preview: str | None = None
         self._math_renderer: QSvgRenderer | None = None
         self._math_rect = QRectF()
+        # While editing on the canvas the source is shown; a math label also
+        # gets its rendering drawn just below the edit box, kept up to date
+        # as it is typed (debounced, since matplotlib is slow).
+        self._edit_renderer: QSvgRenderer | None = None
+        self._edit_rect = QRectF()
+        self._edit_timer: QTimer | None = None
         # Whether the label shows. A hidden label reports an empty bounding
         # rect: QGraphicsScene.itemsBoundingRect counts hidden items too, so
         # every switched-off slot would otherwise pad exports.
@@ -287,8 +305,47 @@ class ComponentLabelItem(QGraphicsTextItem):
         return self._state.text if self._state.text is not None else self._def.default_text
 
     @property
+    def shown_text(self) -> str:
+        """What the label displays now: a live preview, else :attr:`text`."""
+        return self._preview if self._preview is not None else self.text
+
+    @property
     def is_editing(self) -> bool:
         return self._editing
+
+    @property
+    def is_previewing(self) -> bool:
+        return self._preview is not None
+
+    def preview_text(self, text: str | None) -> None:
+        """Show *text* in place of the label's own while it is being typed
+        elsewhere (the Properties panel), or go back to the committed text
+        with None. A preview shows the label even if it is switched off,
+        since committing typed text switches it on. Nothing is recorded:
+        the caller commits through an undo command and then clears the
+        preview with ``preview_text(None)`` *before* pushing it, so the
+        command's old state is the real one."""
+        if text is not None and text == self.text and self._state.shown:
+            text = None
+        if text == self._preview:
+            return
+        self._preview = text
+        if not self._editing:
+            self._set_display_text()
+        self.refresh()
+
+    def redraw(self) -> None:
+        """Render the text again and re-place the label."""
+        if not self._editing:
+            self._set_display_text()
+        self.refresh()
+
+    def clear_preview(self) -> bool:
+        """Drop a preview without redrawing (the caller is about to set the
+        state, which redraws). Returns whether there was one."""
+        had = self._preview is not None
+        self._preview = None
+        return had
 
     @property
     def default_size(self) -> float:
@@ -311,6 +368,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         return self._state.font or self._default_family
 
     def set_state(self, state: LabelState) -> None:
+        had_preview = self.clear_preview()
         text_changed = (state.text != self._state.text)
         size_changed = (state.size != self._state.size)
         font_changed = (state.font != self._state.font)
@@ -320,7 +378,8 @@ class ComponentLabelItem(QGraphicsTextItem):
             font.setPointSizeF(self.size)
             font.setFamily(self.font_family)
             self.setFont(font)
-        if (text_changed or size_changed or font_changed) and not self._editing:
+        if (text_changed or size_changed or font_changed or had_preview) \
+                and not self._editing:
             self._set_display_text()
         self.refresh()
 
@@ -430,7 +489,8 @@ class ComponentLabelItem(QGraphicsTextItem):
         self.setTransform(t)
         self.setPos(self._anchor_local())
         hidden_doc = bool(getattr(comp.scene(), "labels_hidden", False))
-        self._showing = self._state.shown and not hidden_doc
+        self._showing = (self._state.shown or self._preview is not None) \
+            and not hidden_doc
         self.setVisible(self._showing)
         self.update()
 
@@ -438,7 +498,10 @@ class ComponentLabelItem(QGraphicsTextItem):
         if not self._showing:
             return QRectF()
         r = self._text_rect()
-        return r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
+        r = r.adjusted(-KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
+        if self._editing and self._edit_renderer is not None:
+            r = r.united(self._edit_preview_box())
+        return r
 
     def shape(self) -> QPainterPath:
         p = QPainterPath()
@@ -448,13 +511,22 @@ class ComponentLabelItem(QGraphicsTextItem):
     # -- Text and math ------------------------------------------------------
 
     def _set_display_text(self) -> None:
-        from diagrammer.items.annotation_item import _has_any_math, _render_latex_svg
-        text = self.text
+        from diagrammer.items.annotation_item import _has_any_math
+        text = self.shown_text
         self._math_renderer = None
         self._math_rect = QRectF()
         self.setPlainText(text)
         if not _has_any_math(text):
             return
+        renderer = self._render_math(text)
+        if renderer is None:
+            return
+        vb = renderer.viewBoxF()
+        self._math_renderer = renderer
+        self._math_rect = QRectF(0, 0, vb.width(), vb.height())
+
+    def _render_math(self, text: str) -> QSvgRenderer | None:
+        from diagrammer.items.annotation_item import _render_latex_svg
         try:
             # Match the live text's size on screen. matplotlib sizes in
             # points of 1/72 in; Qt turns points into pixels at the
@@ -469,13 +541,61 @@ class ComponentLabelItem(QGraphicsTextItem):
             logger.debug("Label math render failed", exc_info=True)
             svg = None
         if not svg:
-            return
+            return None
         renderer = QSvgRenderer(svg)
-        if not renderer.isValid():
-            return
-        vb = renderer.viewBoxF()
-        self._math_renderer = renderer
-        self._math_rect = QRectF(0, 0, vb.width(), vb.height())
+        return renderer if renderer.isValid() else None
+
+    # -- Live math preview while editing on the canvas ----------------------
+
+    def _edit_preview_box(self) -> QRectF:
+        """Where the rendered preview sits: just below the edit box."""
+        r = self._text_rect()
+        top = r.bottom() + KNOCKOUT_PAD + EDIT_PREVIEW_GAP
+        w, h = self._edit_rect.width(), self._edit_rect.height()
+        # Line it up with the edit box the way the label's lines line up.
+        if self._align == "right":
+            left = r.right() - w
+        elif self._align == "center":
+            left = r.center().x() - w / 2
+        else:
+            left = r.left()
+        return QRectF(left, top, w, h).adjusted(
+            -KNOCKOUT_PAD, -KNOCKOUT_PAD, KNOCKOUT_PAD, KNOCKOUT_PAD)
+
+    def _schedule_edit_preview(self) -> None:
+        if self._edit_timer is None:
+            self._edit_timer = QTimer(self)
+            self._edit_timer.setSingleShot(True)
+            self._edit_timer.setInterval(MATH_PREVIEW_DELAY_MS)
+            self._edit_timer.timeout.connect(self._update_edit_preview)
+        self._edit_timer.start()
+
+    def _update_edit_preview(self) -> None:
+        # A timer slot Qt calls: never let an exception escape (CLAUDE.md).
+        try:
+            if not self._editing:
+                return
+            from diagrammer.items.annotation_item import _has_any_math
+            text = self.toPlainText().rstrip("\n")
+            renderer = self._render_math(text) if _has_any_math(text) else None
+            self.prepareGeometryChange()
+            self._edit_renderer = renderer
+            if renderer is not None:
+                vb = renderer.viewBoxF()
+                self._edit_rect = QRectF(0, 0, vb.width(), vb.height())
+            else:
+                self._edit_rect = QRectF()
+            self.update()
+        except Exception:
+            logger.debug("Label edit preview failed", exc_info=True)
+
+    def _drop_edit_preview(self) -> None:
+        if self._edit_timer is not None:
+            self._edit_timer.stop()
+        if self._edit_renderer is not None:
+            self.prepareGeometryChange()
+        self._edit_renderer = None
+        self._edit_rect = QRectF()
 
     # -- Editing ------------------------------------------------------------
 
@@ -483,6 +603,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         if self._editing:
             return
         self._editing = True
+        self._preview = None
         self.setPlainText(self.text)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.setFocus(Qt.FocusReason.MouseFocusReason)
@@ -490,11 +611,13 @@ class ComponentLabelItem(QGraphicsTextItem):
         cursor.select(QTextCursor.SelectionType.Document)
         self.setTextCursor(cursor)
         self.refresh()
+        self._update_edit_preview()
 
     def finish_editing(self, commit: bool = True) -> None:
         if not self._editing:
             return
         self._editing = False
+        self._drop_edit_preview()
         self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         cursor = self.textCursor()
         cursor.clearSelection()
@@ -529,6 +652,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         super().keyPressEvent(event)
         if self._editing:
             self.refresh()
+            self._schedule_edit_preview()
 
     def focusOutEvent(self, event) -> None:
         super().focusOutEvent(event)
@@ -575,6 +699,21 @@ class ComponentLabelItem(QGraphicsTextItem):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(r.adjusted(-1.0, -1.0, 1.0, 1.0))
             painter.restore()
+            if self._edit_renderer is not None:
+                pbox = self._edit_preview_box()
+                painter.fillRect(pbox, display_color(_background_color()))
+                pen = QPen(EDIT_OUTLINE, 1.0, Qt.PenStyle.DotLine)
+                pen.setCosmetic(True)
+                painter.save()
+                painter.setPen(pen)
+                painter.drawRect(pbox)
+                vs = self._edit_renderer.viewBoxF()
+                inner = pbox.adjusted(KNOCKOUT_PAD, KNOCKOUT_PAD,
+                                      -KNOCKOUT_PAD, -KNOCKOUT_PAD)
+                painter.translate(inner.left() - vs.x(), inner.top() - vs.y())
+                painter.setPen(Qt.PenStyle.NoPen)
+                self._edit_renderer.render(painter, vs)
+                painter.restore()
 
         if self._math_renderer is not None and not self._editing:
             from PySide6.QtSvg import QSvgGenerator
