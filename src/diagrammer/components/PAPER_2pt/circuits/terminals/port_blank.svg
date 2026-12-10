@@ -61,7 +61,7 @@
     <line id="stretch:h" class="st2" x1="-56" y1="30" x2="110" y2="30"/>
   </g>
   <g id="labels">
-    <text id="label:name" x="30" y="20.2" data-dir="center" data-stretch="center" font-size="10">IN</text>
-    <text id="label:value" x="55.4" y="20.2" data-dir="right" data-stretch="center" font-size="8">50 Ω</text>
+    <text id="label:name" x="30" y="25.1" data-dir="center" data-stretch="center" font-size="24">IN</text>
+    <text id="label:value" x="55.4" y="25.1" data-dir="right" data-stretch="center" font-size="16">50 Ω</text>
   </g>
 </svg>

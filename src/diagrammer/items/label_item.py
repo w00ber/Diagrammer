@@ -50,6 +50,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
     QPainter,
     QPainterPath,
     QPicture,
@@ -96,6 +97,9 @@ class LabelState:
     #: ``right``. None (the default) lines them up on the side facing the
     #: part, see ``line_alignment``.
     justify: str | None = None
+    #: Font family on this part. None (the default) uses the slot's own
+    #: font (the SVG's font-family, else the annotation default).
+    font: str | None = None
 
     def is_default(self) -> bool:
         return self == LabelState()
@@ -114,6 +118,8 @@ class LabelState:
             d["rotation"] = self.rotation
         if self.justify is not None:
             d["justify"] = self.justify
+        if self.font is not None:
+            d["font"] = self.font
         return d
 
     @classmethod
@@ -129,6 +135,7 @@ class LabelState:
             size=float(d["size"]) if d.get("size") else None,
             rotation=float(d.get("rotation", 0.0)) % 360.0,
             justify=d.get("justify") if d.get("justify") in JUSTIFY_CHOICES else None,
+            font=str(d["font"]) if d.get("font") else None,
         )
 
 
@@ -258,6 +265,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         if label_def.font_size:
             size = label_def.font_size
         self._default_size = size
+        self._default_family = family
         font = QFont(family)
         font.setPointSizeF(size)
         self.setFont(font)
@@ -349,16 +357,29 @@ class ComponentLabelItem(QGraphicsTextItem):
         """The size shown: the instance's override, or the default."""
         return self._state.size if self._state.size is not None else self._default_size
 
+    @property
+    def default_family(self) -> str:
+        """The slot's font: the SVG's font-family, else the annotation default."""
+        return self._default_family
+
+    @property
+    def font_family(self) -> str:
+        """The font shown: the instance's override, or the default."""
+        return self._state.font or self._default_family
+
     def set_state(self, state: LabelState) -> None:
         had_preview = self.clear_preview()
         text_changed = (state.text != self._state.text)
         size_changed = (state.size != self._state.size)
+        font_changed = (state.font != self._state.font)
         self._state = state
-        if size_changed:
+        if size_changed or font_changed:
             font = self.font()
             font.setPointSizeF(self.size)
+            font.setFamily(self.font_family)
             self.setFont(font)
-        if (text_changed or size_changed or had_preview) and not self._editing:
+        if (text_changed or size_changed or font_changed or had_preview) \
+                and not self._editing:
             self._set_display_text()
         self.refresh()
 
@@ -411,6 +432,29 @@ class ComponentLabelItem(QGraphicsTextItem):
             return QRectF(self._math_rect)
         return super().boundingRect()
 
+    def _place_rect(self) -> QRectF:
+        """The box that is aligned on the anchor: the text box, cut down
+        vertically to the ink of plain text, from the cap height of the first
+        line to the baseline of the last. The line box also holds the space
+        above capitals and below the baseline, so aligning it would leave a
+        label visibly off centre in a box, and farther from a part on one
+        side than on the other, depending on how the part is turned."""
+        r = self._text_rect()
+        if self._math_renderer is not None and not self._editing:
+            return r
+        doc = self.document()
+        first, last = doc.firstBlock().layout(), doc.lastBlock().layout()
+        if first is None or last is None or not first.lineCount() or not last.lineCount():
+            return r
+        top_line = first.lineAt(0)
+        base_line = last.lineAt(last.lineCount() - 1)
+        cap = QFontMetricsF(self.font()).capHeight()
+        top = first.position().y() + top_line.y() + top_line.ascent() - cap
+        bottom = last.position().y() + base_line.y() + base_line.ascent()
+        if not (bottom > top):
+            return r
+        return QRectF(r.left(), r.top() + top, r.width(), bottom - top)
+
     def refresh(self) -> None:
         """Re-place the label after any change to the part or the slot."""
         self.prepareGeometryChange()
@@ -432,7 +476,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         # Turn the text first, then align the turned box, so a rotated label
         # beside a part still sits clear of it rather than swinging into it.
         rot = QTransform().rotate(-self._state.rotation)
-        r = rot.mapRect(self._text_rect())
+        r = rot.mapRect(self._place_rect())
         a = align_point(direction, r.width(), r.height())
         a += r.topLeft()
         t = rot * QTransform.fromTranslate(-a.x(), -a.y())

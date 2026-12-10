@@ -429,6 +429,21 @@ class PropertiesPanel(QDockWidget):
                 f"Label size on this part (library default "
                 f"{label.default_size:g} pt; set it back to that to follow "
                 f"the library again)")
+            from diagrammer.items.annotation_item import FONT_FAMILIES
+            family = QComboBox()
+            family.addItem(f"Default ({label.default_family})", None)
+            for fam in FONT_FAMILIES:
+                family.addItem(fam, fam)
+            if st.font is not None and family.findData(st.font) < 0:
+                family.addItem(st.font, st.font)
+            family.setCurrentIndex(family.findData(st.font))
+            # Font names are long; don't let the menu squeeze the text field.
+            family.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            family.setMinimumContentsLength(10)
+            family.setToolTip(
+                "Label font on this part. Default follows the library's font "
+                f"({label.default_family})")
             knock = QCheckBox("KO")
             knock.setChecked(st.knockout)
             knock.setToolTip("Knockout: hide wires that pass behind the label")
@@ -450,6 +465,7 @@ class PropertiesPanel(QDockWidget):
             lay.addSpacing(6)       # macOS draws the box flush to its edge
             lay.addWidget(edit, 1)
             lay.addWidget(size)
+            lay.addWidget(family)
             lay.addSpacing(6)
             lay.addWidget(knock)
             lay.addWidget(just)
@@ -469,6 +485,9 @@ class PropertiesPanel(QDockWidget):
                 lambda v, it=item, n=name: change_label(
                     it, n, "Label Size",
                     size=None if abs(v - it.labels[n].default_size) < 1e-6 else float(v)))
+            family.currentIndexChanged.connect(
+                lambda _i, it=item, n=name, c=family: change_label(
+                    it, n, "Label Font", font=c.currentData()))
             knock.toggled.connect(
                 lambda on, it=item, n=name: change_label(
                     it, n, "Label Knockout", knockout=on))
