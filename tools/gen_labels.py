@@ -48,15 +48,16 @@ LINE = 16.0
 #: override it per label in the Properties panel.
 LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
 
-#: Size of the ``value`` slot on a "port" placement: a port's value (its
-#: impedance, a signal name) is secondary to the port name in its box.
-PORT_VALUE_SIZE = {"PAPER_2pt": 8.0, "SLIDES_3pt": 11.0}
+#: (name, value) sizes on a "port" placement: the name fills the box, and
+#: the value (its impedance, a signal name) is secondary. Joe's settings
+#: from port_prefs.dgm, 2026-12-10.
+PORT_SIZES = {"PAPER_2pt": (24.0, 16.0), "SLIDES_3pt": (26.0, 18.0)}
 
 #: (file-name pattern, name default, value default or None for no value slot
 #: [, placement]). "inside" centres ``name`` in the body, for empty boxes.
 #: "port" is the port pentagon (a box with its point at the bottom): ``name``
-#: is centred in the box, ``value`` sits outside beside it at
-#: ``PORT_VALUE_SIZE``, level with the name.
+#: is centred on the pentagon's centroid, ``value`` sits outside beside it,
+#: level with the name; sizes from ``PORT_SIZES``.
 #: First match wins. Patterns match the file stem, case-sensitively.
 #: A part matching nothing gets no slots.
 TABLE: list[tuple] = [
@@ -209,15 +210,25 @@ def slots_for(path: Path) -> str | None:
         c = body.center()
         slots = [("name", c.x(), c.y(), "center", name)]
     elif placement == "port":
-        # The box is the square at the top of the body; the point is below.
-        cx, cy = body.center().x(), body.top() + body.width() / 2
+        # A square box at the top of the body with a triangular point below
+        # it: the name sits on the centroid of the whole pentagon, which
+        # reads as centred better than the middle of the square does.
+        from PySide6.QtSvg import QSvgRenderer
+        art = QSvgRenderer(str(path)).boundsOnElement("artwork")  # no leads
+        side_len = art.width()
+        tip = art.height() - side_len
+        square, tri = side_len * side_len, side_len * tip / 2
+        cx = art.center().x()
+        cy = art.top() + (square * side_len / 2 + tri * (side_len + tip / 3)) / (square + tri)
         side = next(s for s in ("right", "left") if s in free)
         vx = body.right() + GAP if side == "right" else body.left() - GAP
         slots = [("name", cx, cy, "center", name)]
+        if lib:
+            sizes["name"] = PORT_SIZES[lib][0]
         if value is not None:
             slots.append(("value", vx, cy, side, value))
             if lib:
-                sizes["value"] = PORT_VALUE_SIZE[lib]
+                sizes["value"] = PORT_SIZES[lib][1]
     # A stretchable part's labels ride the middle of the stretched body.
     stretch = ' data-stretch="center"' if stretches else ""
     lines = ['  <g id="labels">']

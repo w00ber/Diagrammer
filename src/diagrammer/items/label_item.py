@@ -50,6 +50,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
     QPainter,
     QPainterPath,
     QPicture,
@@ -353,6 +354,29 @@ class ComponentLabelItem(QGraphicsTextItem):
             return QRectF(self._math_rect)
         return super().boundingRect()
 
+    def _place_rect(self) -> QRectF:
+        """The box that is aligned on the anchor: the text box, cut down
+        vertically to the ink of plain text, from the cap height of the first
+        line to the baseline of the last. The line box also holds the space
+        above capitals and below the baseline, so aligning it would leave a
+        label visibly off centre in a box, and farther from a part on one
+        side than on the other, depending on how the part is turned."""
+        r = self._text_rect()
+        if self._math_renderer is not None and not self._editing:
+            return r
+        doc = self.document()
+        first, last = doc.firstBlock().layout(), doc.lastBlock().layout()
+        if first is None or last is None or not first.lineCount() or not last.lineCount():
+            return r
+        top_line = first.lineAt(0)
+        base_line = last.lineAt(last.lineCount() - 1)
+        cap = QFontMetricsF(self.font()).capHeight()
+        top = first.position().y() + top_line.y() + top_line.ascent() - cap
+        bottom = last.position().y() + base_line.y() + base_line.ascent()
+        if not (bottom > top):
+            return r
+        return QRectF(r.left(), r.top() + top, r.width(), bottom - top)
+
     def refresh(self) -> None:
         """Re-place the label after any change to the part or the slot."""
         self.prepareGeometryChange()
@@ -374,7 +398,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         # Turn the text first, then align the turned box, so a rotated label
         # beside a part still sits clear of it rather than swinging into it.
         rot = QTransform().rotate(-self._state.rotation)
-        r = rot.mapRect(self._text_rect())
+        r = rot.mapRect(self._place_rect())
         a = align_point(direction, r.width(), r.height())
         a += r.topLeft()
         t = rot * QTransform.fromTranslate(-a.x(), -a.y())

@@ -561,7 +561,7 @@ def test_justify_from_the_panel_and_the_context_menu(win):
 
 
 @pytest.mark.parametrize("lib, name_size, value_size",
-                         [("PAPER_2pt", 10.0, 8.0), ("SLIDES_3pt", 14.0, 11.0)])
+                         [("PAPER_2pt", 24.0, 16.0), ("SLIDES_3pt", 26.0, 18.0)])
 def test_port_name_sits_in_its_box_and_value_outside_smaller(lib, name_size, value_size):
     """The port pentagon reads its name inside the box; the value (e.g. its
     impedance) is secondary, so it sits outside beside the box, smaller."""
