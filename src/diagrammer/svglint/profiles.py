@@ -20,11 +20,13 @@ logger = logging.getLogger(__name__)
 #: The sidecar a library folder may carry to declare its own conventions.
 SIDECAR_NAME = "library.json"
 
-#: Profiles for the shipped libraries. The three lead weights are the ones
+#: Profiles for the shipped libraries, read from the mode manifests
+#: (``src/diagrammer/modes/*.yaml``), which own them: each presentation lists
+#: its libraries with their conventions. The lead weights are the ones
 #: ``ConnectCommand._get_lead_stroke_width`` hands to an attached wire, so they
 #: have to be exact — a mismatch makes the wire step in thickness at the join.
 #:
-#: FLAIR and flowchart carry ``lead_width=None``, which *disables* the
+#: FLAIR and flowchart declare ``lead_width: null``, which *disables* the
 #: lead-width check: FLAIR is illustrative artwork with no fixed weight, and
 #: flowchart shapes have no leads at all.
 #:
@@ -32,34 +34,23 @@ SIDECAR_NAME = "library.json"
 #: chosen: PAPER_2pt and SLIDES_3pt use ``rx="4"`` on 25 of 28 rounded bodies
 #: each, CRYO_WIRING_6pt uses ``rx="1.9"`` on 23 of 27. FLAIR's three rounded
 #: shapes use 4, 6 and 10 and flowchart's two use 4 and 23, so neither has a
-#: convention and both carry ``None``.
-BUILTIN_PROFILES: dict[str, LibraryProfile] = {
-    "PAPER_2pt": LibraryProfile(
-        name="PAPER_2pt", display_name="Paper (2 pt)",
-        grid=20.0, lead_width=2.0, corner_radius=4.0,
-        linecap="butt", linejoin="round", source="builtin",
-    ),
-    "SLIDES_3pt": LibraryProfile(
-        name="SLIDES_3pt", display_name="Slides (3 pt)",
-        grid=20.0, lead_width=3.0, corner_radius=4.0,
-        linecap="butt", linejoin="round", source="builtin",
-    ),
-    "CRYO_WIRING_6pt": LibraryProfile(
-        name="CRYO_WIRING_6pt", display_name="Cryo Wiring (6 pt)",
-        grid=20.0, lead_width=6.0, corner_radius=1.9,
-        linecap="butt", linejoin="round", source="builtin",
-    ),
-    "FLAIR": LibraryProfile(
-        name="FLAIR", display_name="Flair",
-        grid=20.0, lead_width=None, corner_radius=None,
-        linecap="butt", linejoin="round", source="builtin",
-    ),
-    "flowchart": LibraryProfile(
-        name="flowchart", display_name="Flowchart",
-        grid=20.0, lead_width=None, corner_radius=None,
-        linecap="butt", linejoin="round", source="builtin",
-    ),
-}
+#: convention and both declare ``null``.
+#:
+#: Only the *shipped* manifests feed this, not ``~/.diagrammer/modes/``: a
+#: user adjusts a profile through Settings or a ``library.json`` sidecar.
+def _builtin_profiles() -> dict[str, LibraryProfile]:
+    from diagrammer.modes import library_profiles
+    return {
+        name: LibraryProfile(
+            name=spec.name, display_name=spec.display_name, grid=spec.grid,
+            lead_width=spec.lead_width, corner_radius=spec.corner_radius,
+            linecap=spec.linecap, linejoin=spec.linejoin, source="builtin",
+        )
+        for name, spec in library_profiles().items()
+    }
+
+
+BUILTIN_PROFILES: dict[str, LibraryProfile] = _builtin_profiles()
 
 #: What an unrecognised library gets: the app-wide defaults, and no lead-width
 #: expectation, because guessing one would invent errors in a user's own folder.

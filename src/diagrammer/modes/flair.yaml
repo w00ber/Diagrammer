@@ -1,0 +1,26 @@
+# Flair: photon arrows, borders, shaded regions and masks. Shared: offered in
+# every mode, never hidden.
+#
+# The library key is FLAIR (the profile name Settings overrides are keyed
+# by); the folder on disk is flair/, and library names match folders
+# case-insensitively. lead_width and corner_radius are null: illustrative
+# artwork has no fixed weight, and its rounded shapes use 4, 6 and 10.
+id: flair
+name: Flair
+version: 1
+order: 80
+shared: true
+leads: none
+
+presentations:
+  default:
+    name: Flair
+    purpose: photon arrows, borders, shaded regions and masks
+    libraries:
+      FLAIR:
+        display_name: Flair
+        grid: 20
+        lead_width: null
+        corner_radius: null
+        linecap: butt
+        linejoin: round

@@ -1,0 +1,24 @@
+# Flowchart shapes. Shared: offered in every mode, never hidden.
+#
+# lead_width and corner_radius are null on purpose: the shapes have no leads,
+# and their two rounded shapes (rx 4 and 23) settle no convention. null
+# turns the corresponding svglint check off for this library.
+id: flowchart
+name: Flowchart
+version: 1
+order: 90
+shared: true
+leads: none
+
+presentations:
+  default:
+    name: Flowchart
+    purpose: flowcharts
+    libraries:
+      flowchart:
+        display_name: Flowchart
+        grid: 20
+        lead_width: null
+        corner_radius: null
+        linecap: butt
+        linejoin: round

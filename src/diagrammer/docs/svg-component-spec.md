@@ -594,8 +594,9 @@ wrong sitting next to its neighbours.
 
 Some of it is now *checked* rather than merely written down, but only the parts
 with a mechanical consequence, and against the host library's own profile rather
-than a constant — `src/diagrammer/svglint/profiles.py` holds those, measured
-from the shipped artwork. Lead weight is checked because the attached wire takes
+than a constant. The profiles are declared in the mode manifests
+(`src/diagrammer/modes/*.yaml`, read by `svglint/profiles.py`), with values
+measured from the shipped artwork. Lead weight is checked because the attached wire takes
 its width from it. Grid conformance and body weight are deliberately **not**:
 97 of 208 shipped files miss the 20 pt grid and most do so by design, and body
 weight is inconsistent per family on purpose (see below), so any threshold
@@ -634,6 +635,14 @@ relevant to, drawn at that library's weight** — not in one library only.
 | `FLAIR` | n/a | illustrative/decorative parts, no fixed weight |
 | `flowchart` | n/a | flowchart shapes, no leads |
 
+The table mirrors the **mode manifests** in `src/diagrammer/modes/`, which are
+the source of truth for each library's lead weight, grid, corner radius and
+label defaults, and for which libraries are twins. A *mode* is a drawing
+domain (Circuits, Cryo wiring); its *presentations* (Paper, Slides) are its
+libraries. A new library folder must be declared in a manifest, or it is
+validated against the generic profile with no lead-weight check. The field
+reference is `docs/modes.md` in the repository.
+
 The lead weight is the one that must be exact. Each port's lead width and
 colour are read from the CSS when the part loads (`PortDef.lead_width` /
 `lead_color`, served by `lead_style_at` in `commands/connect_command.py`), and
@@ -667,7 +676,10 @@ Renaming a port on a shipped part also needs an entry in `RENAMED_PORTS`
 (`io/serializer.py`): a saved diagram that embeds the part's SVG is rebound by
 position anyway, but one without the embed reconnects by name and would lose
 its wires.
-`CRYO_WIRING_6pt` shares no parts with the other two and has no twins.
+Which libraries are twins is declared, not inferred: the presentations of a
+mode with more than one (Circuits: Paper and Slides). `CRYO_WIRING_6pt` is a
+mode of its own with one presentation, shares no parts with the other two, and
+has no twins.
 
 ### Body weight is per-family
 

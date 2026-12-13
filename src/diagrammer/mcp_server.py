@@ -34,7 +34,44 @@ except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import Image
     from mcp.server.fastmcp.exceptions import ToolError
 
-from diagrammer.headless import GRID, Diagram, DiagramError, ensure_qapp
+from diagrammer.headless import (
+    GRID, Diagram, DiagramError, builtin_components_root, ensure_qapp,
+)
+
+
+def _library_guide() -> str:
+    """The libraries paragraph of the instructions, from the mode manifests
+    (``diagrammer.modes``), so a new library or mode shows up here without
+    an edit. Weight libraries are "pick ONE"; shared ones (flair, flowchart)
+    go with any of them. Names are spelled as the folders on disk, which is
+    how keys spell them."""
+    from diagrammer.modes import builtin_modes
+    root = builtin_components_root()
+    on_disk = ({p.name.casefold(): p.name for p in root.iterdir() if p.is_dir()}
+               if root.is_dir() else {})
+    weights, shared = [], []
+    for mode in builtin_modes():
+        for pres in mode.presentations:
+            for lib in pres.libraries:
+                name = on_disk.get(lib.name.casefold(), lib.name)
+                purpose = f" ({pres.purpose})" if pres.purpose else ""
+                if mode.shared:
+                    shared.append(f"{name}/{purpose}")
+                else:
+                    weights.append(f"{name}{purpose}")
+    text = ("Libraries are line-weight sets. Pick ONE per diagram: "
+            + ", ".join(weights) + ".")
+    if shared:
+        text += (" Shared, for use with any of them: " + "; ".join(shared)
+                 + ". Use those parts rather than drawing them with text.")
+    return text
+
+
+def _indent(text: str, prefix: str = "   ", width: int = 76) -> str:
+    import textwrap
+    return textwrap.fill(text, width=width, initial_indent=prefix,
+                         subsequent_indent=prefix)
+
 
 INSTRUCTIONS = f"""\
 Diagrammer builds technical diagrams (circuit schematics, microwave and
@@ -46,10 +83,7 @@ Workflow:
    Then search_components (words match the key and the part's description)
    and describe_component for ports. A search answer is capped: if it says
    truncated, narrow by library/folder rather than assuming it is all there is.
-   Libraries are line-weight sets. Pick ONE per diagram: PAPER_2pt (papers),
-   SLIDES_3pt (talks), CRYO_WIRING_6pt (fridge wiring); flowchart/ for
-   flowcharts. flair/ holds photon arrows, borders, shaded regions and masks
-   for any library — use those parts rather than drawing them with text.
+{_indent(_library_guide())}
 2. Place the first part with add_component, then grow the circuit outward
    with attach_component, which positions a part relative to a port you
    already have, turns it to face that port, and draws the wire.
