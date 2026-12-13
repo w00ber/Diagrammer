@@ -14,6 +14,7 @@ See [README.md](README.md) for what it does and how to install it.
 | LaTeX / math annotations | [docs/math-annotations.md](docs/math-annotations.md) |
 | User-facing behaviour | [src/diagrammer/docs/tutorial.md](src/diagrammer/docs/tutorial.md), [src/diagrammer/docs/help.md](src/diagrammer/docs/help.md) |
 | Headless API / MCP server (Claude building diagrams) — *experimental* | [docs/mcp.md](docs/mcp.md), then the docstring of `src/diagrammer/mcp_server.py` — tools must be `async` and wrapped in `_quiet`. Known gaps are tracked in issue #42 |
+| Which libraries exist, their weights, twins, label defaults (mode manifests) | [docs/modes.md](docs/modes.md), then `src/diagrammer/modes/` — the single source; do not hardcode library names or weights again |
 | Wire / selection / drag / undo interaction | **[docs/wiring-interaction-redesign.md](docs/wiring-interaction-redesign.md)** — the target model and the staged refactor; do not add another per-operation junction policy |
 
 The component spec lives under `src/diagrammer/docs/` because it ships as in-app

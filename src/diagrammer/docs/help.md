@@ -30,7 +30,7 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Tips
 
 - **Grid alignment**: Design SVG ports at multiples of the grid spacing (default 20pt) for clean snapping
-- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, 3 pt in SLIDES_3pt, 6 pt in CRYO_WIRING_6pt
+- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, 3 pt in SLIDES_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
 - **Butt caps**: Use `stroke-linecap: butt` on leads so they end flush at the port; see the component spec
 - **Corner rounding**: The corner radius (Settings > Line Styles) controls how smoothly wires turn. Components with a `leads` layer get automatic lead shortening for seamless rounded corners.
 - **Zoom for precision**: Use Z (zoom window) to zoom into detailed areas

@@ -120,6 +120,7 @@ datas = [
     (str(PKG / "docs"), "diagrammer/docs"),
     (str(PKG / "fonts"), "diagrammer/fonts"),
     (str(PKG / "defaults.yaml"), "diagrammer"),
+    (str(PKG / "modes" / "*.yaml"), "diagrammer/modes"),
     (str(PKG / "examples"), "diagrammer/examples"),
 ]
 

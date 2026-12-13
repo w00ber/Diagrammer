@@ -31,11 +31,15 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from diagrammer.modes import twin_libraries
 from diagrammer.svglint.model import Finding, Marker
 
-#: The libraries that come in twins, and their lead weight. CRYO_WIRING_6pt
-#: shares no parts with these and is not checked.
-TWIN_LIBRARIES: dict[str, float] = {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}
+#: The libraries that come in twins, and their lead weight: the presentations
+#: of every mode that has more than one (``diagrammer.modes.twin_libraries``).
+#: Today that is Circuits, ``{"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}``.
+#: CRYO_WIRING_6pt is a mode of its own with one presentation, so it has no
+#: twins and is not checked.
+TWIN_LIBRARIES: dict[str, float] = twin_libraries()
 
 #: Port positions closer than this are the same position (viewBox units).
 POSITION_TOL = 0.05

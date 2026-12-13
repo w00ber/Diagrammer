@@ -36,7 +36,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = ROOT / "src/diagrammer/components"
-LIBRARIES = ("PAPER_2pt", "SLIDES_3pt")
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from diagrammer.modes import label_defaults  # noqa: E402
+
+#: Label defaults per library, from the mode manifests
+#: (``src/diagrammer/modes/*.yaml``, each presentation's ``labels:``). Edit
+#: them there, then re-run this script.
+_LABELS = label_defaults()
+
+#: The libraries this script writes: every one whose presentation declares
+#: ``labels`` (today PAPER_2pt and SLIDES_3pt, Circuits' twins).
+LIBRARIES = tuple(_LABELS)
 
 #: Clearance between the body and a label anchor, in points.
 GAP = 4.0
@@ -44,19 +56,20 @@ GAP = 4.0
 #: Line spacing when two labels share the only free side.
 LINE = 16.0
 
-#: Default label size per library (font-size on each slot). The user can
-#: override it per label in the Properties panel.
-LABEL_SIZE = {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
+#: Default label size per library (font-size on each slot); manifest
+#: ``labels.size``. The user can override it per label in the Properties panel.
+LABEL_SIZE: dict[str, float] = {lib: s.size for lib, s in _LABELS.items()}
 
 #: Default label font per library (font-family on each slot), or None to
-#: follow the app's default annotation font (Settings). The user can
-#: override it per label in the Properties panel.
-LABEL_FONT: dict[str, str | None] = {"PAPER_2pt": None, "SLIDES_3pt": None}
+#: follow the app's default annotation font (Settings); manifest
+#: ``labels.font``. The user can override it per label in the Properties panel.
+LABEL_FONT: dict[str, str | None] = {lib: s.font for lib, s in _LABELS.items()}
 
 #: (name, value) sizes on a "port" placement: the name fills the box, and
-#: the value (its impedance, a signal name) is secondary. Joe's settings
-#: from port_prefs.dgm, 2026-12-10.
-PORT_SIZES = {"PAPER_2pt": (24.0, 16.0), "SLIDES_3pt": (26.0, 18.0)}
+#: the value (its impedance, a signal name) is secondary; manifest
+#: ``labels.port_sizes``. Joe's settings from port_prefs.dgm, 2026-12-10.
+PORT_SIZES: dict[str, tuple[float, float]] = {
+    lib: s.port_sizes for lib, s in _LABELS.items() if s.port_sizes}
 
 #: (file-name pattern, name default, value default or None for no value slot
 #: [, placement]). "inside" centres ``name`` in the body, for empty boxes.
@@ -277,5 +290,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT / "src"))
     sys.exit(main(sys.argv[1:]))

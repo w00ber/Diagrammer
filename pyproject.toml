@@ -66,6 +66,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 diagrammer = [
     "defaults.yaml",
+    "modes/*.yaml",
     "icons/*.png",
     "components/**/*.svg",
     "examples/*.dgm",

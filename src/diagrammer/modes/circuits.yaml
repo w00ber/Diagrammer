@@ -1,0 +1,47 @@
+# Circuits: schematics in the superconducting / microwave style.
+#
+# The two presentations are hand-tuned twin libraries, not one library
+# rescaled: each SVG is its own design, and a part in PAPER_2pt and its twin
+# in SLIDES_3pt share port names and positions so Convert to Library can
+# swap one for the other. A mode with two or more presentations is a twin
+# set; svglint --twins checks it.
+#
+# Field reference: docs/modes.md. Phase 0 of the modes design: the app reads
+# the library profiles, twin sets and label defaults below; nothing else yet.
+id: circuits
+name: Circuits
+version: 1
+order: 10
+leads: required
+
+presentations:
+  paper:
+    name: Paper
+    purpose: papers
+    libraries:
+      PAPER_2pt:
+        display_name: Paper (2 pt)
+        grid: 20
+        lead_width: 2
+        corner_radius: 4
+        linecap: butt
+        linejoin: round
+    labels:
+      size: 10
+      font: null
+      port_sizes: [24, 16]
+  slides:
+    name: Slides
+    purpose: talks
+    libraries:
+      SLIDES_3pt:
+        display_name: Slides (3 pt)
+        grid: 20
+        lead_width: 3
+        corner_radius: 4
+        linecap: butt
+        linejoin: round
+    labels:
+      size: 14
+      font: null
+      port_sizes: [26, 18]

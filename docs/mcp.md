@@ -166,7 +166,9 @@ Start short, as above, and add detail only where the result is wrong:
   Claude checks its work by rendering the diagram and looking at it.
 - **Name the library** (`PAPER_2pt`, `SLIDES_3pt`, `CRYO_WIRING_6pt`) if you
   want a different one from the one Claude picked. It sets the line weight of
-  the whole diagram.
+  the whole diagram. The server's instructions list the libraries from the
+  mode manifests ([modes.md](modes.md)), so a library added there is offered
+  to Claude without a code change.
 - **List the labels** if a hand-written one was misread.
 - **Say what to leave out.** Shading, annotations and decorative arrows are
   easier to add by hand than to get right through the tools.

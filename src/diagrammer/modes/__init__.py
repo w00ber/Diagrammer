@@ -1,0 +1,491 @@
+"""Drawing modes: one YAML manifest per mode, naming its libraries.
+
+A **mode** is a drawing domain (Circuits, Cryo wiring, ...). It has one or
+more **presentations** (Paper, Slides), and each presentation lists the
+component libraries drawn for it, with the house conventions of each: lead
+weight, grid, body corner radius, line cap and join, and default label sizes.
+A mode with two or more presentations is a **twin set**: its libraries are
+hand-tuned redraws of one another, matched part by part (Convert to Library
+swaps between them). Nothing is ever rescaled at render time.
+
+Shipped manifests live beside this file; a user's go in
+``~/.diagrammer/modes/`` and win over a shipped one with the same ``id``, by
+the same scan-order precedence as the component overlay
+(:mod:`diagrammer.models.overrides`). The field reference is ``docs/modes.md``.
+
+**Phase 0** of the modes design: the manifests replace constants that were
+hardcoded in four places, and change nothing the user sees.
+
+* ``svglint.profiles.BUILTIN_PROFILES`` — :func:`library_profiles`
+* ``svglint.twins.TWIN_LIBRARIES`` and ``wirecheck.scene.WEIGHT_LIBRARIES``
+  — :func:`twin_libraries`
+* ``tools/gen_labels.py`` ``LABEL_SIZE`` / ``LABEL_FONT`` / ``PORT_SIZES`` —
+  :func:`label_defaults`
+
+Those all read the *shipped* manifests (:func:`builtin_modes`) for now, so a
+file in the user's folder cannot change validation or the Convert menu
+before the app has a UI that shows modes. :func:`load_modes` already applies
+the overlay, for the phase that adds one.
+
+Like :mod:`diagrammer.svglint`, this module must never import PySide6, and
+it works without PyYAML too: the pre-commit hook may run under a bare
+``python3``. Without PyYAML it falls back to :func:`parse_simple_yaml`, which
+reads the block-style subset the shipped manifests are written in (a test
+keeps the two parsers in agreement on every shipped file).
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+#: Where the shipped manifests live.
+BUILTIN_DIR = Path(__file__).resolve().parent
+
+#: Manifest files are ``*.yaml`` (``*.yml`` is accepted from a user).
+_PATTERNS = ("*.yaml", "*.yml")
+
+
+def user_modes_dir() -> Path:
+    """``~/.diagrammer/modes/`` — the user's manifests, which override."""
+    return Path.home() / ".diagrammer" / "modes"
+
+
+class ManifestError(ValueError):
+    """A manifest that cannot be used. The message names the file."""
+
+
+@dataclass(frozen=True)
+class LibrarySpec:
+    """One library's house conventions, as a manifest declares them.
+
+    ``lead_width`` / ``corner_radius`` of ``None`` mean "no convention", which
+    turns the matching svglint check off rather than comparing against 0.
+    """
+
+    name: str
+    display_name: str
+    grid: float = 20.0
+    lead_width: float | None = None
+    corner_radius: float | None = None
+    linecap: str = "butt"
+    linejoin: str = "round"
+
+
+@dataclass(frozen=True)
+class LabelSpec:
+    """Default label styling baked into a presentation's parts."""
+
+    #: font-size of each label slot, in points.
+    size: float
+    #: font-family, or ``None`` to follow the app's annotation font.
+    font: str | None = None
+    #: (name, value) sizes on a port pentagon, or ``None``.
+    port_sizes: tuple[float, float] | None = None
+
+
+@dataclass(frozen=True)
+class Presentation:
+    id: str
+    name: str
+    libraries: tuple[LibrarySpec, ...]
+    labels: LabelSpec | None = None
+    #: what it is for, in a few words ("papers", "talks"). The MCP server's
+    #: instructions list libraries with it.
+    purpose: str = ""
+
+
+@dataclass(frozen=True)
+class Mode:
+    id: str
+    name: str
+    presentations: tuple[Presentation, ...]
+    version: int = 1
+    #: sort key; ties break on ``id``.
+    order: float = 50.0
+    #: offered in every mode and never hidden (flair, flowchart).
+    shared: bool = False
+    #: ``required`` (the lead is the ground truth for a wire's width),
+    #: ``optional`` or ``none``. Recorded now, read from a later phase.
+    leads: str = "required"
+    #: the Open mode: offer every library. Read from a later phase.
+    show_all_libraries: bool = False
+    #: the manifest file, and whether it shipped or is the user's.
+    path: Path | None = None
+    origin: str = "builtin"
+
+    @property
+    def libraries(self) -> tuple[LibrarySpec, ...]:
+        return tuple(lib for p in self.presentations for lib in p.libraries)
+
+    @property
+    def is_twin_set(self) -> bool:
+        """Two or more presentations, each a library of hand-tuned twins."""
+        return len(self.presentations) >= 2
+
+
+# ---------------------------------------------------------------------------
+# Reading YAML without PyYAML
+# ---------------------------------------------------------------------------
+
+_INT = re.compile(r"[-+]?\d+\Z")
+_FLOAT = re.compile(r"[-+]?(\d+\.\d*|\.\d+|\d+)([eE][-+]?\d+)?\Z")
+
+
+def _strip_comment(line: str) -> str:
+    """Drop a ``#`` comment that is outside quotes."""
+    quote = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i].rstrip()
+    return line.rstrip()
+
+
+def _scalar(text: str) -> Any:
+    s = text.strip()
+    if s in ("", "~", "null", "Null", "NULL"):
+        return None
+    if s in ("true", "True", "TRUE"):
+        return True
+    if s in ("false", "False", "FALSE"):
+        return False
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
+        body = s[1:-1]
+        return body.replace("''", "'") if s[0] == "'" else body.replace('\\"', '"')
+    if s == "[]":
+        return []
+    if s == "{}":
+        return {}
+    if s.startswith("[") and s.endswith("]"):
+        return [_scalar(part) for part in s[1:-1].split(",") if part.strip()]
+    if _INT.match(s):
+        return int(s)
+    if _FLOAT.match(s):
+        return float(s)
+    return s
+
+
+def parse_simple_yaml(text: str, origin: str = "<manifest>") -> dict:
+    """Parse the block-style YAML subset the manifests are written in.
+
+    Supported: nested ``key: value`` mappings by indentation, scalars (null,
+    booleans, numbers, plain or quoted strings), flow lists of scalars
+    (``[24, 16]``), ``[]``, ``{}`` and ``#`` comments. Anything else raises
+    :class:`ManifestError` rather than being guessed at.
+    """
+    root: dict = {}
+    # (indent of the mapping's keys, the mapping)
+    stack: list[tuple[int, dict]] = [(-1, root)]
+    pending: tuple[int, dict, str] | None = None  # key awaiting a nested block
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = _strip_comment(raw)
+        if not line.strip():
+            continue
+        if "\t" in line[: len(line) - len(line.lstrip())]:
+            raise ManifestError(f"{origin}:{lineno}: tab in indentation")
+        indent = len(line) - len(line.lstrip(" "))
+        body = line.strip()
+        if body.startswith("- ") or body == "-":
+            raise ManifestError(f"{origin}:{lineno}: block lists are not "
+                                "supported here; write [a, b]")
+        key, sep, rest = body.partition(":")
+        if not sep or (rest and not rest.startswith(" ")):
+            raise ManifestError(f"{origin}:{lineno}: expected 'key: value'")
+        key = key.strip()
+        if len(key) >= 2 and key[0] == key[-1] and key[0] in "'\"":
+            key = key[1:-1]
+        if pending is not None:
+            p_indent, p_map, p_key = pending
+            pending = None
+            if indent > p_indent:
+                child: dict = {}
+                p_map[p_key] = child
+                stack.append((indent, child))
+            else:
+                p_map[p_key] = None
+        while stack and indent < stack[-1][0]:
+            stack.pop()
+        if not stack or indent != stack[-1][0]:
+            if stack and stack[-1][0] == -1 and not stack[-1][1]:
+                stack[-1] = (indent, root)
+            else:
+                raise ManifestError(f"{origin}:{lineno}: bad indentation")
+        mapping = stack[-1][1]
+        if key in mapping:
+            raise ManifestError(f"{origin}:{lineno}: duplicate key {key!r}")
+        if rest.strip():
+            mapping[key] = _scalar(rest)
+        else:
+            mapping[key] = None
+            pending = (indent, mapping, key)
+    return root
+
+
+def _load_yaml(text: str, origin: str) -> Any:
+    try:
+        import yaml
+    except ImportError:
+        return parse_simple_yaml(text, origin)
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ManifestError(f"{origin}: not valid YAML ({exc})") from exc
+
+
+# ---------------------------------------------------------------------------
+# Manifest -> Mode
+# ---------------------------------------------------------------------------
+
+def _num(val: Any, where: str, *, nullable: bool = False,
+         positive: bool = False) -> float | None:
+    if val is None and nullable:
+        return None
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise ManifestError(f"{where}: expected a number, got {val!r}")
+    if positive and val <= 0:
+        raise ManifestError(f"{where}: must be positive, got {val!r}")
+    return float(val)
+
+
+def _str(val: Any, where: str, *, nullable: bool = False) -> str | None:
+    if val is None and nullable:
+        return None
+    if not isinstance(val, str):
+        raise ManifestError(f"{where}: expected text, got {val!r}")
+    return val
+
+
+def _map(val: Any, where: str) -> Mapping:
+    if val is None:
+        return {}
+    if not isinstance(val, Mapping):
+        raise ManifestError(f"{where}: expected a mapping, got {val!r}")
+    return val
+
+
+def _library(name: str, raw: Any, where: str) -> LibrarySpec:
+    raw = _map(raw, where)
+    d = LibrarySpec(name=name, display_name=name)
+    return LibrarySpec(
+        name=name,
+        display_name=_str(raw.get("display_name", name), f"{where}.display_name"),
+        grid=_num(raw.get("grid", d.grid), f"{where}.grid", positive=True),
+        lead_width=_num(raw.get("lead_width"), f"{where}.lead_width",
+                        nullable=True, positive=True),
+        corner_radius=_num(raw.get("corner_radius"), f"{where}.corner_radius",
+                           nullable=True),
+        linecap=_str(raw.get("linecap", d.linecap), f"{where}.linecap"),
+        linejoin=_str(raw.get("linejoin", d.linejoin), f"{where}.linejoin"),
+    )
+
+
+def _labels(raw: Any, where: str) -> LabelSpec | None:
+    if raw is None:
+        return None
+    raw = _map(raw, where)
+    ports = raw.get("port_sizes")
+    if ports is not None:
+        if not isinstance(ports, (list, tuple)) or len(ports) != 2:
+            raise ManifestError(f"{where}.port_sizes: expected [name, value]")
+        ports = (_num(ports[0], f"{where}.port_sizes", positive=True),
+                 _num(ports[1], f"{where}.port_sizes", positive=True))
+    return LabelSpec(
+        size=_num(raw.get("size"), f"{where}.size", positive=True),
+        font=_str(raw.get("font"), f"{where}.font", nullable=True),
+        port_sizes=ports,
+    )
+
+
+def mode_from_data(data: Any, origin: str = "<manifest>", *,
+                   path: Path | None = None,
+                   source: str = "builtin") -> Mode:
+    """Build a :class:`Mode` from parsed manifest data, or raise
+    :class:`ManifestError`. Unknown keys are ignored, so a manifest written
+    for a later phase still loads in this one."""
+    data = _map(data, origin)
+    mode_id = _str(data.get("id"), f"{origin}: id")
+    if not mode_id:
+        raise ManifestError(f"{origin}: id is empty")
+    pres_raw = _map(data.get("presentations"), f"{origin}: presentations")
+    if not pres_raw:
+        raise ManifestError(f"{origin}: no presentations")
+    presentations = []
+    for pid, praw in pres_raw.items():
+        where = f"{origin}: presentations.{pid}"
+        praw = _map(praw, where)
+        libs = tuple(_library(str(name), lraw, f"{where}.libraries.{name}")
+                     for name, lraw in _map(praw.get("libraries"),
+                                            f"{where}.libraries").items())
+        presentations.append(Presentation(
+            id=str(pid),
+            name=_str(praw.get("name", str(pid)), f"{where}.name"),
+            libraries=libs,
+            labels=_labels(praw.get("labels"), f"{where}.labels"),
+            purpose=_str(praw.get("purpose", ""), f"{where}.purpose"),
+        ))
+    leads = _str(data.get("leads", "required"), f"{origin}: leads")
+    if leads not in ("required", "optional", "none"):
+        raise ManifestError(f"{origin}: leads must be required, optional "
+                            f"or none, got {leads!r}")
+    return Mode(
+        id=mode_id,
+        name=_str(data.get("name", mode_id), f"{origin}: name"),
+        presentations=tuple(presentations),
+        version=int(_num(data.get("version", 1), f"{origin}: version")),
+        order=_num(data.get("order", 50), f"{origin}: order"),
+        shared=bool(data.get("shared", False)),
+        leads=leads,
+        show_all_libraries=bool(data.get("show_all_libraries", False)),
+        path=path,
+        origin=source,
+    )
+
+
+def load_manifest(path: Path, *, source: str = "builtin") -> Mode:
+    """Read one manifest file. Raises :class:`ManifestError`."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ManifestError(f"{path}: cannot read ({exc})") from exc
+    return mode_from_data(_load_yaml(text, str(path)), str(path),
+                          path=path, source=source)
+
+
+def _manifest_files(folder: Path) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    files = {p for pat in _PATTERNS for p in folder.glob(pat) if p.is_file()}
+    return sorted(files, key=lambda p: p.name.casefold())
+
+
+def _ordered(modes: Iterable[Mode]) -> tuple[Mode, ...]:
+    return tuple(sorted(modes, key=lambda m: (m.order, m.id)))
+
+
+@lru_cache(maxsize=1)
+def builtin_modes() -> tuple[Mode, ...]:
+    """The shipped modes, in ``order``. A broken shipped manifest raises:
+    it is a bug in the package, and the tests should see it."""
+    modes: dict[str, Mode] = {}
+    for path in _manifest_files(BUILTIN_DIR):
+        mode = load_manifest(path)
+        if mode.id in modes:
+            raise ManifestError(f"{path}: id {mode.id!r} is already used "
+                                f"by {modes[mode.id].path}")
+        modes[mode.id] = mode
+    return _ordered(modes.values())
+
+
+def load_modes(user_dir: Path | None = None) -> tuple[Mode, ...]:
+    """The user's modes over the shipped ones, in ``order``.
+
+    A user manifest with a shipped manifest's ``id`` replaces it whole. A
+    broken user manifest is logged and skipped, never fatal: a typo should
+    cost that one mode, not start-up. *user_dir* defaults to
+    :func:`user_modes_dir`.
+    """
+    folder = user_modes_dir() if user_dir is None else user_dir
+    modes: dict[str, Mode] = {}
+    for path in _manifest_files(folder):
+        try:
+            mode = load_manifest(path, source="user")
+        except ManifestError as exc:
+            logger.warning("Ignoring mode manifest: %s", exc)
+            continue
+        if mode.id in modes:
+            logger.warning("Ignoring mode manifest %s: id %r is already "
+                           "used by %s", path, mode.id, modes[mode.id].path)
+            continue
+        modes[mode.id] = mode
+    for mode in builtin_modes():
+        modes.setdefault(mode.id, mode)
+    return _ordered(modes.values())
+
+
+# ---------------------------------------------------------------------------
+# What the rest of the app reads
+# ---------------------------------------------------------------------------
+
+def library_profiles(modes: Iterable[Mode] | None = None
+                     ) -> dict[str, LibrarySpec]:
+    """Every library any mode declares, by name, in mode order.
+
+    A library belongs to one mode; if two declare it, the first wins and the
+    second is logged.
+    """
+    out: dict[str, LibrarySpec] = {}
+    owner: dict[str, str] = {}
+    for mode in builtin_modes() if modes is None else modes:
+        for lib in mode.libraries:
+            if lib.name in out:
+                logger.warning("Library %s is declared by modes %r and %r; "
+                               "using %r's", lib.name, owner[lib.name],
+                               mode.id, owner[lib.name])
+                continue
+            out[lib.name] = lib
+            owner[lib.name] = mode.id
+    return out
+
+
+def twin_sets(modes: Iterable[Mode] | None = None
+              ) -> list[dict[str, float | None]]:
+    """One ``{library: lead width}`` per twin-set mode, presentations in
+    manifest order. Only a presentation's first library joins its set."""
+    return [{p.libraries[0].name: p.libraries[0].lead_width
+             for p in mode.presentations if p.libraries}
+            for mode in (builtin_modes() if modes is None else modes)
+            if mode.is_twin_set]
+
+
+def twin_libraries(modes: Iterable[Mode] | None = None) -> dict[str, float]:
+    """Every library that has twins, with its lead weight: the twin sets of
+    all modes merged. Today that is Circuits' Paper and Slides alone."""
+    out: dict[str, float] = {}
+    for group in twin_sets(modes):
+        for name, weight in group.items():
+            if weight is not None:
+                out.setdefault(name, weight)
+    return out
+
+
+def label_defaults(modes: Iterable[Mode] | None = None
+                   ) -> dict[str, LabelSpec]:
+    """``{library: LabelSpec}`` for every presentation that declares labels."""
+    out: dict[str, LabelSpec] = {}
+    for mode in builtin_modes() if modes is None else modes:
+        for p in mode.presentations:
+            if p.labels is None:
+                continue
+            for lib in p.libraries:
+                out.setdefault(lib.name, p.labels)
+    return out
+
+
+def mode_of_library(name: str, modes: Iterable[Mode] | None = None
+                    ) -> Mode | None:
+    """The mode declaring library *name* (case-insensitive), or None."""
+    folded = name.casefold()
+    for mode in builtin_modes() if modes is None else modes:
+        if any(lib.name.casefold() == folded for lib in mode.libraries):
+            return mode
+    return None
+
+
+__all__ = [
+    "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
+    "Presentation", "builtin_modes", "label_defaults", "library_profiles",
+    "load_manifest", "load_modes", "mode_from_data", "mode_of_library",
+    "parse_simple_yaml", "twin_libraries", "twin_sets", "user_modes_dir",
+]

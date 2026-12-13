@@ -1,0 +1,204 @@
+"""Mode manifests (phase 0 of the modes design): the loader, and that the
+constants it replaced read exactly what they used to.
+
+GUI-free. The literals below are the values that were hardcoded in
+svglint/profiles.py, svglint/twins.py and tools/gen_labels.py before the
+manifests took them over; a change to a manifest that moves any of them
+should be a deliberate edit here too.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from diagrammer import modes
+from diagrammer.svglint import profiles
+from diagrammer.svglint.model import LibraryProfile
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def _profile(name, display, lead, radius):
+    return LibraryProfile(name=name, display_name=display, grid=20.0,
+                          lead_width=lead, corner_radius=radius,
+                          linecap="butt", linejoin="round", source="builtin")
+
+
+#: BUILTIN_PROFILES as it was hardcoded, in its order.
+LEGACY_PROFILES = {
+    "PAPER_2pt": _profile("PAPER_2pt", "Paper (2 pt)", 2.0, 4.0),
+    "SLIDES_3pt": _profile("SLIDES_3pt", "Slides (3 pt)", 3.0, 4.0),
+    "CRYO_WIRING_6pt": _profile("CRYO_WIRING_6pt", "Cryo Wiring (6 pt)", 6.0, 1.9),
+    "FLAIR": _profile("FLAIR", "Flair", None, None),
+    "flowchart": _profile("flowchart", "Flowchart", None, None),
+}
+
+
+def test_shipped_modes():
+    got = {m.id: m for m in modes.builtin_modes()}
+    assert list(got) == ["circuits", "cryo_wiring", "flair", "flowchart", "open"]
+    assert [p.id for p in got["circuits"].presentations] == ["paper", "slides"]
+    assert got["circuits"].is_twin_set
+    assert not got["cryo_wiring"].is_twin_set
+    assert got["flair"].shared and got["flowchart"].shared
+    assert not got["circuits"].shared
+    assert got["open"].show_all_libraries and not got["open"].libraries
+
+
+def test_builtin_profiles_unchanged():
+    assert profiles.BUILTIN_PROFILES == LEGACY_PROFILES
+    assert list(profiles.BUILTIN_PROFILES) == list(LEGACY_PROFILES)
+
+
+def test_twin_and_weight_libraries_unchanged():
+    from diagrammer.svglint.twins import TWIN_LIBRARIES
+    from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
+    assert TWIN_LIBRARIES == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}
+    assert list(TWIN_LIBRARIES) == ["PAPER_2pt", "SLIDES_3pt"]  # menu order
+    assert WEIGHT_LIBRARIES == TWIN_LIBRARIES
+
+
+def test_gen_labels_constants_unchanged():
+    spec = importlib.util.spec_from_file_location(
+        "gen_labels_modes_test", REPO / "tools/gen_labels.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.LIBRARIES == ("PAPER_2pt", "SLIDES_3pt")
+    assert mod.LABEL_SIZE == {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0}
+    assert mod.LABEL_FONT == {"PAPER_2pt": None, "SLIDES_3pt": None}
+    assert mod.PORT_SIZES == {"PAPER_2pt": (24.0, 16.0),
+                              "SLIDES_3pt": (26.0, 18.0)}
+
+
+@pytest.mark.parametrize("path", sorted(modes.BUILTIN_DIR.glob("*.yaml")),
+                         ids=lambda p: p.name)
+def test_fallback_parser_agrees_with_pyyaml(path):
+    """Without PyYAML (a bare python3 in the pre-commit hook) the manifests
+    must read the same."""
+    yaml = pytest.importorskip("yaml")
+    text = path.read_text(encoding="utf-8")
+    assert modes.parse_simple_yaml(text, str(path)) == yaml.safe_load(text)
+
+
+def test_svglint_without_pyyaml_or_pyside6():
+    script = (
+        "import sys\n"
+        "class Block:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        top = name.split('.')[0]\n"
+        "        if top in ('PySide6', 'yaml'):\n"
+        "            raise ImportError(top + ' is blocked for this test')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, Block())\n"
+        f"sys.path.insert(0, {str(REPO / 'src')!r})\n"
+        "from diagrammer.svglint import profiles, twins\n"
+        "assert 'yaml' not in sys.modules\n"
+        "print(sorted(profiles.BUILTIN_PROFILES), twins.TWIN_LIBRARIES)\n"
+    )
+    out = subprocess.run([sys.executable, "-c", script],
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert ("['CRYO_WIRING_6pt', 'FLAIR', 'PAPER_2pt', 'SLIDES_3pt', "
+            "'flowchart'] {'PAPER_2pt': 2.0, 'SLIDES_3pt': 3.0}") in out.stdout
+
+
+@pytest.mark.parametrize("text, message", [
+    ("id: x\n- a\n", "block lists"),
+    ("id: x\nid: y\n", "duplicate key"),
+    ("id: x\n  name: y\n", "bad indentation"),
+    ("id x\n", "expected 'key: value'"),
+])
+def test_fallback_parser_refuses_what_it_cannot_read(text, message):
+    with pytest.raises(modes.ManifestError, match=message):
+        modes.parse_simple_yaml(text)
+
+
+@pytest.mark.parametrize("data, message", [
+    ({"presentations": {"a": {}}}, "id"),
+    ({"id": "x"}, "no presentations"),
+    ({"id": "x", "presentations": {"a": {"libraries": {"L": {"lead_width": "two"}}}}},
+     "lead_width"),
+    ({"id": "x", "presentations": {"a": {"libraries": {"L": {"grid": 0}}}}},
+     "grid"),
+    ({"id": "x", "leads": "maybe", "presentations": {"a": {}}}, "leads"),
+    ({"id": "x", "presentations": {"a": {"labels": {"size": 10, "port_sizes": [1]}}}},
+     "port_sizes"),
+])
+def test_bad_manifest_is_refused(data, message):
+    with pytest.raises(modes.ManifestError, match=message):
+        modes.mode_from_data(data)
+
+
+def test_unknown_keys_are_ignored():
+    """A manifest written for a later phase still loads in this one."""
+    mode = modes.mode_from_data({
+        "id": "vacuum", "wire_styles": {"hv": {"width": 2}},
+        "presentations": {"paper": {"libraries": {"V": {"lead_width": None}},
+                                    "scale": {"width": 1.0}}},
+    })
+    assert mode.libraries[0].name == "V"
+
+
+_USER_CIRCUITS = """\
+id: circuits
+name: My circuits
+order: 5
+presentations:
+  paper:
+    libraries:
+      MY_PAPER:
+        lead_width: 1.5
+  slides:
+    libraries:
+      MY_SLIDES:
+        lead_width: 2.5
+"""
+
+
+def test_user_overlay_replaces_by_id_and_skips_broken(tmp_path, caplog):
+    (tmp_path / "circuits.yaml").write_text(_USER_CIRCUITS, encoding="utf-8")
+    (tmp_path / "broken.yaml").write_text("id: [\n", encoding="utf-8")
+    got = modes.load_modes(tmp_path)
+    assert [m.id for m in got][:2] == ["circuits", "cryo_wiring"]
+    circuits = got[0]
+    assert circuits.origin == "user" and circuits.name == "My circuits"
+    assert modes.twin_libraries(got) == {"MY_PAPER": 1.5, "MY_SLIDES": 2.5}
+    assert "broken.yaml" in caplog.text
+    # Phase 0: the app's constants read the shipped manifests only.
+    assert modes.twin_libraries() == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}
+
+
+def test_load_modes_without_user_folder(tmp_path):
+    assert modes.load_modes(tmp_path / "absent") == modes.builtin_modes()
+
+
+def test_duplicate_library_first_mode_wins(caplog):
+    a = modes.mode_from_data({"id": "a", "order": 1, "presentations": {
+        "p": {"libraries": {"L": {"lead_width": 2}}}}})
+    b = modes.mode_from_data({"id": "b", "order": 2, "presentations": {
+        "p": {"libraries": {"L": {"lead_width": 3}}}}})
+    assert modes.library_profiles([a, b])["L"].lead_width == 2.0
+    assert "declared by modes" in caplog.text
+
+
+def test_mode_of_library_is_case_insensitive():
+    assert modes.mode_of_library("flair").id == "flair"
+    assert modes.mode_of_library("SLIDES_3pt").id == "circuits"
+    assert modes.mode_of_library("NOPE") is None
+
+
+def test_mcp_instructions_list_libraries_from_manifests():
+    pytest.importorskip("mcp")
+    from diagrammer import mcp_server
+    guide = mcp_server._library_guide()
+    assert ("Pick ONE per diagram: PAPER_2pt (papers), SLIDES_3pt (talks), "
+            "CRYO_WIRING_6pt (fridge wiring).") in guide
+    # Shared libraries are spelled as their folders, the way keys are.
+    assert "flair/ (photon arrows" in guide and "flowchart/ (flowcharts)" in guide
+    assert "FLAIR" not in guide
+    assert "Pick ONE per diagram" in " ".join(mcp_server.INSTRUCTIONS.split())

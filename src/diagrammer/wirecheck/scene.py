@@ -305,7 +305,8 @@ def disagreements_at(scene, ports) -> list:
     return out
 
 
-#: Libraries a part can be swapped between, and their lead weight.
+#: Libraries a part can be swapped between, and their lead weight: the twin
+#: libraries the mode manifests declare (see ``TWIN_LIBRARIES``).
 WEIGHT_LIBRARIES = TWIN_LIBRARIES
 
 

@@ -1,3 +1,4 @@
 recursive-include src/diagrammer/components *.svg
 recursive-include src/diagrammer/docs *.md *.png *.svg
 include src/diagrammer/defaults.yaml
+recursive-include src/diagrammer/modes *.yaml

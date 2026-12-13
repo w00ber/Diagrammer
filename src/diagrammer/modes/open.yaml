@@ -1,0 +1,12 @@
+# Open: no mode. Every library is offered and none is hidden, which is how the
+# app behaves today. It owns no libraries, so it adds no profile and no twins.
+id: open
+name: Open
+version: 1
+order: 100
+show_all_libraries: true
+
+presentations:
+  default:
+    name: Any
+    libraries: {}

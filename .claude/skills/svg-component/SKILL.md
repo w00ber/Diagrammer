@@ -40,13 +40,22 @@ ships once per library so a figure reads correctly at its final size:
 | `SLIDES_3pt` | 3 px |
 | `CRYO_WIRING_6pt` | 6 px |
 
+The table mirrors the **mode manifests**, `src/diagrammer/modes/*.yaml`, which
+are the source of truth: each mode (Circuits, Cryo wiring, Flair, Flowchart)
+lists its presentations and their libraries with `lead_width`, `grid`,
+`corner_radius` and label defaults, and svglint validates against them. Read
+the manifest for the library you are drawing into rather than trusting this
+table; a new library folder must be declared in a manifest, or it validates
+against the generic profile with no lead-weight check. See `docs/modes.md`.
+
 Each port's lead width and colour are read from the component's CSS when it
 loads (`lead_style_at` in `commands/connect_command.py`), and the attached wire
 takes them, which is why a mismatch is visible.
 **A new part belongs in every library it is relevant to**, drawn at that
 library's weight — not in one library only.
 
-**`PAPER_2pt` and `SLIDES_3pt` parts come in twins.** Convert to Library swaps
+**`PAPER_2pt` and `SLIDES_3pt` parts come in twins** (a mode with two or more
+presentations is a twin set; Circuits is the only one today). Convert to Library swaps
 a placed part for its twin and re-attaches wires *by port name*, so the two
 files must have the same file name and relative path, the same port names, and
 the same port positions; only the weights differ. Author both in the same
