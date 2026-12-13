@@ -155,6 +155,24 @@ def isolate_component_overlay(tmp_path, monkeypatch):
     yield overlay
 
 
+@pytest.fixture(autouse=True)
+def isolate_user_modes(tmp_path, monkeypatch):
+    """Keep tests out of the real ``~/.diagrammer/modes/``.
+
+    From phase 1 the mode picker and library panel read the user's mode
+    manifests over the shipped ones (``diagrammer.modes.available_modes``),
+    so a developer's own manifest would otherwise change what a test sees.
+    ``diagrammer.modes`` imports no Qt, so this is free (see above).
+    """
+    from diagrammer import modes
+
+    folder = tmp_path / "user-modes"
+    monkeypatch.setattr(modes, "user_modes_dir", lambda: folder)
+    monkeypatch.setattr(modes, "_AVAILABLE", None)
+    yield folder
+    modes._AVAILABLE = None
+
+
 @pytest.fixture
 def scene():
     """Create a fresh DiagramScene for each test."""

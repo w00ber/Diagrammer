@@ -71,6 +71,31 @@ sit beside, read its body weight, and match that.
 
 ## Workflow
 
+### 0. Settle the mode and presentations
+
+Every library belongs to one **presentation** of one **mode** (Circuits ·
+Paper is `PAPER_2pt`, Circuits · Slides is `SLIDES_3pt`, Cryo wiring is
+`CRYO_WIRING_6pt`), or is **shared** (flair, flowchart, offered in every mode).
+A document records its mode and presentation, and the app's library panel
+offers only that presentation's library plus the shared ones; other modes'
+libraries are hidden unless the user borrows them. So a part filed in the
+wrong library is not just drawn at the wrong weight, it is missing from the
+panel of the diagrams that need it.
+
+Before drawing, ask (or state, when it is obvious) which mode the part belongs
+to and which of that mode's presentations it should exist in. A mode with two
+or more presentations is a twin set, so the answer is usually "all of them":
+a new Circuits part ships in both `PAPER_2pt` and `SLIDES_3pt`. A part useful
+in several modes (a coax line in Circuits and Cryo wiring) goes in each, at
+each library's weight. A new library needs a manifest entry in
+`src/diagrammer/modes/` (see `docs/modes.md`), or it shows up in every mode as
+one of the user's own folders and validates with no lead-weight check.
+
+Ports may carry an optional `data-kind` attribute (`<circle id="port:a"
+data-kind="kf25" .../>`) naming what attaches there. It is parsed but not
+used yet (a later phase maps kinds to wire styles); leave it off unless the
+user asks for it.
+
 ### 1. Find the neighbours
 
 Identify the family the part joins and open one of its members. That tells you

@@ -526,6 +526,67 @@ class Diagram:
         self.undo_stack.clear()
         self._items.clear()
         self._counter = 0
+        # No profile: one is inferred from the parts when the .dgm is opened.
+        self.scene.set_profile(None)
+
+    # ------------------------------------------------------------------
+    # Modes (docs/modes.md)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def modes() -> list[dict]:
+        """Every mode a diagram can be drawn in, with its presentations and
+        their libraries, plus the shared libraries that go with any mode."""
+        from diagrammer.modes import available_modes
+        out = []
+        for m in available_modes():
+            entry = {"id": m.id, "name": m.name}
+            if m.shared:
+                entry["shared"] = True
+            if m.show_all_libraries:
+                entry["note"] = "every library is offered; nothing is assumed"
+            else:
+                entry["presentations"] = [
+                    {"id": p.id, "name": p.name, "purpose": p.purpose,
+                     "libraries": [
+                         {"name": lib.name,
+                          **({"lead_width": lib.lead_width}
+                             if lib.lead_width is not None else {})}
+                         for lib in p.libraries]}
+                    for p in m.presentations]
+            out.append(entry)
+        return out
+
+    def set_mode(self, mode: str, presentation: str | None = None) -> dict:
+        """Record the diagram's mode and presentation (saved in the .dgm, and
+        what the app's library panel offers when the user opens it). Parts
+        are not converted: choose them from the presentation's library."""
+        from diagrammer.modes.profile import (
+            DocumentProfile,
+            default_presentation,
+            find_mode,
+        )
+        m = find_mode(mode)
+        if m is None or m.shared:
+            ids = [x["id"] for x in self.modes() if not x.get("shared")]
+            raise DiagramError(f"unknown mode {mode!r}; one of {ids}")
+        pres_ids = [p.id for p in m.presentations]
+        if presentation is None:
+            presentation = default_presentation(m)
+        elif presentation not in pres_ids:
+            raise DiagramError(f"mode {mode!r} has no presentation "
+                               f"{presentation!r}; one of {pres_ids}")
+        prof = DocumentProfile(mode=m.id, presentation=presentation)
+        self.scene.set_profile(prof)
+        return self._mode_summary()
+
+    def _mode_summary(self) -> dict | None:
+        from diagrammer.modes.profile import label, own_libraries
+        prof = self.scene.profile
+        if prof is None:
+            return None
+        return {"mode": prof.mode, "presentation": prof.presentation,
+                "label": label(prof), "libraries": own_libraries(prof)}
 
     # ------------------------------------------------------------------
     # Inspection and output
@@ -576,8 +637,12 @@ class Diagram:
             elif isinstance(item, AnnotationItem):
                 texts.append({"id": iid, "text": item.source_text,
                               "at": [_r(v) for v in self._xy(item.pos())]})
-        return {"grid": GRID, "components": comps, "nodes": nodes,
-                "wires": wires, "texts": texts}
+        out = {"grid": GRID, "components": comps, "nodes": nodes,
+               "wires": wires, "texts": texts}
+        mode = self._mode_summary()
+        if mode is not None:
+            out["mode"] = mode
+        return out
 
     def render_png(self, dpi: int = 96, margin: float = 20.0) -> bytes:
         """PNG of the whole diagram on white, for a caller to look at."""

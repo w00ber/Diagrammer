@@ -12,6 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from diagrammer.modes import twin_sets
 from diagrammer.svglint.batch import scan_paths
 
 
@@ -38,8 +39,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="exit non-zero on errors but say nothing about warnings")
     ap.add_argument("--twins", action="store_true",
                     help=("treat each path as a components folder and check "
-                          "the PAPER_2pt / SLIDES_3pt twins in it against "
-                          "each other"))
+                          "the twin libraries in it ("
+                          + "; ".join(" / ".join(g) for g in twin_sets())
+                          + ", from the mode manifests) against each other"))
     args = ap.parse_args(argv)
 
     repo = find_repo_root(Path.cwd())

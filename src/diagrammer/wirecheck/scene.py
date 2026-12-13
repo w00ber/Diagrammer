@@ -340,12 +340,27 @@ def twin_key(library, key: str) -> str | None:
     return None
 
 
+def profile_library(scene) -> str | None:
+    """The weight library the document's profile names (its presentation's
+    library, e.g. PAPER_2pt for Circuits · Paper), or None when the profile
+    does not settle it: no profile, Open, or a mode without twins."""
+    from diagrammer.modes.profile import weight_library
+    return weight_library(getattr(scene, "profile", None), WEIGHT_LIBRARIES)
+
+
 def diagram_library(scene) -> str | None:
-    """The weight library most of the diagram's parts come from, when one
-    holds a strict majority over the others; None for a tie or no parts."""
+    """The weight library the diagram is drawn in.
+
+    The document profile's when it names one (modes phase 1: the answer to
+    "which side is right?" is the document's choice, not a vote). Otherwise
+    the library most of the diagram's parts come from, when one holds a
+    strict majority over the others; None for a tie or no parts."""
     from collections import Counter
 
     from diagrammer.items.component_item import ComponentItem
+    chosen = profile_library(scene)
+    if chosen is not None:
+        return chosen
     usage = Counter(i.library_key.split("/", 1)[0] for i in scene.items()
                     if isinstance(i, ComponentItem)
                     and i.library_key.split("/", 1)[0] in WEIGHT_LIBRARIES)
@@ -435,8 +450,14 @@ def swap_hint(scene, finding) -> str:
                           twin.split("/", 1)[0]))
     lead = diagram_library(scene)
     if lead is not None:
-        reason = (f"Most of this diagram is {lead} "
-                  f"({WEIGHT_LIBRARIES[lead]:g} pt).")
+        if profile_library(scene) == lead:
+            from diagrammer.modes.profile import label
+            reason = (f"This diagram is drawn for "
+                      f"{label(scene.profile)} ({lead}, "
+                      f"{WEIGHT_LIBRARIES[lead]:g} pt).")
+        else:
+            reason = (f"Most of this diagram is {lead} "
+                      f"({WEIGHT_LIBRARIES[lead]:g} pt).")
         movers = [it.component_def.name for it, src, dst in twins
                   if src != lead and dst == lead]
         if movers:

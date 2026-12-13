@@ -60,7 +60,8 @@ def _library_guide() -> str:
                 else:
                     weights.append(f"{name}{purpose}")
     text = ("Libraries are line-weight sets. Pick ONE per diagram: "
-            + ", ".join(weights) + ".")
+            + ", ".join(weights) + ". Say which with new_diagram(mode, "
+            "presentation); list_modes names them.")
     if shared:
         text += (" Shared, for use with any of them: " + "; ".join(shared)
                  + ". Use those parts rather than drawing them with text.")
@@ -206,10 +207,29 @@ async def describe_component(key: str) -> dict:
 
 @mcp.tool()
 @_quiet
-async def new_diagram() -> str:
-    """Discard the current diagram and start an empty one."""
-    _d().clear()
-    return "empty diagram"
+async def new_diagram(mode: str | None = None,
+                      presentation: str | None = None) -> str:
+    """Discard the current diagram and start an empty one.
+
+    mode / presentation (see list_modes) record what the diagram is drawn
+    for, e.g. mode="circuits", presentation="paper"; it is saved in the .dgm
+    and decides which libraries the app offers when the user opens it.
+    Place parts from that presentation's library. Without a mode, the app
+    infers one from the parts when the file is opened."""
+    d = _d()
+    d.clear()
+    if mode is None:
+        return "empty diagram"
+    return "empty diagram, " + json.dumps(d.set_mode(mode, presentation))
+
+
+@mcp.tool()
+@_quiet
+async def list_modes() -> str:
+    """The drawing modes (Circuits, Cryo wiring, ...), each with its
+    presentations (Paper, Slides) and their libraries and lead widths, and
+    the shared libraries (flair, flowchart) that go with any of them."""
+    return json.dumps(_d().modes())
 
 
 @mcp.tool()

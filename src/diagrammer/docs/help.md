@@ -16,6 +16,39 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 4. **Arrange** — move, rotate, flip, align components
 5. **Save** — Ctrl+S to save as `.dgm`, or export as SVG/PNG/PDF
 
+### Modes and presentations
+
+Every diagram is drawn in a **mode** — what you are drawing, such as
+**Circuits** or **Cryo wiring** — and, where the mode has more than one, a
+**presentation**: where it will be shown, such as **Paper** (2 pt lines) or
+**Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
+
+- **The library panel offers the diagram's own library first**, then the
+  shared ones (flair, flowchart), then any folders of your own. Libraries of
+  other modes are hidden, so parts come in at the right weight without you
+  having to think about it.
+- **Change it** with the **Mode** button at the top of the library panel. Pick
+  another mode, or another presentation of the same mode. Changing the
+  presentation also swaps every part that has a twin (Paper ⇄ Slides), the
+  same as **Routing → Convert Diagram to Library**. Either is one undo step.
+- **Borrowing parts from another mode**: a diagram may mix modes freely. Under
+  **Other libraries** in the same menu, tick the libraries you want to show,
+  or **Show All Other Libraries**. They are listed below the diagram's own,
+  and only the matching presentation is offered (a Paper diagram sees Paper
+  libraries). The choice is saved with the diagram.
+- **New diagrams** start in the mode and presentation you picked last.
+  **File → New in Mode** picks one explicitly.
+- **Open** is the mode that hides nothing and assumes nothing: every library
+  is offered, as before modes existed.
+- **Older files** have no mode saved. When one is opened, the mode is read
+  off its parts: the library most of them come from decides, and any other
+  mode library it uses is shown too. Nothing in the file changes until you
+  save it.
+
+Folders you hide under **Settings → Library** stay hidden whatever the mode.
+Modes are described by small manifest files (`src/diagrammer/modes/`); you
+can add your own in `~/.diagrammer/modes/`.
+
 ### Navigation
 
 | Action | How |
@@ -368,7 +401,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Show Junctions | Toggle junction dot visibility |
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
-| Convert Diagram to Library | Swap every part with a twin to `PAPER_2pt` or `SLIDES_3pt` |
+| Convert Diagram to Library | Swap every part with a twin to Paper (`PAPER_2pt`) or Slides (`SLIDES_3pt`); in Circuits this changes the diagram's presentation |
 
 ### Regularize Wiring (Shift+W)
 
@@ -385,8 +418,9 @@ part's lead, so in this mode:
   library (see *Swap to Twin* below); **Set … lead to …**, which changes the
   lead on that one placed part (see *Lead overrides*); **Use 2 pt** /
   **Use 3 pt** for the wire, which marks it as set on purpose; or
-  **Ignore**. The choice that matches the library most of the diagram uses
-  comes first, in bold.
+  **Ignore**. The choice that matches the diagram's presentation comes
+  first, in bold (in Open, or a mode without twins, the library most of the
+  diagram uses).
 - **Setting a wire's width or color by hand** in the Properties panel shows a
   note under the fields when it no longer matches its leads. Keeping it marks
   the wire as set on purpose, so it is not flagged; **Match Leads** puts it
@@ -411,12 +445,13 @@ that has a twin is swapped, in one undo step. The status bar says how many
 were converted and names any part left as it was for want of a twin; if any
 wiring findings remain, the Check Wiring panel opens with them.
 
-The library panel follows the conversion: the library you converted to is
-shown and its twin hidden, so new parts come in at the diagram's weight.
-Folders you had hidden in one library stay hidden in the other, and every
-other library keeps its setting. Turn this off under **Settings → Library →
-Switch the library panel to the target library on Convert Diagram to
-Library**.
+In a Circuits diagram, converting changes its presentation too (Paper or
+Slides), in the same undo step, and the library panel follows. In an Open
+diagram, which shows every library, the panel instead shows the library you
+converted to and hides its twin. Folders you had hidden in one library stay
+hidden in the other, and every other library keeps its setting. Turn that off
+under **Settings → Library → Open-mode diagrams: switch the library panel to
+the target library on Convert Diagram to Library**.
 
 ### Lead overrides
 

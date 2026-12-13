@@ -231,6 +231,16 @@ class AppSettings:
         # new parts are drawn at the weight the diagram is now in. Edits
         # hidden_libraries; see wirecheck.scene.hidden_after_convert.
         self.sync_library_panel_on_convert: bool = True
+        # The mode and presentation File ▸ New starts a diagram in: the
+        # last one picked (modes phase 1, modes/profile.py). Stored as the
+        # profile's data; Circuits · Slides on a fresh install, which is
+        # what the library panel showed on first launch before modes.
+        self.new_document_profile: dict = {"mode": "circuits",
+                                           "presentation": "slides"}
+        # True once whole-library hides of mode libraries (the old way of
+        # choosing a weight) have been handed back to the document profile.
+        # See apply_library_defaults.
+        self.library_hides_migrated: bool = False
         # Per-library convention overrides, keyed by profile name, holding
         # ONLY the fields the user changed. Storing a full profile would
         # freeze the shipped defaults, so a later correction to one — a
@@ -281,25 +291,41 @@ class AppSettings:
         # a scanned ComponentLibrary to inspect.
         self._first_launch: bool = not _SETTINGS_FILE.exists()
 
-    # Default visible libraries on a fresh install: top-level category
-    # prefixes that should remain visible. Anything not under one of these
-    # is hidden until the user enables it in Settings.
-    DEFAULT_VISIBLE_LIB_PREFIXES = ("FLAIR", "SLIDES_3pt", "CRYO_WIRING_6pt")
+    def apply_library_defaults(self, library) -> None:
+        """Library visibility on a fresh install, and once after upgrading
+        to document profiles.
 
-    def apply_first_launch_library_defaults(self, library) -> None:
-        """On a fresh install, hide every category that isn't under one of
-        the DEFAULT_VISIBLE_LIB_PREFIXES top-level groups."""
-        if not self._first_launch or library is None:
+        Which libraries the panel offers is now the document's choice: its
+        mode and presentation (modes/profile.py). ``hidden_libraries`` stays
+        as the user's own filter on top of that. So a fresh install hides
+        nothing, and on the first run with profiles every library a mode
+        declares that was hidden *whole* is shown again: hiding PAPER_2pt
+        to work in SLIDES_3pt was the old way of choosing a weight, and left
+        in place it would empty the panel of a Paper document. Folders the
+        user hid inside a library stay hidden.
+        """
+        if library is None:
             return
-        # Case-insensitive: git tracks "flair/", the constant says "FLAIR".
-        prefixes = {p.casefold() for p in self.DEFAULT_VISIBLE_LIB_PREFIXES}
-        hidden = set()
+        if self._first_launch:
+            self.hidden_libraries = set()
+            self._first_launch = False
+            self.library_hides_migrated = True
+            self.save()
+            return
+        if self.library_hides_migrated:
+            return
+        from diagrammer.modes import builtin_modes
+        declared = {lib.name.casefold() for m in builtin_modes()
+                    if not m.shared for lib in m.libraries}
+        by_top: dict[str, list[str]] = {}
         for cat in library.categories.keys():
             top = cat.split("/", 1)[0]
-            if top.casefold() not in prefixes:
-                hidden.add(cat)
-        self.hidden_libraries = hidden
-        self._first_launch = False
+            if top.casefold() in declared:
+                by_top.setdefault(top, []).append(cat)
+        for cats in by_top.values():
+            if cats and all(c in self.hidden_libraries for c in cats):
+                self.hidden_libraries.difference_update(cats)
+        self.library_hides_migrated = True
         self.save()
 
     def save(self) -> None:
@@ -339,6 +365,8 @@ class AppSettings:
                 "recent_files": self.recent_files[:10],
                 "auto_add_saved_compounds": self.auto_add_saved_compounds,
                 "sync_library_panel_on_convert": self.sync_library_panel_on_convert,
+                "new_document_profile": self.new_document_profile,
+                "library_hides_migrated": self.library_hides_migrated,
                 "user_compound_files": self.user_compound_files,
                 "library_profiles": self.library_profiles,
                 "external_editors": self.external_editors,
@@ -447,6 +475,11 @@ class AppSettings:
                 self.sync_library_panel_on_convert = bool(data.get(
                     "sync_library_panel_on_convert",
                     self.sync_library_panel_on_convert))
+                raw_new = data.get("new_document_profile")
+                if isinstance(raw_new, dict) and raw_new.get("mode"):
+                    self.new_document_profile = dict(raw_new)
+                self.library_hides_migrated = bool(data.get(
+                    "library_hides_migrated", self.library_hides_migrated))
                 raw_profiles = data.get("library_profiles", {})
                 if isinstance(raw_profiles, dict):
                     self.library_profiles = {
@@ -925,13 +958,16 @@ class SettingsDialog(QDialog):
         lib_layout.addWidget(self._auto_add_compounds_cb)
 
         # Convert Diagram to Library also switches the panel's weight library
+        from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
         self._sync_convert_cb = QCheckBox(
-            "Switch the library panel to the target library on "
-            "Convert Diagram to Library (PAPER_2pt \u21c4 SLIDES_3pt)")
+            "Open-mode diagrams: switch the library panel to the target "
+            "library on Convert Diagram to Library ("
+            + " \u21c4 ".join(WEIGHT_LIBRARIES) + ")")
         self._sync_convert_cb.setToolTip(
-            "After Routing \u25b8 Convert Diagram to Library, show the "
-            "library converted to and hide its twin, keeping any folders "
-            "you had hidden. Other libraries are untouched.")
+            "A diagram in a mode shows its presentation's library, so "
+            "converting it changes the panel anyway. For a diagram in the "
+            "Open mode, which shows every library, this hides the twin "
+            "converted from instead, keeping any folders you had hidden.")
         self._sync_convert_cb.setChecked(settings.sync_library_panel_on_convert)
         lib_layout.addWidget(self._sync_convert_cb)
 

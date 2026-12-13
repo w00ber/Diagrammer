@@ -4,7 +4,7 @@
 ## First Steps
 Let's build a simple circuit schematic to walk through the basics. We're going to make a simple capacitively-coupled parallel $LCR$ circuit.
 
-When you start the app, the main canvas will be blank. The left sidebar is the component library, where you can drag and drop parts onto the canvas. The library only shows what's been set as *visible* in Settings → Libraries (Ctrl+,). For this, we'll turn on *SLIDES 3pt*. This is a selection of electrical components that are designed for presentation slides, with default 3pt wide leads.
+When you start the app, the main canvas will be blank. The left sidebar is the component library, where you can drag and drop parts onto the canvas. Which libraries it offers depends on the diagram's **mode**, shown on the **Mode** button at the top of the panel. A new diagram starts in *Circuits · Slides*: the *SLIDES 3pt* library, a selection of electrical components designed for presentation slides with 3 pt wide leads, followed by the shared *flair* and *flowchart* libraries. If the button says something else, click it and choose *Circuits*, then *Slides (3 pt)*. (Folders can also be hidden for good in Settings → Libraries, Ctrl+,.)
 
 ![alt text](image-1.png)
 
@@ -51,7 +51,7 @@ With **Regularize Wiring** on (the default; toggle with `Shift+W`), a new wire s
 
 Some common workflows:
 
-- **Turning a paper figure into a slide:** *Routing → Convert Diagram to Library → SLIDES_3pt* swaps every part that has a twin, in one undo step, and restyles the wires that follow those leads. The status bar names any part that has no twin. If anything is left over, the Check Wiring panel opens with it. The library panel switches to SLIDES_3pt too (a setting under Settings → Library).
+- **Turning a paper figure into a slide:** choose *Slides (3 pt)* from the library panel's **Mode** button (or *Routing → Convert Diagram to Library → Circuits · Slides*). Every part that has a twin is swapped, in one undo step, and the wires that follow those leads are restyled. The diagram is now a Slides diagram, so the library panel offers SLIDES_3pt. The status bar names any part that has no twin. If anything is left over, the Check Wiring panel opens with it.
 - **Tidying an older diagram:** *Routing → Check Wiring…* lists every wire that doesn't match its leads. Click a finding to zoom to it, then **Accept** the suggested fix or **Reject** to keep the wire as it is. **Accept all like this** fixes every finding of that kind in one step.
 - **One part from the wrong library:** right-click it and choose **Swap to … Twin**. It keeps its place, rotation, flip, stretch and wires.
 - **One lead that should look different:** select the part and change that port's lead under **Leads** in the Properties panel. **Reset** puts it back.
