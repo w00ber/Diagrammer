@@ -90,7 +90,7 @@ def test_search_dims_chapters_without_a_match(win):
                 out.append(item.text())
         return out
 
-    win._search.setText("junction")
+    win._search.setText("junction dot")
     assert win._matches > 0
     assert "Wiring" not in dimmed()
     assert "Getting Started" in dimmed()

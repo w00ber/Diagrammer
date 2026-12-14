@@ -133,6 +133,20 @@ Conventions:
   (valve to valve, or from a node) starts as plain Pipe, so pass style=
   ("cold", "hot", "hot_return", "waste", "vent", "gas") for those. Use
   add_node for tees. Hot into a cold port is reported as a warning.
+- House electrical (ELECTRICAL): a schematic circuit map of a house, not a
+  floor plan; one wire is one circuit run. Two-terminal devices
+  (breakers, receptacles, switches, lights, meter, subpanel, disconnect,
+  transformer, smoke_detector) take power at "line" (left) and pass it on
+  from "load" (right): chain them breaker -> receptacle -> switch ->
+  light. Appliances (range, dryer, water_heater, ac_condenser, ev_charger,
+  furnace, dishwasher, disposal, refrigerator) and low-voltage end points
+  (doorbell, chime, thermostat, data_jack, tv_outlet) have one port,
+  "line". main_breaker stands up ("line" top, "load" bottom); draw the bus
+  as wires through add_node down to each breaker's "line". Port kinds pick
+  the style: 120 V Circuit (black), 240 V (red), a switch-to-light run a
+  dashed Switch leg, Low voltage, Data, Coax, Ground. Breakers have label
+  slots for circuit number and rating. 120 V into a 240 V port, or mains
+  into low voltage, is reported as a warning.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and

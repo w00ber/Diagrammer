@@ -43,6 +43,8 @@ ships once per library so a figure reads correctly at its final size:
 | `JOETEK_3pt` | 3 px (body outline 2) |
 | `PLUMBING_2pt` | 2 px (body outline 1.5) |
 | `PLUMBING_3pt` | 3 px (body outline 2) |
+| `ELECTRICAL_2pt` | 2 px (body outline 1.5) |
+| `ELECTRICAL_3pt` | 3 px (body outline 2) |
 
 The table mirrors the **mode manifests**, `src/diagrammer/modes/*.yaml`, which
 are the source of truth: each mode (Circuits, Cryo wiring, Flair, Flowchart)
@@ -59,8 +61,8 @@ takes them, which is why a mismatch is visible.
 library's weight — not in one library only.
 
 **`PAPER_2pt` and `SLIDES_3pt` parts come in twins** (a mode with two or more
-presentations is a twin set: Circuits, Vacuum's JOETEK pair and Plumbing's
-PLUMBING pair. Parts
+presentations is a twin set: Circuits, Vacuum's JOETEK pair, Plumbing's
+PLUMBING pair and House electrical's ELECTRICAL pair. Parts
 pair only inside their own set, never across modes). Convert to Library swaps
 a placed part for its twin and re-attaches wires *by port name*, so the two
 files must have the same file name and relative path, the same port names, and
@@ -85,6 +87,15 @@ top with hot left of cold, drain at the bottom, inline parts left to right,
 `cold` / `hot` / `drain` / `vent` / `gas` port kinds) are in the spec's "The
 plumbing library (PLUMBING)" section. Show Joe a preview of a new symbol
 before committing it.
+
+**House electrical (ELECTRICAL) is generated** by `tools/gen_electrical.py`.
+Its house rules (a circuit map, not a floor plan; `line` port left and
+`load` right on every two-terminal device; 10 pt device circles, lettered
+switches and appliance boxes; `line` / `line240` / `switched` /
+`low_voltage` / `data` / `coax` / `ground` port kinds) are in the spec's
+"The house electrical library (ELECTRICAL)" section. Its label defaults
+live in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show Joe a preview of a
+new symbol before committing it.
 
 Body weight is *not* standardised (bodies range 1.6–3.2 px, and `SP6T` uses
 2.7 px while `SPDT` uses 2 px). Open the specific neighbour the new part will

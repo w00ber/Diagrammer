@@ -35,6 +35,8 @@ def _profile(name, display, lead, radius, linejoin="round", kinds=()):
 VACUUM_KINDS = ("vac", "gas", "kf16", "kf25", "kf40", "cf133", "cf275",
                 "cf450", "iso100", "vcr4", "swg4")
 PLUMBING_KINDS = ("cold", "hot", "drain", "vent", "gas")
+ELECTRICAL_KINDS = ("line", "line240", "switched", "low_voltage", "data",
+                    "coax", "ground")
 
 
 #: BUILTIN_PROFILES as it was hardcoded, in its order (plus port_kinds).
@@ -52,6 +54,11 @@ LEGACY_PROFILES = {
                              None, "miter", PLUMBING_KINDS),
     "PLUMBING_3pt": _profile("PLUMBING_3pt", "Plumbing Slides (3 pt)", 3.0,
                              None, "miter", PLUMBING_KINDS),
+    # phase 6: the house electrical mode
+    "ELECTRICAL_2pt": _profile("ELECTRICAL_2pt", "Electrical Paper (2 pt)",
+                               2.0, None, "miter", ELECTRICAL_KINDS),
+    "ELECTRICAL_3pt": _profile("ELECTRICAL_3pt", "Electrical Slides (3 pt)",
+                               3.0, None, "miter", ELECTRICAL_KINDS),
     "FLAIR": _profile("FLAIR", "Flair", None, None),
     "flowchart": _profile("flowchart", "Flowchart", None, None),
 }
@@ -60,7 +67,8 @@ LEGACY_PROFILES = {
 def test_shipped_modes():
     got = {m.id: m for m in modes.builtin_modes()}
     assert list(got) == ["circuits", "cryo_wiring", "vacuum", "plumbing",
-                         "flair", "flowchart", "open"]
+                         "electrical", "flair", "flowchart", "open"]
+    assert got["electrical"].is_twin_set
     assert got["vacuum"].is_twin_set
     assert got["plumbing"].is_twin_set
     assert [p.id for p in got["circuits"].presentations] == ["paper", "slides"]
@@ -81,10 +89,12 @@ def test_twin_and_weight_libraries_unchanged():
     from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
     assert TWIN_LIBRARIES == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0,
                               "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
-                              "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0}
+                              "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0,
+                              "ELECTRICAL_2pt": 2.0, "ELECTRICAL_3pt": 3.0}
     assert list(TWIN_LIBRARIES) == ["PAPER_2pt", "SLIDES_3pt",
                                     "JOETEK_2pt", "JOETEK_3pt",
-                                    "PLUMBING_2pt", "PLUMBING_3pt"]  # menu order
+                                    "PLUMBING_2pt", "PLUMBING_3pt",
+                                    "ELECTRICAL_2pt", "ELECTRICAL_3pt"]  # menu order
     assert WEIGHT_LIBRARIES == TWIN_LIBRARIES
 
 
@@ -94,10 +104,12 @@ def test_gen_labels_constants_unchanged():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.LIBRARIES == ("PAPER_2pt", "SLIDES_3pt", "JOETEK_2pt",
-                             "JOETEK_3pt", "PLUMBING_2pt", "PLUMBING_3pt")
+                             "JOETEK_3pt", "PLUMBING_2pt", "PLUMBING_3pt",
+                             "ELECTRICAL_2pt", "ELECTRICAL_3pt")
     assert mod.LABEL_SIZE == {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0,
                               "JOETEK_2pt": 10.0, "JOETEK_3pt": 14.0,
-                              "PLUMBING_2pt": 10.0, "PLUMBING_3pt": 14.0}
+                              "PLUMBING_2pt": 10.0, "PLUMBING_3pt": 14.0,
+                              "ELECTRICAL_2pt": 10.0, "ELECTRICAL_3pt": 14.0}
     assert mod.LABEL_FONT == dict.fromkeys(mod.LIBRARIES)
     assert mod.PORT_SIZES == {"PAPER_2pt": (24.0, 16.0),
                               "SLIDES_3pt": (26.0, 18.0)}
@@ -131,11 +143,13 @@ def test_svglint_without_pyyaml_or_pyside6():
     out = subprocess.run([sys.executable, "-c", script],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    assert ("['CRYO_WIRING_6pt', 'FLAIR', 'JOETEK_2pt', 'JOETEK_3pt', "
+    assert ("['CRYO_WIRING_6pt', 'ELECTRICAL_2pt', 'ELECTRICAL_3pt', "
+            "'FLAIR', 'JOETEK_2pt', 'JOETEK_3pt', "
             "'PAPER_2pt', 'PLUMBING_2pt', 'PLUMBING_3pt', 'SLIDES_3pt', "
             "'flowchart'] {'PAPER_2pt': 2.0, 'SLIDES_3pt': 3.0, "
             "'JOETEK_2pt': 2.0, 'JOETEK_3pt': 3.0, 'PLUMBING_2pt': 2.0, "
-            "'PLUMBING_3pt': 3.0}") in out.stdout
+            "'PLUMBING_3pt': 3.0, 'ELECTRICAL_2pt': 2.0, "
+            "'ELECTRICAL_3pt': 3.0}") in out.stdout
 
 
 @pytest.mark.parametrize("text, message", [
@@ -201,12 +215,15 @@ def test_user_overlay_replaces_by_id_and_skips_broken(tmp_path, caplog):
     assert modes.twin_libraries(got) == {"MY_PAPER": 1.5, "MY_SLIDES": 2.5,
                                          "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
                                          "PLUMBING_2pt": 2.0,
-                                         "PLUMBING_3pt": 3.0}
+                                         "PLUMBING_3pt": 3.0,
+                                         "ELECTRICAL_2pt": 2.0,
+                                         "ELECTRICAL_3pt": 3.0}
     assert "broken.yaml" in caplog.text
     # Phase 0: the app's constants read the shipped manifests only.
     assert modes.twin_libraries() == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0,
                                       "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
-                                      "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0}
+                                      "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0,
+                              "ELECTRICAL_2pt": 2.0, "ELECTRICAL_3pt": 3.0}
 
 
 def test_twin_partners_stay_inside_one_set():
@@ -243,7 +260,8 @@ def test_mcp_instructions_list_libraries_from_manifests():
     assert ("Pick ONE per diagram: Circuits: PAPER_2pt (papers), SLIDES_3pt "
             "(talks); Cryo wiring: CRYO_WIRING_6pt (fridge wiring); Vacuum: "
             "JOETEK_2pt (papers), JOETEK_3pt (talks); Plumbing: PLUMBING_2pt "
-            "(papers), PLUMBING_3pt (talks).") in guide
+            "(papers), PLUMBING_3pt (talks); House electrical: ELECTRICAL_2pt "
+            "(papers), ELECTRICAL_3pt (talks).") in guide
     # Shared libraries are spelled as their folders, the way keys are.
     assert "flair/ (photon arrows" in guide and "flowchart/ (flowcharts)" in guide
     assert "FLAIR" not in guide
