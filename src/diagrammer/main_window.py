@@ -283,16 +283,21 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
 
     def _regularize_now(self) -> None:
         """Routing ▸ Regularize Now…: show what every recommended wiring fix
-        would change, and apply them all as one undo step if confirmed."""
-        from PySide6.QtWidgets import QMessageBox
+        would change, and apply them all as one undo step if confirmed.
+
+        Wires kept on purpose (a width typed by hand while Regularize Wiring
+        is on, or a rejected finding) are left alone unless the dialog's
+        checkbox includes them; the dialog always says how many there are.
+        """
+        from PySide6.QtWidgets import QCheckBox, QMessageBox
 
         from diagrammer.wirecheck.scene import regularize_now, regularize_plan
         scene = self._scene
-        plan = regularize_plan(scene)
-        if plan.empty:
+        base = regularize_plan(scene)
+        if base.empty and not base.kept:
             text = "Every wire already matches its leads and style."
-            if plan.unresolved:
-                n = len(plan.unresolved)
+            if base.unresolved:
+                n = len(base.unresolved)
                 text = (f"Nothing can be regularized automatically. {n} "
                         f"finding{'s need' if n != 1 else ' needs'} a "
                         "decision; Routing ▸ Check Wiring… lists "
@@ -300,51 +305,88 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             QMessageBox.information(self, "Regularize Now", text)
             return
 
-        restore = self._highlight_for_preview(plan)
-        try:
-            box = QMessageBox(self)
-            box.setIcon(QMessageBox.Icon.Question)
-            box.setWindowTitle("Regularize Now")
-            nw, np_ = len(plan.wire_ids), len(plan.part_ids)
-            what = " and ".join(s for s in (
-                f"{nw} wire{'s' if nw != 1 else ''}" if nw else "",
-                f"{np_} part{'s' if np_ != 1 else ''}" if np_ else "") if s)
-            box.setText(f"Regularize {what}? The selection on the canvas "
-                        "shows what will change.")
-            info = []
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Regularize Now")
+        apply_btn = box.addButton("Regularize",
+                                  QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(apply_btn)
+        state = {"plan": base, "restore": None}
+        if base.kept:
+            k = base.kept
+            cb = QCheckBox(f"Also regularize the {k} wire"
+                           f"{'s' if k != 1 else ''} kept on purpose")
+            cb.setToolTip(
+                "A wire whose width or colour you set by hand while "
+                "Regularize Wiring is on, or whose Check Wiring finding you "
+                "rejected, is marked as kept on purpose. Tick to reset "
+                "those too; their mark is cleared.")
+            box.setCheckBox(cb)
+
+        def show(plan) -> None:
+            if state["restore"] is not None:
+                state["restore"]()
+            state["plan"] = plan
+            state["restore"] = self._highlight_for_preview(plan)
+            box.setText(self._regularize_summary(plan, base.kept))
             shown = list(plan.lines[:8])
-            info.append("\n".join(shown))
+            info = ["\n".join(shown)] if shown else []
             if len(plan.lines) > len(shown):
                 info.append(f"…and {len(plan.lines) - len(shown)} more "
                             "(Show Details).")
             if plan.kept:
-                info.append(f"{plan.kept} finding{'s' if plan.kept != 1 else ''}"
-                            " on wires kept on purpose will be left alone.")
+                k = plan.kept
+                info.append(
+                    f"{k} wire{'s' if k != 1 else ''} that "
+                    f"{'differ' if k != 1 else 'differs'} from "
+                    f"{'their' if k != 1 else 'its'} leads "
+                    f"{'are' if k != 1 else 'is'} kept on purpose (set by "
+                    "hand, or rejected in Check Wiring) and will be left "
+                    "alone. Tick the box below to include "
+                    f"{'them' if k != 1 else 'it'}.")
             if plan.unresolved:
                 n = len(plan.unresolved)
                 info.append(f"{n} finding{'s need' if n != 1 else ' needs'} a "
                             "decision and will be left for Check Wiring.")
-            info.append("This is one undo step.")
+            if not plan.empty:
+                info.append("This is one undo step.")
             box.setInformativeText("\n\n".join(info))
-            if len(plan.lines) > len(shown):
-                box.setDetailedText("\n".join(plan.lines))
-            apply_btn = box.addButton("Regularize",
-                                      QMessageBox.ButtonRole.AcceptRole)
-            box.addButton(QMessageBox.StandardButton.Cancel)
-            box.setDefaultButton(apply_btn)
+            box.setDetailedText("\n".join(plan.lines)
+                                if len(plan.lines) > len(shown) else "")
+            apply_btn.setEnabled(not plan.empty)
+
+        if box.checkBox() is not None:
+            box.checkBox().toggled.connect(
+                lambda on: show(regularize_plan(scene, include_kept=on)))
+        show(base)
+        try:
             box.exec()
             confirmed = box.clickedButton() is apply_btn
         finally:
-            restore(keep_view=False)
-        if confirmed:
+            state["restore"]()
+        plan = state["plan"]
+        if confirmed and not plan.empty:
             n = regularize_now(scene, plan)
             self.statusBar().showMessage(
                 f"Regularized {n} item{'s' if n != 1 else ''}", 5000)
 
+    @staticmethod
+    def _regularize_summary(plan, kept: int) -> str:
+        """The dialog's first line for *plan*."""
+        nw, np_ = len(plan.wire_ids), len(plan.part_ids)
+        what = " and ".join(s for s in (
+            f"{nw} wire{'s' if nw != 1 else ''}" if nw else "",
+            f"{np_} part{'s' if np_ != 1 else ''}" if np_ else "") if s)
+        if what:
+            return (f"Regularize {what}? The selection on the canvas shows "
+                    "what will change.")
+        return (f"Nothing to change except {kept} wire"
+                f"{'s' if kept != 1 else ''} kept on purpose.")
+
     def _highlight_for_preview(self, plan):
         """Select what *plan* changes and bring it into view. Returns a
-        callable that puts the selection (and, unless ``keep_view``, the
-        view) back as it was."""
+        callable that puts the selection and the view back as they were."""
         from PySide6.QtCore import QRectF
 
         from diagrammer.items.component_item import ComponentItem
@@ -370,15 +412,14 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             view.fitInView(whole.adjusted(-m, -m, m, m),
                            Qt.AspectRatioMode.KeepAspectRatio)
 
-        def restore(keep_view: bool = False) -> None:
+        def restore() -> None:
             scene.clearSelection()
             for item in before:
                 if item.scene() is scene:
                     item.setSelected(True)
-            if not keep_view:
-                view.setTransform(transform)
-                view.horizontalScrollBar().setValue(h)
-                view.verticalScrollBar().setValue(v)
+            view.setTransform(transform)
+            view.horizontalScrollBar().setValue(h)
+            view.verticalScrollBar().setValue(v)
         return restore
 
     def _show_wiring_check(self) -> None:

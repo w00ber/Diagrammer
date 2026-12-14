@@ -609,8 +609,8 @@ class RegularizePlan:
     ``part_ids`` are what the preview highlights. ``unresolved`` are the
     findings with no recommended fix (leads that disagree with no answer in
     the diagram's library, wires joined at junctions with no lead to follow):
-    a decision, left to Check Wiring. ``kept`` counts the findings hidden
-    because their wires are marked as kept on purpose, which are left alone.
+    a decision, left to Check Wiring. ``kept`` counts the wires that would
+    be flagged but are marked as kept on purpose, and so are left alone.
     """
 
     fix: object
@@ -625,18 +625,34 @@ class RegularizePlan:
         return not (self.fix.changes or self.fix.swaps or self.fix.leads)
 
 
-def regularize_plan(scene) -> RegularizePlan:
+def regularize_plan(scene, *, include_kept: bool = False) -> RegularizePlan:
     """Every fix Check Wiring would recommend, folded into one.
 
     Per finding, the fix :func:`recommended_fix` puts first among those
     :func:`~diagrammer.wirecheck.verified` passes — the same choice the
     Check Wiring panel preselects — so Regularize Now is exactly "accept
-    every recommendation". Deliberate wires are never flagged, so never
-    changed. The picks are combined with :func:`~diagrammer.wirecheck.combine`,
-    which re-verifies each against the diagram as the earlier ones leave it.
+    every recommendation". The picks are combined with
+    :func:`~diagrammer.wirecheck.combine`, which re-verifies each against
+    the diagram as the earlier ones leave it.
+
+    Wires kept on purpose (``style_deliberate``: a width typed by hand with
+    Regularize Wiring on, a rejected finding, a width chosen for leads that
+    disagree) are left alone and only counted in ``kept``, unless
+    *include_kept*: then they are checked like any other wire, and a kept
+    wire the plan restyles loses its mark, since it no longer differs.
     """
+    from dataclasses import replace
+
     from diagrammer.wirecheck.checks import check, combine, rejected, verified
     snap = snapshot(scene)
+    kept = len({wid for f in rejected(snap)
+                if f.check_id not in _NOT_REGULARIZED
+                for wid in f.wire_ids
+                if wid in snap.wires and snap.wires[wid].deliberate})
+    was_kept = {wid for wid, w in snap.wires.items() if w.deliberate}
+    if include_kept and was_kept:
+        snap = Snapshot({wid: replace(w, deliberate=False)
+                         for wid, w in snap.wires.items()}, snap.twins)
     picks, unresolved = [], []
     for f in check(snap):
         if f.check_id in _NOT_REGULARIZED:
@@ -648,10 +664,14 @@ def regularize_plan(scene) -> RegularizePlan:
         else:
             picks.append((f, best))
     fix, _taken = combine(snap, picks, "Regularize wiring now")
+    if include_kept:
+        for wid, attrs in fix.changes.items():
+            if wid in was_kept and "deliberate" not in attrs:
+                attrs["deliberate"] = False
     lines, wires, parts = _describe_plan(scene, snap, fix)
-    kept = sum(1 for f in rejected(snap) if f.check_id not in _NOT_REGULARIZED)
     return RegularizePlan(fix, tuple(lines), frozenset(wires),
-                          frozenset(parts), tuple(unresolved), kept)
+                          frozenset(parts), tuple(unresolved),
+                          0 if include_kept else kept)
 
 
 def _describe_plan(scene, snap, fix):

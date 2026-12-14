@@ -81,6 +81,32 @@ def test_wires_kept_on_purpose_are_left_alone(d):
     assert widths(d, ws) == [2.0, 6.0]
 
 
+def test_kept_wires_can_be_included_and_lose_their_mark(d):
+    """Joe's case: a wire widened by hand with Regularize Wiring on is
+    marked kept on purpose. By default the plan only counts it; asked to,
+    it resets it and clears the mark."""
+    from diagrammer.commands.style_command import ChangeStyleCommand
+    from diagrammer.wirecheck.scene import regularize_now, regularize_plan
+    ws = chain(d, 3)
+    for w in ws:
+        spoil(d, w, 6.0)
+        item = d._items[w]
+        d.undo_stack.push(ChangeStyleCommand(item, "style_deliberate",
+                                             False, True))
+    plan = regularize_plan(d.scene)
+    assert plan.empty and plan.kept == 2
+    plan = regularize_plan(d.scene, include_kept=True)
+    assert plan.kept == 0 and len(plan.wire_ids) == 2
+    n = d.undo_stack.count()
+    regularize_now(d.scene, plan)
+    assert widths(d, ws) == [2.0, 2.0]
+    assert not any(d._items[w].style_deliberate for w in ws)
+    assert d.undo_stack.count() == n + 1
+    d.undo_stack.undo()
+    assert widths(d, ws) == [6.0, 6.0]
+    assert all(d._items[w].style_deliberate for w in ws)
+
+
 def test_disagreeing_leads_take_the_recommendation_or_wait(d):
     from diagrammer.wirecheck.scene import regularize_plan
     # Mostly PAPER, one SLIDES part: Check Wiring recommends swapping it.
@@ -131,9 +157,15 @@ def answer(monkeypatch):
     recording what was selected while it was showing."""
     from PySide6.QtWidgets import QMessageBox
     state = type("Answer", (), {"reply": "Regularize", "seen": None,
-                                "text": ""})()
+                                "text": "", "tick": False,
+                                "enabled": None})()
 
     def fake_exec(box):
+        if state.tick:
+            assert box.checkBox() is not None
+            box.checkBox().setChecked(True)
+        state.enabled = [b.isEnabled() for b in box.buttons()
+                         if b.text() == "Regularize"][0]
         state.seen = {i.instance_id for i in box.parent()._scene.selectedItems()}
         state.text = box.text() + "\n" + box.informativeText()
         for b in box.buttons():
@@ -187,3 +219,27 @@ def test_nothing_to_do_says_so(win, answer):
     assert answer.seen is None
     assert "already matches" in answer.text
     assert d.undo_stack.count() == n
+
+
+def test_hand_set_wire_is_named_and_can_be_included(win, answer):
+    """The dialog no longer says every wire matches when a kept wire
+    differs; ticking the box regularizes it."""
+    from diagrammer.commands.style_command import ChangeStyleCommand
+    d = _on(win)
+    ws = chain(d)
+    spoil(d, ws[0], 6.0)
+    d.undo_stack.push(ChangeStyleCommand(d._items[ws[0]], "style_deliberate",
+                                         False, True))
+    answer.reply = "Cancel"
+    win._regularize_now_act.trigger()
+    assert "already matches" not in answer.text
+    assert "kept on purpose" in answer.text
+    assert answer.enabled is False         # nothing to do without the box
+    assert widths(d, ws) == [6.0, 2.0]
+
+    answer.reply, answer.tick = "Regularize", True
+    win._regularize_now_act.trigger()
+    assert answer.seen == {d._items[ws[0]].instance_id}
+    assert answer.enabled is True
+    assert widths(d, ws) == [2.0, 2.0]
+    assert not d._items[ws[0]].style_deliberate
