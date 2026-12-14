@@ -62,6 +62,6 @@
   </g>
   <g id="labels">
     <text id="label:name" x="60.4" y="30" data-dir="right" font-size="14">J</text>
-    <text id="label:value" x="19.8" y="30" data-dir="left" font-size="14">$L_J$</text>
+    <text id="label:value" x="19.6" y="30" data-dir="left" font-size="14">$L_J$</text>
   </g>
 </svg>
