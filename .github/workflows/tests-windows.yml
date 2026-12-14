@@ -1,0 +1,42 @@
+name: Tests (Windows)
+
+# Most users run Diagrammer on Windows; development happens on macOS. This
+# runs the suite on windows-latest so platform bugs show up on a PR instead
+# of in a user's hands. Kept separate from build.yml, which only runs on tags.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # same as the release build
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[mcp]" pytest
+
+      - name: Run tests (one process per file)
+        env:
+          PYTHONFAULTHANDLER: "1"
+        run: python tools/ci/run_tests_per_file.py
