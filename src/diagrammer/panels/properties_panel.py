@@ -570,8 +570,9 @@ class PropertiesPanel(QDockWidget):
 
     def _differs_from_leads(self, item) -> bool:
         from diagrammer.wirecheck import WIDTH_TOL, colors_match
-        from diagrammer.wirecheck.scene import expected_style
-        want_w, want_c = expected_style(self._scene, item)
+        from diagrammer.wirecheck.scene import wanted_style
+        # A styled wire is measured against its style (Cold water is blue).
+        want_w, want_c = wanted_style(self._scene, item)
         return ((want_w is not None
                  and abs(item.line_width - want_w) > WIDTH_TOL)
                 or (want_c is not None
@@ -620,9 +621,10 @@ class PropertiesPanel(QDockWidget):
         btn.setVisible(bool(text))
 
     def _match_leads(self, item, width_spin) -> None:
-        """Give the wire its leads' style and clear the deliberate mark."""
-        from diagrammer.wirecheck.scene import expected_style
-        want_w, want_c = expected_style(self._scene, item)
+        """Give the wire its leads' style (its wire style's, where that sets
+        one) and clear the deliberate mark."""
+        from diagrammer.wirecheck.scene import wanted_style
+        want_w, want_c = wanted_style(self._scene, item)
         stack = self._scene.undo_stack
         stack.beginMacro("Match leads")
         try:

@@ -88,3 +88,69 @@ def test_shipped_twins_are_clean():
     from diagrammer.svglint.twins import check_twins
     root = Path(__file__).resolve().parent.parent / "src/diagrammer/components"
     assert check_twins(root, ("PLUMBING_2pt", "PLUMBING_3pt")) == []
+
+
+# --- the wiring check measures a styled wire against its style ------------
+
+def _findings(d):
+    from diagrammer import wirecheck
+    from diagrammer.wirecheck.scene import snapshot
+    snap = snapshot(d.scene)
+    return snap, wirecheck.check(snap)
+
+
+def test_styled_wires_are_clean_and_not_deliberate(d):
+    """A Cold water wire is blue and its leads black: that is its style, not
+    a fault. It used to be marked deliberate when drawn, which hid every
+    Plumbing and Vacuum wire from Check Wiring."""
+    d.add(P2 + "equipment/water_heater", at=(0, 0), anchor="cold", id="WH")
+    d.add(P2 + "fixtures/lavatory", at=(200, 200), anchor="hot", id="LAV")
+    hot = d.connect("WH", "hot", "LAV", "hot")
+    cold = d.connect("WH", "cold", "LAV", "cold")
+    assert not any(d._items[w].style_deliberate for w in (hot, cold))
+    assert _findings(d)[1] == []
+
+
+def test_a_resized_styled_wire_is_flagged_and_fixed(d):
+    from diagrammer import wirecheck
+    from diagrammer.wirecheck.scene import apply_fix
+    d.add(P2 + "equipment/water_heater", at=(0, 0), anchor="cold", id="WH")
+    d.add(P2 + "fixtures/toilet", at=(200, 200), anchor="cold", id="WC")
+    w = d.connect("WH", "cold", "WC", "cold")
+    d._items[w].line_width = 0.5
+    snap, (f,) = _findings(d)
+    assert f.check_id == "wire-width"
+    assert f.message == "wire is 0.5 pt; its style (Cold water) is 2 pt"
+    (fix,) = f.fixes
+    assert wirecheck.verified(snap, f, fix)
+    apply_fix(d.scene, fix)
+    assert d._items[w].line_width == 2.0 and _findings(d)[1] == []
+
+
+def test_a_recoloured_styled_wire_is_flagged(d):
+    from PySide6.QtGui import QColor
+    d.add(P2 + "valves/gate_valve", at=(0, 0), anchor="in", id="A")
+    d.add(P2 + "fixtures/kitchen_sink", at=(100, 100), anchor="cold", id="KS")
+    w = d.connect("A", "out", "KS", "cold")
+    d._items[w].line_color = QColor("#000000")
+    (f,) = _findings(d)[1]
+    assert f.check_id == "wire-color" and "Cold water" in f.message
+
+
+def test_old_preset_deliberate_mark_is_dropped_on_load(d, lib, tmp_path):
+    d.add(P2 + "equipment/water_heater", at=(0, 0), anchor="cold", id="WH")
+    d.add(P2 + "fixtures/lavatory", at=(200, 200), anchor="hot", id="LAV")
+    as_styled = d.connect("WH", "hot", "LAV", "hot")
+    resized = d.connect("WH", "cold", "LAV", "cold")
+    for w in (as_styled, resized):          # as a file from before the fix
+        d._items[w].style_deliberate = True
+    d._items[resized].line_width = 1.0
+    path = d.save(tmp_path / "old.dgm")
+    again = Diagram(lib)
+    again.load(path)
+    from diagrammer.items.connection_item import ConnectionItem
+    by_width = {c.line_width: c.style_deliberate
+                for c in again.scene.items() if isinstance(c, ConnectionItem)}
+    # Still exactly as its style draws it: the mark was the preset's.
+    # Changed since: kept, as the user may have meant it.
+    assert by_width == {2.0: False, 1.0: True}

@@ -267,9 +267,11 @@ def test_a_mismatch_through_a_junction(d):
 
 
 def test_a_deliberate_wire_does_not_hide_it(d):
-    # A style with its own width marks the wire deliberate.
     wid = d.connect("PUMP", "right", "CF_VALVE", "left")
-    assert _conn(d, wid).style_deliberate
+    # A style with its own width no longer marks the wire deliberate (the
+    # check measures it against its style); a kept wire still warns.
+    assert not _conn(d, wid).style_deliberate
+    _conn(d, wid).style_deliberate = True
     assert d.warnings(wid)
 
 

@@ -67,7 +67,7 @@ pipes) or Slides (3 pt). Fixtures take their supplies at the top, hot on the
 left of cold, and drain at the bottom. A pipe drawn from a hot port starts
 as **Hot water** (red), from a cold port as **Cold water** (blue), from a
 drain as **Waste**, from a vent as **Vent** (dashed) and from a gas port as
-**Gas** (dash-dot); between valves, or from a junction, it starts as plain
+**Gas** (dash-dot); between valves, or from a tee, it starts as plain
 **Pipe**, so pick the line from the **Wire Style** menu. Hot water run into a
 cold inlet is drawn but flagged.
 
