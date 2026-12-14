@@ -28,6 +28,34 @@ from diagrammer.utils.polarity import display_color
 
 # Minimum radius of the filled dot drawn where >= 3 wires meet
 JUNCTION_DOT_RADIUS = 3.5
+
+
+def end_marker_radii(marker: str, width: float) -> tuple[float, float]:
+    """(radius, stroke width) of an explicit end dot on a line of *width*.
+
+    Shared by free wire ends (``JunctionItem.end_marker``) and part lead
+    ends (``ComponentItem.lead_end_markers``) so the two look the same.
+    Stroke is 0 for the filled dot.
+    """
+    if marker == "filled":
+        return max(JUNCTION_DOT_RADIUS, width * 0.9), 0.0
+    return max(4.5, width * 1.1), max(1.5, width * 0.6)
+
+
+def paint_end_marker(painter, center, marker: str, color, width: float) -> None:
+    """Paint an explicit end dot at *center* (item coords)."""
+    r, stroke = end_marker_radii(marker, width)
+    rect = QRectF(center.x() - r, center.y() - r, r * 2, r * 2)
+    if marker == "filled":
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(color))
+    else:  # "open" — hollow terminal circle
+        from diagrammer.panels.settings_dialog import app_settings
+        painter.setPen(QPen(color, stroke))
+        # Background fill so the line visually terminates at the ring
+        painter.setBrush(QBrush(
+            display_color(app_settings.current_background_color())))
+    painter.drawEllipse(rect)
 # Wires that must meet at a junction for the automatic dot. Two wires are
 # a bend or a straight run (e.g. what's left of a tee after deleting its
 # branch), which takes no dot by schematic convention.
@@ -260,9 +288,7 @@ class JunctionItem(QGraphicsItem):
     def _marker_radii(self, width: float) -> tuple[float, float]:
         """(radius, stroke width) of the explicit end marker for a wire
         of *width*; stroke is 0 for the filled dot."""
-        if self._end_marker == "filled":
-            return max(JUNCTION_DOT_RADIUS, width * 0.9), 0.0
-        return max(4.5, width * 1.1), max(1.5, width * 0.6)
+        return end_marker_radii(self._end_marker, width)
 
     def _marker_extent(self) -> float:
         """Outer radius of the explicit end marker, or 0 when there is none."""
@@ -283,18 +309,8 @@ class JunctionItem(QGraphicsItem):
                      if scene is not None and hasattr(scene, 'connections_on_port')
                      else [])
             color, width = self._attached_style(conns)
-            r, stroke = self._marker_radii(width)
-            if self._end_marker == "filled":
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QBrush(color))
-                painter.drawEllipse(QRectF(-r, -r, r * 2, r * 2))
-            else:  # "open" — hollow terminal circle
-                from diagrammer.panels.settings_dialog import app_settings
-                painter.setPen(QPen(color, stroke))
-                # Background fill so the wire visually terminates at the ring
-                painter.setBrush(QBrush(
-                    display_color(app_settings.current_background_color())))
-                painter.drawEllipse(QRectF(-r, -r, r * 2, r * 2))
+            paint_end_marker(painter, QPointF(0, 0), self._end_marker,
+                             color, width)
             return
 
         conns = self._dot_connections()

@@ -71,6 +71,8 @@ class SwapComponentCommand(QUndoCommand):
         new.set_style_overrides(_carried_overrides(old, new))
         # Label slots carry over by name; a twin declares the same ones.
         new.labels_from_dict(old.labels_to_dict())
+        # Lead end dots carry over by port name, like labels.
+        new.lead_end_markers = old.lead_end_markers
         new.setPos(old.pos())
         # Twins can differ in viewBox (a heavier stroke needs more margin),
         # which moves the rotation origin. Land the ports where the old ones
