@@ -21,7 +21,7 @@ leads: optional
 # Pipes turn square, as elbows do. Colours are the usual ones on colour
 # plumbing diagrams (blue cold, red hot); patterns keep them apart in black
 # and white: Hot return is long-dashed, Vent dashed, Gas dash-dot. A wire between
-# parts with no kind starts as Pipe (black).
+# parts with no kind takes the style already on the line, else Pipe (black).
 wire_styles:
   pipe:
     name: Pipe

@@ -221,7 +221,8 @@ the 40 pt step (`data-step` on the break line) keeps them on the grid.
 ports (pumps, chambers, load lock, gauges), whose wires start as *Pumping
 line*, and `gas` on gas fittings (cylinders, MFC), whose wires start as *Gas
 line*. Valves and the gas volume carry none, so they join either side and a
-wire from them takes the far end's style. `vac` and `gas` do not mate, so a
+wire from them takes the far end's style, else the style already on the
+line (below). `vac` and `gas` do not mate, so a
 gas line run straight into a pumping port is reported. The sized kinds
 (`kf16`, `kf25`, `kf40`, `cf133`, `cf275`, `cf450`, `iso100`; `vcr4`,
 `swg4`) are declared for parts that know their hardware: each mates with the
@@ -265,9 +266,17 @@ patterns keep the lines apart in black and white.
 style of the same name (`drain` picks Waste). `drain` mates with `vent`
 (a vent ties into the drain stack); hot and cold never mate, so hot water
 run into a cold inlet is reported. Valves, unions, caps, the expansion
-tank and the circulator carry no kind, so a wire between two of them (or
-from a node) starts as Pipe. The mixing valve's tempered outlet is `hot`;
+tank and the circulator carry no kind. The mixing valve's tempered outlet is `hot`;
 the water heater's T&P relief is `drain`.
+
+**A wire with no kind at either end follows the line** (Joe, 2026-12-14),
+in any mode that declares port kinds (Vacuum, Plumbing; not Circuits, where
+a dashed wire is not continued past a resistor). A pipe drawn on from a
+valve or a node takes the style of a wire already on that port, else of a
+wire on the part's other ports when the part declares no kinds (the line
+passes through a valve or a union). Only a style of the same mode counts;
+with nothing on the line it starts as the default (Pipe, Pumping line).
+`commands/wire_style_command.line_style_key`. A port kind still wins.
 
 ## The house electrical mode (phase 6)
 

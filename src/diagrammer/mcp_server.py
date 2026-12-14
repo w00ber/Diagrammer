@@ -130,8 +130,10 @@ Conventions:
   run left-right, "in" to "out" (check valve and circulator flow that
   way). Port kinds cold/hot/drain/vent/gas set the wire style (Cold water,
   Hot water, Waste, Vent, Gas); a wire between two parts with no kind
-  (valve to valve, or from a node) starts as plain Pipe, so pass style=
-  ("cold", "hot", "hot_return", "waste", "vent", "gas") for those. Use
+  (valve to valve, or from a node) takes the style already on the line
+  (a wire on that port, or through the valve), else plain Pipe: draw a
+  line from its kinded end outward, or pass style= ("cold", "hot",
+  "hot_return", "waste", "vent", "gas"). Use
   add_node for tees. Hot into a cold port is reported as a warning.
 - House electrical (ELECTRICAL): a schematic circuit map of a house, not a
   floor plan; one wire is one circuit run. Two-terminal devices

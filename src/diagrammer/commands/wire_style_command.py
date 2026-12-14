@@ -63,11 +63,47 @@ def kind_style_key(scene, source_port, target_port=None) -> str | None:
 
 def new_wire_style_key(scene, source_port, target_port=None) -> str | None:
     """The style a new wire is given when nobody named one: a port kind's
-    (:func:`kind_style_key`), else the context mode's default."""
+    (:func:`kind_style_key`), else the style already on the line
+    (:func:`line_style_key`), else the context mode's default."""
     from diagrammer.modes.wire_styles import default_key
+    mode_id = context_mode_for(scene, source_port, target_port)
     return (kind_style_key(scene, source_port, target_port)
-            or default_key(context_mode_for(scene, source_port, target_port),
-                           getattr(scene, "profile", None)))
+            or line_style_key(scene, source_port, target_port, mode_id)
+            or default_key(mode_id, getattr(scene, "profile", None)))
+
+
+def line_style_key(scene, source_port, target_port, mode_id: str
+                   ) -> str | None:
+    """The style of the line a new wire continues, when neither end has a
+    port kind: a pipe drawn from a valve on a Cold water line is Cold water
+    too (Joe, 2026-12-14). Only in a mode that declares port kinds
+    (Vacuum, Plumbing), where a style names what runs through the pipe; a
+    Circuits wire is not continued as dashed past a resistor.
+
+    The line is any wire already on either end's port (a junction's
+    included), then on the other ports of an end's part when that part
+    declares no kinds at all (a valve, a union: the line passes through
+    it). Only a style of *mode_id*'s set counts. None when nothing says."""
+    from diagrammer.modes.profile import find_mode
+    mode = find_mode(mode_id)
+    if mode is None or not mode.port_kinds or scene is None \
+            or not hasattr(scene, "connections_on_port"):
+        return None
+    ends = [p for p in (source_port, target_port) if p is not None]
+    ports = list(ends)
+    for port in ends:
+        comp = getattr(port, "component", None)
+        others = [p for p in getattr(comp, "ports", ()) or () if p is not port]
+        if getattr(comp, "component_def", None) is not None and \
+                not any(port_kind(p) for p in (port, *others)):
+            ports.extend(others)
+    prefix = mode_id + "/"
+    for port in ports:
+        for conn in scene.connections_on_port(port):
+            key = getattr(conn, "wire_style", None)
+            if isinstance(key, str) and key.startswith(prefix):
+                return key
+    return None
 
 
 def context_mode_for(scene, source_port, target_port=None) -> str:
