@@ -693,13 +693,30 @@ def twin_sets(modes: Iterable[Mode] | None = None
 
 def twin_libraries(modes: Iterable[Mode] | None = None) -> dict[str, float]:
     """Every library that has twins, with its lead weight: the twin sets of
-    all modes merged. Today that is Circuits' Paper and Slides alone."""
+    all modes merged (Circuits' Paper and Slides, Vacuum's JOETEK Paper and
+    Slides). A part swaps only within its own set: see
+    :func:`twin_partners`."""
     out: dict[str, float] = {}
     for group in twin_sets(modes):
         for name, weight in group.items():
             if weight is not None:
                 out.setdefault(name, weight)
     return out
+
+
+def twin_partners(name: str, modes: Iterable[Mode] | None = None
+                  ) -> dict[str, float]:
+    """The twin set holding library *name* (case-insensitive), itself
+    included, as ``{library: lead width}``; empty when it has no twins.
+
+    Twins are matched only inside one set: a PAPER_2pt part has its twin in
+    SLIDES_3pt, never in JOETEK_3pt, though all of them are in
+    :func:`twin_libraries`."""
+    folded = name.casefold()
+    for group in twin_sets(modes):
+        if any(lib.casefold() == folded for lib in group):
+            return {lib: w for lib, w in group.items() if w is not None}
+    return {}
 
 
 def label_defaults(modes: Iterable[Mode] | None = None
@@ -730,5 +747,6 @@ __all__ = [
     "PortKind", "Presentation", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
+    "twin_partners",
     "twin_sets", "user_modes_dir",
 ]

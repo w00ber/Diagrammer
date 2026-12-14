@@ -1137,13 +1137,8 @@ class ComponentItem(QGraphicsItem):
         Only shortens a lead when a wire connects perpendicular to it.
         Inline (collinear) connections leave the lead at full length.
         """
-        from diagrammer.panels.settings_dialog import app_settings
         scene = self.scene()
         if scene is None:
-            return {}
-
-        radius = app_settings.default_corner_radius
-        if radius <= 0:
             return {}
 
         shortening: dict[str, float] = {}
@@ -1193,8 +1188,13 @@ class ComponentItem(QGraphicsItem):
                     continue  # wire is inline with lead — no shortening
 
                 # Wire is perpendicular — shorten by 2*radius so
-                # build_rounded_path can apply the full corner radius
-                shortening[port.port_name] = radius * 2.0
+                # build_rounded_path can apply the full corner radius.
+                # The wire's own radius, not the app default: a wire
+                # styled with square corners (the vacuum pipes) draws no
+                # arc, and a lead cut back for one leaves a gap.
+                radius = item.corner_radius
+                if radius > 0:
+                    shortening[port.port_name] = radius * 2.0
 
         return shortening
 

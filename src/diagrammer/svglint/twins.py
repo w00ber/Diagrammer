@@ -33,12 +33,14 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from diagrammer.modes import twin_libraries
+from diagrammer.modes import twin_libraries, twin_partners
 from diagrammer.svglint.model import Finding, Marker
 
 #: The libraries that come in twins, and their lead weight: the presentations
 #: of every mode that has more than one (``diagrammer.modes.twin_libraries``).
-#: Today that is Circuits, ``{"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0}``.
+#: Today: Circuits (PAPER_2pt, SLIDES_3pt) and Vacuum (JOETEK_2pt,
+#: JOETEK_3pt). Parts are paired only inside one mode's set
+#: (``diagrammer.modes.twin_partners``).
 #: CRYO_WIRING_6pt is a mode of its own with one presentation, so it has no
 #: twins and is not checked.
 TWIN_LIBRARIES: dict[str, float] = twin_libraries()
@@ -211,12 +213,18 @@ def check_twins(components: Path,
     keys = {lib: _keys(root) for lib, root in roots.items()}
     out: list[TwinFinding] = []
     order = list(roots)
+
+    def partners(lib: str) -> list[str]:
+        # Pair only inside one mode's twin set; a library no set declares
+        # (a test's ad-hoc pair) pairs with every other library given.
+        mine = {n.casefold() for n in twin_partners(lib)}
+        return [o for o in order if o != lib
+                and (not mine or o.casefold() in mine)]
+
     for i, lib in enumerate(order):
         for rel, path in keys[lib].items():
             twinned = False
-            for other in order:
-                if other == lib:
-                    continue
+            for other in partners(lib):
                 match = find_twin(rel, keys[other])
                 if match is None:
                     continue
@@ -231,8 +239,7 @@ def check_twins(components: Path,
                 out.append(TwinFinding(path, Finding(
                     check_id="no-twin",
                     severity="info",
-                    message=("no twin in "
-                             + ", ".join(o for o in order if o != lib)),
+                    message=("no twin in " + ", ".join(partners(lib))),
                     detail=("Convert to Library leaves this part as it is. "
                             "Some parts exist in one library on purpose."),
                 )))

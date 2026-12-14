@@ -6,6 +6,7 @@ checks themselves never see them.
 
 from __future__ import annotations
 
+from diagrammer.modes import twin_partners
 from diagrammer.svglint.twins import TWIN_LIBRARIES
 from diagrammer.wirecheck.model import End, Snapshot, Twin, Wire
 
@@ -253,6 +254,8 @@ def convert_diagram(scene, library_name: str) -> tuple[int, list[str]]:
     library = getattr(scene, "library", None)
     if library is None:
         return 0, []
+    # Only parts of the same twin set swap: Circuits' twins, not JOETEK's.
+    partners = twin_partners(library_name)
     snap = snapshot(scene)
     swaps: dict[str, str] = {}
     left: list[str] = []
@@ -260,7 +263,7 @@ def convert_diagram(scene, library_name: str) -> tuple[int, list[str]]:
         if not isinstance(item, ComponentItem):
             continue
         lib = item.library_key.split("/", 1)[0]
-        if lib == library_name or lib not in WEIGHT_LIBRARIES:
+        if lib == library_name or lib not in partners:
             continue
         twin = snap.twins.get(item.instance_id)
         if twin is None or twin.library != library_name:
@@ -340,7 +343,7 @@ def twin_key(library, key: str) -> str | None:
     if src is None:
         return None
     names = {p.name for p in src.ports}
-    for other in WEIGHT_LIBRARIES:
+    for other in twin_partners(top):
         if other == top:
             continue
         rels = {k.partition("/")[2]: k for k in library._by_key
@@ -506,8 +509,9 @@ def hidden_after_convert(categories, hidden: set[str],
         top, _, rest = cat.partition("/")
         return top, rest
 
+    partners = twin_partners(library_name)
     others = [c for c in cats
-              if split(c)[0] in WEIGHT_LIBRARIES and split(c)[0] != library_name]
+              if split(c)[0] in partners and split(c)[0] != library_name]
     target = [c for c in cats if split(c)[0] == library_name]
     shown_rel = {split(c)[1] for c in others if c not in hidden}
     others_rel = {split(c)[1] for c in others}

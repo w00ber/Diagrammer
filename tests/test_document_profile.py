@@ -48,11 +48,11 @@ def test_rejects_what_is_not_a_profile(bad):
 
 
 def test_an_unknown_mode_is_kept_but_behaves_as_open():
-    prof = DocumentProfile.from_data({"mode": "vacuum", "presentation": "x"})
-    assert prof.mode == "vacuum"            # saved again as written
+    prof = DocumentProfile.from_data({"mode": "plumbing", "presentation": "x"})
+    assert prof.mode == "plumbing"          # saved again as written
     assert is_open(prof)
     assert panel_libraries(prof, TOPS) is None
-    assert "vacuum" in label(prof)
+    assert "plumbing" in label(prof)
 
 
 def test_an_unknown_presentation_falls_back_to_the_first():
@@ -88,8 +88,9 @@ def test_show_other_offers_only_the_matching_presentation():
     shown = panel_libraries(PAPER.with_changes(show_other=True), TOPS)
     assert shown[-1] == "CRYO_WIRING_6pt"   # below the mode's own
     assert "SLIDES_3pt" not in shown        # the twin is never borrowed
-    # Cryo wiring has no "wiring" presentation in Circuits: all of them.
-    assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt"]
+    # Cryo wiring has no "wiring" presentation elsewhere: all of them.
+    assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt",
+                                     "JOETEK_2pt", "JOETEK_3pt"]
 
 
 def test_borrowed_libraries_one_by_one():
@@ -135,14 +136,14 @@ def test_weight_library_comes_from_the_presentation():
 def test_user_modes_are_offered(isolate_user_modes):
     from diagrammer import modes
     isolate_user_modes.mkdir()
-    (isolate_user_modes / "vac.yaml").write_text(
-        "id: vacuum\nname: Vacuum\norder: 30\npresentations:\n"
-        "  paper:\n    name: Paper\n    libraries:\n      JOETEK: {}\n")
-    assert "vacuum" in [m.id for m in modes.reload_modes()]
-    prof = DocumentProfile(mode="vacuum", presentation="paper")
-    assert panel_libraries(prof, TOPS + ["JOETEK"])[0] == "JOETEK"
+    (isolate_user_modes / "plumb.yaml").write_text(
+        "id: plumbing\nname: Plumbing\norder: 40\npresentations:\n"
+        "  paper:\n    name: Paper\n    libraries:\n      PIPES: {}\n")
+    assert "plumbing" in [m.id for m in modes.reload_modes()]
+    prof = DocumentProfile(mode="plumbing", presentation="paper")
+    assert panel_libraries(prof, TOPS + ["PIPES"])[0] == "PIPES"
     # Validation still reads the shipped manifests only.
-    assert "vacuum" not in [m.id for m in builtin_modes()]
+    assert "plumbing" not in [m.id for m in builtin_modes()]
 
 
 def test_explicit_modes_argument():
@@ -359,4 +360,4 @@ def test_saved_profile_reopens(win, tmp_path):
     win._file_new_in_mode(CRYO)
     win._open_file(str(path))
     assert win._scene.profile == SLIDES.with_changes(show_other=True)
-    assert _tops(win)[-1] == "CRYO_WIRING_6pt"
+    assert _tops(win)[-2:] == ["CRYO_WIRING_6pt", "JOETEK_3pt"]

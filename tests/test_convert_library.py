@@ -592,7 +592,9 @@ def test_convert_menu_converts_and_rechecks(isolate_component_overlay,
         # Labelled by mode and presentation (modes phase 1).
         paper = "Circuits \u00b7 Paper (PAPER_2pt, 2 pt)"
         assert set(acts) == {paper,
-                             "Circuits \u00b7 Slides (SLIDES_3pt, 3 pt)"}
+                             "Circuits \u00b7 Slides (SLIDES_3pt, 3 pt)",
+                             "Vacuum \u00b7 Paper (JOETEK_2pt, 2 pt)",
+                             "Vacuum \u00b7 Slides (JOETEK_3pt, 3 pt)"}
         acts[paper].trigger()
         keys = sorted(i.library_key for i in scene.items()
                       if hasattr(i, "library_key"))

@@ -19,7 +19,7 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits** or **Cryo wiring** — and, where the mode has more than one, a
+**Circuits**, **Cryo wiring** or **Vacuum** — and, where the mode has more than one, a
 **presentation**: where it will be shown, such as **Paper** (2 pt lines) or
 **Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
 
@@ -45,6 +45,15 @@ Every diagram is drawn in a **mode** — what you are drawing, such as
   mode library it uses is shown too. Nothing in the file changes until you
   save it.
 
+**Vacuum** draws pumping systems and gas manifolds with the JOETEK library
+(pumps, valves, gate valves, chambers, load lock, gas cylinders, MFC,
+gauges), at Paper (2 pt pipes) or Slides (3 pt pipes). Pipes have square
+corners. A pipe drawn from a pump, chamber or gauge starts as a **Pumping
+line**, one from a gas cylinder or MFC as a **Gas line**; running a gas line
+straight into a pumping port is drawn but flagged, since it needs a valve or
+an adapter. Chambers have no lead stubs: attach a pipe anywhere along the
+wall where the ports are (one every 20 pt, and the middle of each dome).
+
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
 can add your own in `~/.diagrammer/modes/`.
@@ -63,7 +72,7 @@ can add your own in `~/.diagrammer/modes/`.
 ### Tips
 
 - **Grid alignment**: Design SVG ports at multiples of the grid spacing (default 20pt) for clean snapping
-- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, 3 pt in SLIDES_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
+- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt and JOETEK_2pt, 3 pt in SLIDES_3pt and JOETEK_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
 - **Butt caps**: Use `stroke-linecap: butt` on leads so they end flush at the port; see the component spec
 - **Corner rounding**: The corner radius (Settings > Line Styles) controls how smoothly wires turn. Components with a `leads` layer get automatic lead shortening for seamless rounded corners.
 - **Zoom for precision**: Use Z (zoom window) to zoom into detailed areas
@@ -401,7 +410,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Show Junctions | Toggle junction dot visibility |
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
-| Convert Diagram to Library | Swap every part with a twin to Paper (`PAPER_2pt`) or Slides (`SLIDES_3pt`); in Circuits this changes the diagram's presentation |
+| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum; in a diagram of that mode this changes its presentation |
 
 ### Regularize Wiring (Shift+W)
 
@@ -430,8 +439,9 @@ With the mode off, wires keep the default color and nothing is reported.
 
 ### Swap to Twin
 
-Most `PAPER_2pt` parts have a **twin** in `SLIDES_3pt`: the same drawing at
-the other line weight, with the same ports in the same places. Right-click a
+Most `PAPER_2pt` parts have a **twin** in `SLIDES_3pt`, and every
+`JOETEK_2pt` part one in `JOETEK_3pt`: the same drawing at the other line
+weight, with the same ports in the same places. Right-click a
 placed part and choose **Swap to SLIDES_3pt Twin** (or **PAPER_2pt**) to
 replace it. It keeps its position, rotation, flip, stretch, layer and groups,
 and each wire stays on the port of the same name. Wires that followed the old
