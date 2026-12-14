@@ -571,8 +571,12 @@ what each becomes, e.g. *Wire CAP1:bottom – IND1:top: width 6 pt → 2 pt*.
 
 What it leaves alone:
 
-- wires marked as **kept on purpose** (a rejected finding, or a width
-  already chosen for disagreeing leads);
+- wires marked as **kept on purpose**. A wire whose width or colour you type
+  in Properties while Regularize Wiring is on is marked this way (the note
+  under the field says so), as is a rejected finding or a width chosen for
+  disagreeing leads. The dialog counts them, and its **Also regularize the
+  wires kept on purpose** checkbox includes them: they are then highlighted
+  and reset with the rest, and lose the mark;
 - findings with no recommended fix, such as leads that disagree when the
   diagram has no clear library, or junction runs with no lead to follow:
   those are decisions, so the dialog counts them and Check Wiring lists them;

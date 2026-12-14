@@ -53,7 +53,7 @@ Some common workflows:
 
 - **Turning a paper figure into a slide:** choose *Slides (3 pt)* from the library panel's **Mode** button (or *Routing → Convert Diagram to Library → Circuits · Slides*). Every part that has a twin is swapped, in one undo step, and the wires that follow those leads are restyled. The diagram is now a Slides diagram, so the library panel offers SLIDES_3pt. The status bar names any part that has no twin. If anything is left over, the Check Wiring panel opens with it.
 - **Tidying an older diagram:** *Routing → Check Wiring…* lists every wire that doesn't match its leads. Click a finding to zoom to it, then **Accept** the suggested fix or **Reject** to keep the wire as it is. **Accept all like this** fixes every finding of that kind in one step.
-- **Fixing everything at once:** *Routing → Regularize Now…* highlights every wire and part that would change, lists the changes, and applies all of Check Wiring's recommendations in one undo step when you confirm. Wires you kept on purpose are left alone.
+- **Fixing everything at once:** *Routing → Regularize Now…* highlights every wire and part that would change, lists the changes, and applies all of Check Wiring's recommendations in one undo step when you confirm. Wires you kept on purpose (including ones you resized by hand) are left alone unless you tick the dialog's checkbox to include them.
 - **One part from the wrong library:** right-click it and choose **Swap to … Twin**. It keeps its place, rotation, flip, stretch and wires.
 - **One lead that should look different:** select the part and change that port's lead under **Leads** in the Properties panel. **Reset** puts it back.
 
