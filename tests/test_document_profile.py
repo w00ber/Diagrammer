@@ -48,11 +48,11 @@ def test_rejects_what_is_not_a_profile(bad):
 
 
 def test_an_unknown_mode_is_kept_but_behaves_as_open():
-    prof = DocumentProfile.from_data({"mode": "electrical", "presentation": "x"})
-    assert prof.mode == "electrical"          # saved again as written
+    prof = DocumentProfile.from_data({"mode": "optics", "presentation": "x"})
+    assert prof.mode == "optics"          # saved again as written
     assert is_open(prof)
     assert panel_libraries(prof, TOPS) is None
-    assert "electrical" in label(prof)
+    assert "optics" in label(prof)
 
 
 def test_an_unknown_presentation_falls_back_to_the_first():
@@ -91,7 +91,8 @@ def test_show_other_offers_only_the_matching_presentation():
     # Cryo wiring has no "wiring" presentation elsewhere: all of them.
     assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt",
                                      "JOETEK_2pt", "JOETEK_3pt",
-                                     "PLUMBING_2pt", "PLUMBING_3pt"]
+                                     "PLUMBING_2pt", "PLUMBING_3pt",
+                                     "ELECTRICAL_2pt", "ELECTRICAL_3pt"]
 
 
 def test_borrowed_libraries_one_by_one():
@@ -137,14 +138,14 @@ def test_weight_library_comes_from_the_presentation():
 def test_user_modes_are_offered(isolate_user_modes):
     from diagrammer import modes
     isolate_user_modes.mkdir()
-    (isolate_user_modes / "elec.yaml").write_text(
-        "id: electrical\nname: Electrical\norder: 50\npresentations:\n"
-        "  paper:\n    name: Paper\n    libraries:\n      PANEL: {}\n")
-    assert "electrical" in [m.id for m in modes.reload_modes()]
-    prof = DocumentProfile(mode="electrical", presentation="paper")
-    assert panel_libraries(prof, TOPS + ["PANEL"])[0] == "PANEL"
+    (isolate_user_modes / "optics.yaml").write_text(
+        "id: optics\nname: Optics\norder: 50\npresentations:\n"
+        "  paper:\n    name: Paper\n    libraries:\n      LENSES: {}\n")
+    assert "optics" in [m.id for m in modes.reload_modes()]
+    prof = DocumentProfile(mode="optics", presentation="paper")
+    assert panel_libraries(prof, TOPS + ["LENSES"])[0] == "LENSES"
     # Validation still reads the shipped manifests only.
-    assert "electrical" not in [m.id for m in builtin_modes()]
+    assert "optics" not in [m.id for m in builtin_modes()]
 
 
 def test_explicit_modes_argument():
@@ -206,7 +207,7 @@ def test_an_old_file_gets_an_inferred_profile(d, tmp_path):
 def test_headless_rejects_unknown_modes(d):
     from diagrammer.headless import DiagramError
     with pytest.raises(DiagramError, match="unknown mode"):
-        d.set_mode("electrical")
+        d.set_mode("optics")
     with pytest.raises(DiagramError, match="no presentation"):
         d.set_mode("circuits", "poster")
     with pytest.raises(DiagramError, match="unknown mode"):
@@ -361,5 +362,5 @@ def test_saved_profile_reopens(win, tmp_path):
     win._file_new_in_mode(CRYO)
     win._open_file(str(path))
     assert win._scene.profile == SLIDES.with_changes(show_other=True)
-    assert _tops(win)[-3:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
-                             "PLUMBING_3pt"]
+    assert _tops(win)[-4:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
+                             "PLUMBING_3pt", "ELECTRICAL_3pt"]

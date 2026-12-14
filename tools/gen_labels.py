@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Add optional label slots to the twin libraries (issue #56): Circuits'
-PAPER_2pt / SLIDES_3pt, Vacuum's JOETEK_2pt / JOETEK_3pt and Plumbing's
-PLUMBING_2pt / PLUMBING_3pt.
+PAPER_2pt / SLIDES_3pt, Vacuum's JOETEK_2pt / JOETEK_3pt, Plumbing's
+PLUMBING_2pt / PLUMBING_3pt and House electrical's ELECTRICAL_2pt /
+ELECTRICAL_3pt.
 
 Labels must exist in *both* libraries with the same slot names, or Convert
 to Library drops them on the switch. So slots are generated per twin pair
@@ -164,11 +165,32 @@ TABLE: list[tuple] = [
     (r"^(union|cap)$", "", None),
 ]
 
+#: Rows for one library family only, tried before ``TABLE``: the family's
+#: parts share stems with other modes' (``water_heater``, ``dishwasher`` are
+#: in PLUMBING too) but want other defaults. Keyed by library name prefix.
+LIBRARY_TABLE: dict[str, list[tuple]] = {
+    # house electrical (ELECTRICAL, tools/gen_electrical.py): a breaker is
+    # named by its circuit number and rated in amps; everything else gets
+    # an empty slot for the room or circuit it belongs to.
+    "ELECTRICAL_": [
+        (r"^main_breaker", "MAIN", "200 A"),
+        (r"^breaker_2p", "1", "30 A"),
+        (r"^breaker_", "1", "20 A"),
+        (r"^subpanel", "", "100 A"),
+        (r"^transformer", "", "16 V"),
+        (r"^generator", "", "7.5 kW"),
+        (r".", "", None),
+    ],
+}
+
 _GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)
 
 
-def _defaults(stem: str) -> tuple[str, str | None, str | None] | None:
-    for pattern, name, value, *placement in TABLE:
+def _defaults(stem: str, library: str | None = None
+              ) -> tuple[str, str | None, str | None] | None:
+    rows = [row for prefix, extra in LIBRARY_TABLE.items()
+            if library and library.startswith(prefix) for row in extra]
+    for pattern, name, value, *placement in rows + TABLE:
         if re.search(pattern, stem):
             if stem.endswith("_LBL"):     # lettering is baked into the part
                 name = ""
@@ -236,7 +258,7 @@ def slots_for(path: Path) -> str | None:
     """The ``<g id="labels">`` block for *path*, or None for no slots."""
     from xml.sax.saxutils import escape
 
-    d = _defaults(path.stem)
+    d = _defaults(path.stem, next((p for p in path.parts if p in LIBRARIES), None))
     if d is None:
         return None
     name, value, placement = d
