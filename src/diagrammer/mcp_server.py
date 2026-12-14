@@ -128,12 +128,18 @@ Conventions:
   washing_machine, floor_drain) take supplies at the top, "hot" left of
   "cold", and drain at the bottom ("drain"). Valves and inline equipment
   run left-right, "in" to "out" (check valve and circulator flow that
-  way). Port kinds cold/hot/drain/vent/gas set the wire style (Cold water,
-  Hot water, Waste, Vent, Gas); a wire between two parts with no kind
+  way). Gas parts (gas_cock, gas_regulator, sediment_trap, range,
+  fireplace) take gas at the top; boiler has supply (top) / return
+  (bottom) / gas / relief; solar_collector in/out at the bottom;
+  solar_tank coil_in/coil_out, cold, hot; heat_exchanger p_in/p_out (left),
+  s_in/s_out (right). Port kinds cold/hot/drain/vent/gas/heat_supply/
+  heat_return/solar set the wire style (Cold water, Hot water, Waste, Vent,
+  Gas, Heating supply, Heating return, Solar loop); a wire between two parts with no kind
   (valve to valve, or from a node) takes the style already on the line
   (a wire on that port, or through the valve), else plain Pipe: draw a
   line from its kinded end outward, or pass style= ("cold", "hot",
-  "hot_return", "waste", "vent", "gas"). Use
+  "hot_return", "waste", "vent", "gas", "heat_supply", "heat_return",
+  "solar"). Use
   add_node for tees. Hot into a cold port is reported as a warning.
 - House electrical (ELECTRICAL): a schematic circuit map of a house, not a
   floor plan; one wire is one circuit run. Two-terminal devices

@@ -776,10 +776,11 @@ files. Their conventions differ from the circuit libraries on purpose:
   flow that way.
 - **Valves** are the ASME bowtie: a dot at the throat for globe, an open
   circle for ball; check is a triangle against a bar.
-- **Lettering** (meters, water heaters, softener, filter, BFP, CO, DW, WM)
-  is outlined text in `upright`.
-- **Port kinds**: `cold`, `hot`, `drain`, `vent`, `gas`; none on valves,
-  unions, caps, the expansion tank and the circulator. See `docs/modes.md`.
+- **Lettering** (meters, water heaters, softener, filter, BFP, CO, DW, WM,
+  BLR) is outlined text in `upright`.
+- **Port kinds**: `cold`, `hot`, `drain`, `vent`, `gas`, `heat_supply`,
+  `heat_return`, `solar`; none on valves, unions, caps, the expansion tank,
+  the circulator and the heat exchanger. See `docs/modes.md`.
 
 ### The house electrical library (ELECTRICAL)
 

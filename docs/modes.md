@@ -246,7 +246,10 @@ hose bib, backflow preventer), `fittings` (union, cap, cleanout, vent
 through the roof), `fixtures` in plan view (lavatory, kitchen sink, toilet,
 bathtub, shower, dishwasher, washing machine, floor drain) and `equipment`
 (tank and tankless water heaters, water and gas meters, softener, filter,
-expansion tank, circulator and sump pumps).
+expansion tank, circulator and sump pumps), `gas` (gas cock, regulator,
+sediment trap, range and fireplace in plan view) and `heating` (boiler,
+solar collector, solar storage tank with coil, plate heat exchanger,
+relief valve).
 
 | Presentation | Library | Pipe (lead) | Outline | Fine |
 | ------------ | ------- | ----------- | ------- | ---- |
@@ -259,11 +262,16 @@ left of cold, and drain at the bottom; inline parts run left to right.
 **Wire styles**: *Pipe* (default, black), *Cold water* (blue `#1f5fbf`),
 *Hot water* (red `#c62828`), *Hot return* (red, long dash), *Waste* (dark
 gray `#555555`), *Vent* (dark gray, dashed), *Gas* (amber `#b26a00`,
-dash-dot). Square corners, like elbows; width 2 / 3 per presentation. The
-patterns keep the lines apart in black and white.
+dash-dot), *Heating supply* (orange `#e65100`), *Heating return* (orange,
+dashed), *Solar loop* (green `#2e7d32`). Square corners, like elbows; width
+2 / 3 per presentation. The patterns keep the lines apart in black and
+white.
 
-**Port kinds**: `cold`, `hot`, `drain`, `vent`, `gas`, each picking the
-style of the same name (`drain` picks Waste). `drain` mates with `vent`
+**Port kinds**: `cold`, `hot`, `drain`, `vent`, `gas`, `heat_supply`,
+`heat_return`, `solar`, each picking the style of the same name (`drain`
+picks Waste). The boiler's supply and return are `heat_supply` /
+`heat_return`, the solar collector and the tank's coil `solar`; the heat
+exchanger carries no kind, as it sits between any two loops. `drain` mates with `vent`
 (a vent ties into the drain stack); hot and cold never mate, so hot water
 run into a cold inlet is reported. Valves, unions, caps, the expansion
 tank and the circulator carry no kind. The mixing valve's tempered outlet is `hot`;
