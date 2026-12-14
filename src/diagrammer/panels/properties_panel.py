@@ -67,14 +67,27 @@ class PropertiesPanel(QDockWidget):
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
         )
 
+    #: Hand-editing one of these on a wire makes it "Custom": it drops its
+    #: wire-style key, so a later document edit of that style leaves it be.
+    _STYLE_LOOK_PROPS = ("line_width", "line_color", "corner_radius", "dash")
+
     def _push_style(self, item, prop: str, old_val, new_val) -> None:
         """Push an undoable style change onto the scene's undo stack."""
         if old_val == new_val:
             return
         from diagrammer.commands.style_command import ChangeStyleCommand
         if self._scene and hasattr(self._scene, 'undo_stack'):
-            cmd = ChangeStyleCommand(item, prop, old_val, new_val)
-            self._scene.undo_stack.push(cmd)
+            stack = self._scene.undo_stack
+            key = getattr(item, 'wire_style', None)
+            if key and prop in self._STYLE_LOOK_PROPS:
+                stack.beginMacro(f"Change {prop}")
+                try:
+                    stack.push(ChangeStyleCommand(item, prop, old_val, new_val))
+                    stack.push(ChangeStyleCommand(item, 'wire_style', key, None))
+                finally:
+                    stack.endMacro()
+                return
+            stack.push(ChangeStyleCommand(item, prop, old_val, new_val))
         else:
             # Fallback: direct mutation
             setattr(item, prop, new_val)
@@ -160,6 +173,7 @@ class PropertiesPanel(QDockWidget):
 
     def _build_connection_form(self, item) -> None:
         self._form.addRow(QLabel("<b>Connection</b>"))
+        self._add_wire_style_rows([item])
 
         width_spin = QDoubleSpinBox()
         width_spin.setRange(0.5, 20.0)
@@ -229,6 +243,85 @@ class PropertiesPanel(QDockWidget):
         default_btn.setToolTip("Use this wire's style as the default for new connections")
         default_btn.clicked.connect(lambda checked=False, it=item: self._set_wire_defaults(it))
         self._form.addRow("", default_btn)
+
+    # -- Wire styles (modes phase 2) --
+
+    def _add_wire_style_rows(self, conns: list) -> None:
+        """"Style" (the presets the wires' mode offers) and "Line" (the
+        pattern alone). A style applies all it sets; a pattern, like any
+        hand edit of the look, makes the wire Custom."""
+        from diagrammer.commands.wire_style_command import styles_offered
+        from diagrammer.modes.wire_styles import DASH_PATTERNS, pattern_name
+        if self._scene is None:
+            return
+        try:
+            offered: list = []
+            for c in conns:
+                for key, st in styles_offered(self._scene, c):
+                    if all(k != key for k, _s in offered):
+                        offered.append((key, st))
+        except Exception:  # a broken user manifest: no picker, no crash
+            logger.exception("wire styles unavailable")
+            offered = []
+        keys = {c.wire_style for c in conns}
+        modes = {k.split("/")[0] for k, _s in offered}
+
+        style_combo = QComboBox()
+        style_combo.setToolTip(
+            "The wire styles of the mode this wire starts in. Edit them "
+            "for this document under Routing ▸ Wire Styles…")
+        for key, st in offered:
+            label = st.name if len(modes) < 2 else f"{st.name} ({key.split('/')[0]})"
+            style_combo.addItem(label, key)
+        current = next(iter(keys)) if len(keys) == 1 else None
+        idx = style_combo.findData(current) if current else -1
+        if idx < 0:
+            style_combo.addItem("Custom" if len(keys) == 1 else "Mixed", None)
+            idx = style_combo.count() - 1
+        style_combo.setCurrentIndex(idx)
+        style_combo.activated.connect(
+            lambda i, cb=style_combo, cs=list(conns): self._apply_wire_style(
+                cs, cb.itemData(i)))
+        self._form.addRow("Style:", style_combo)
+
+        line_combo = QComboBox()
+        for name, dash in DASH_PATTERNS:
+            line_combo.addItem(name, dash)
+        dashes = {tuple(c.dash) for c in conns}
+        name = pattern_name(next(iter(dashes))) if len(dashes) == 1 else None
+        if name is None:
+            line_combo.addItem("Custom" if len(dashes) == 1 else "Mixed", None)
+            line_combo.setCurrentIndex(line_combo.count() - 1)
+        else:
+            line_combo.setCurrentText(name)
+        line_combo.setToolTip("Line pattern. Dashes are drawn with round caps.")
+        line_combo.activated.connect(
+            lambda i, cb=line_combo, cs=list(conns): self._set_wire_dash(
+                cs, cb.itemData(i)))
+        self._form.addRow("Line:", line_combo)
+
+    def _apply_wire_style(self, conns: list, key) -> None:
+        if not key or self._scene is None:
+            return
+        from diagrammer.commands.wire_style_command import apply_wire_style
+        if apply_wire_style(self._scene, conns, key):
+            self.update_for_selection(self._scene)
+
+    def _set_wire_dash(self, conns: list, dash) -> None:
+        if dash is None or self._scene is None:
+            return
+        dash = tuple(dash)
+        todo = [c for c in conns if tuple(c.dash) != dash]
+        if not todo:
+            return
+        stack = self._scene.undo_stack
+        stack.beginMacro("Set line pattern")
+        try:
+            for c in todo:
+                self._push_style(c, 'dash', c.dash, dash)
+        finally:
+            stack.endMacro()
+        self.update_for_selection(self._scene)
 
     # -- Regularize Wiring (#47) --
 
@@ -897,6 +990,7 @@ class PropertiesPanel(QDockWidget):
         conns = [i for i in items if isinstance(i, ConnectionItem)]
         if conns:
             self._form.addRow(QLabel(f"{len(conns)} connection(s)"))
+            self._add_wire_style_rows(conns)
 
             width_spin = QDoubleSpinBox()
             width_spin.setRange(0.5, 20.0)

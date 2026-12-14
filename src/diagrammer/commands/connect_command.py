@@ -163,8 +163,12 @@ class CreateConnectionCommand(QUndoCommand):
         parent: QUndoCommand | None = None,
         *,
         style: tuple[float | None, str | None] | None = None,
+        wire_style: str | None = None,
     ) -> None:
         super().__init__(parent)
+        # Wire-style preset key ("circuits/dashed"); None: the default
+        # style of the mode the wire starts in (modes phase 2).
+        self._wire_style = wire_style
         self._scene = scene
         self._source_port = source_port
         self._target_port = target_port
@@ -210,6 +214,7 @@ class CreateConnectionCommand(QUndoCommand):
                     from PySide6.QtGui import QColor
                     self._connection.line_color = QColor(color)
             self._connection.corner_radius = app_settings.default_corner_radius
+            self._apply_preset()
             # Assign to active layer
             if hasattr(self._scene, 'assign_active_layer'):
                 self._scene.assign_active_layer(self._connection)
@@ -224,6 +229,43 @@ class CreateConnectionCommand(QUndoCommand):
         if self._connection is not None:
             self._scene.unregister_connection(self._connection)
             self._scene.removeItem(self._connection)
+
+    def _apply_preset(self) -> None:
+        """Tag the new wire with its wire style and apply what the style
+        sets. The shipped default styles set nothing, so a new wire looks
+        exactly as before styles; a field a style does set wins over the
+        defaults above (it is the user's or the manifest's choice)."""
+        from diagrammer.commands.wire_style_command import context_mode_for
+        from diagrammer.modes.wire_styles import default_key, resolve
+        profile = getattr(self._scene, "profile", None)
+        try:
+            key = self._wire_style or default_key(
+                context_mode_for(self._scene, self._source_port,
+                                 self._target_port), profile)
+            style = resolve(key, profile)
+        except Exception:  # a broken user manifest must not stop wiring
+            import logging
+            logging.getLogger(__name__).exception("wire style lookup failed")
+            return
+        if style is None:
+            return
+        conn = self._connection
+        conn.wire_style = key
+        conn.dash = style.dash
+        if style.width is not None:
+            conn.line_width = style.width
+        elif style.width_scale is not None:
+            conn.line_width = conn.line_width * style.width_scale
+        if style.color is not None:
+            from PySide6.QtGui import QColor
+            conn.line_color = QColor(style.color)
+        if style.corner_radius is not None:
+            conn.corner_radius = style.corner_radius
+        if style.routing is not None:
+            conn.routing_mode = style.routing
+        if style.width is not None or style.width_scale not in (None, 1.0) \
+                or style.color is not None:
+            conn.style_deliberate = True
 
 
 class EditWaypointsCommand(QUndoCommand):

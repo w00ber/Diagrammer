@@ -320,7 +320,8 @@ class LibraryPanel(QDockWidget):
                     DocumentProfile(mode=m.id,
                                     presentation=default_presentation(m),
                                     libraries=prof.libraries,
-                                    show_other=prof.show_other)))
+                                    show_other=prof.show_other,
+                                    wire_styles=prof.wire_styles)))
             menu.addAction(act)
 
         if cur_mode is not None and len(cur_mode.presentations) > 1:

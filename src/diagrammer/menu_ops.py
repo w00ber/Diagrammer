@@ -476,6 +476,15 @@ class MenuMixin:
         check_wiring_act.triggered.connect(self._show_wiring_check)
         routing_menu.addAction(check_wiring_act)
 
+        # Wire-style presets (modes phase 2): this document's version of
+        # its modes' styles, saved in the .dgm.
+        wire_styles_act = QAction("Wire &Styles…", self)
+        wire_styles_act.setStatusTip(
+            "Edit this diagram's wire styles (width, colour, corners, "
+            "routing, dash); wires using a style follow the change")
+        wire_styles_act.triggered.connect(self._edit_wire_styles)
+        routing_menu.addAction(wire_styles_act)
+
         # Convert to Library, whole diagram (#47 stage 4): swap every part
         # with a twin to one weight library, as one undo step.
         # For a document in the library's own mode this is a change of

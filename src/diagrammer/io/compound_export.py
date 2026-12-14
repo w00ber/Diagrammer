@@ -508,6 +508,12 @@ def _render_connection(parent: ET.Element, conn, ox: float, oy: float) -> None:
     path.set("stroke-width", str(conn.line_width))
     path.set("stroke-linecap", "round")
     path.set("stroke-linejoin", "round")
+    from diagrammer.items.connection_item import dash_pen_pattern
+    pattern = dash_pen_pattern(conn.dash)
+    if pattern:
+        w = conn.line_width
+        path.set("stroke-dasharray",
+                 ",".join(f"{v * w:g}" for v in pattern))
 
 
 def _render_annotation(parent: ET.Element, annot, ox: float, oy: float) -> None:

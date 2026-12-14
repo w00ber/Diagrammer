@@ -491,7 +491,18 @@ follows the diagram in front and updates as you edit, including on undo.
 
 ### Wire properties
 
-Select a wire to edit in the Properties panel: width, color, corner radius, and routing mode (Ortho, Ortho+45°, Direct). When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
+Select a wire to edit in the Properties panel: style, line pattern, width, color, corner radius, and routing mode (Ortho, Ortho+45°, Direct). When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
+
+### Wire styles
+
+Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, **Long dash**, **Dash-dot** and **Dotted**. Pick one under **Style** in the Properties panel (for one wire or a whole selection; one undo step). **Line** changes only the pattern.
+
+- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair/flowchart part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
+- **New wires** get the mode's default style, which is solid and takes its leads' width and colour, the same as before styles existed.
+- **Dashes** are drawn with round caps, and pattern lengths are measured in wire widths, so a dash reads the same on a 2 pt and a 3 pt wire.
+- **Routing → Wire Styles…** edits this diagram's version of the styles: width (match the leads, a multiple of the leads, or fixed), colour, corner radius, routing and dash (for example `3, 2`: a dash three widths long, a gap two; `0` gives round dots). Changes are saved in the `.dgm`, apply to every wire in the diagram that uses the style, and are one undo step. **Revert to Mode's** drops the diagram's change.
+- **A wire you edit by hand** (width, colour, corners or pattern) becomes **Custom**: it keeps its look when the style is later changed.
+- Files from before wire styles open unchanged: their wires are Custom and solid.
 
 ---
 

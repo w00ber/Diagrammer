@@ -48,6 +48,10 @@ class DocumentProfile:
     libraries: tuple[str, ...] = field(default_factory=tuple)
     #: show every other mode's library (the matching presentation's).
     show_other: bool = False
+    #: the document's own edits of wire styles (phase 2), by style key:
+    #: ``(("circuits/dashed", (("color", "#c00000"),)),)``. Only the fields
+    #: that differ from the mode's. See :mod:`diagrammer.modes.wire_styles`.
+    wire_styles: tuple = field(default_factory=tuple)
 
     # -- (de)serialization -------------------------------------------------
 
@@ -59,6 +63,9 @@ class DocumentProfile:
             data["libraries"] = list(self.libraries)
         if self.show_other:
             data["show_other"] = True
+        if self.wire_styles:
+            from diagrammer.modes.wire_styles import document_overrides
+            data["wire_styles"] = document_overrides(self)
         return data
 
     @classmethod
@@ -83,10 +90,18 @@ class DocumentProfile:
             presentation=pres if isinstance(pres, str) else "",
             libraries=tuple(str(x) for x in libs if isinstance(x, str)),
             show_other=bool(data.get("show_other", False)),
+            wire_styles=_wire_style_edits(data.get("wire_styles")),
         )
 
     def with_changes(self, **changes) -> DocumentProfile:
         return replace(self, **changes)
+
+
+def _wire_style_edits(data: Any) -> tuple:
+    if not isinstance(data, Mapping):
+        return ()
+    from diagrammer.modes.wire_styles import freeze_overrides
+    return freeze_overrides(data)
 
 
 # ---------------------------------------------------------------------------

@@ -44,6 +44,20 @@ ROUTE_ORTHO = "ortho"        # H/V segments only
 ROUTE_ORTHO_45 = "ortho_45"  # H/V + 45-degree diagonals
 ROUTE_DIRECT = "direct"      # Straight lines between waypoints (for rotated groups)
 
+
+def dash_pen_pattern(dash) -> list[float]:
+    """A QPen dash pattern (pen widths, round caps) drawing the *visible*
+    dash/gap lengths *dash* (wire widths). Empty for a solid line. An odd
+    count repeats, as in SVG's stroke-dasharray."""
+    vals = [float(v) for v in (dash or ())]
+    if not vals or not any(v > 0 for v in vals):
+        return []
+    if len(vals) % 2:
+        vals = vals * 2
+    # Qt needs every entry > 0; a 1e-3 dash with round caps is a dot.
+    return [max(v - 1.0, 1e-3) if i % 2 == 0 else v + 1.0
+            for i, v in enumerate(vals)]
+
 if TYPE_CHECKING:
     from diagrammer.items.port_item import PortItem
 
@@ -188,6 +202,15 @@ class ConnectionItem(QGraphicsPathItem):
         # flag nor change it. Saved in the .dgm only when True. Issue #47.
         self.style_deliberate = False
         self._corner_radius = DEFAULT_CORNER_RADIUS
+        # Line pattern: visible dash/gap lengths in wire widths, () = solid.
+        # Dashes are drawn round-capped, shortened by one width (modes
+        # phase 2, docs/modes.md).
+        self._dash: tuple[float, ...] = ()
+        # The wire-style preset this wire was given, "<mode>/<style>", or
+        # None (hand-styled, or saved before styles). The concrete values
+        # above stay the truth; the key lets a document edit of the style
+        # find the wires that carry it. modes/wire_styles.py.
+        self.wire_style: str | None = None
         self._routing_mode: str = ROUTE_ORTHO  # default; scene can override
         self._closed: bool = False  # True for closed polygon (source == target)
 
@@ -293,6 +316,46 @@ class ConnectionItem(QGraphicsPathItem):
     def corner_radius(self, radius: float) -> None:
         self._corner_radius = radius
         self.update_route()
+
+    @property
+    def dash(self) -> tuple[float, ...]:
+        """Visible dash/gap lengths in multiples of the width; () is solid."""
+        return self._dash
+
+    @dash.setter
+    def dash(self, pattern) -> None:
+        self._dash = tuple(float(v) for v in (pattern or ()))
+        self.update()
+
+    def copy_style_from(self, other: "ConnectionItem") -> None:
+        """Take *other*'s look: width, colour, radius, routing, pattern and
+        style key (splitting or re-creating a wire keeps how it looked)."""
+        self._routing_mode = other.routing_mode
+        self._corner_radius = other.corner_radius
+        self._line_width = other.line_width
+        self._line_color = QColor(other.line_color)
+        self.style_deliberate = other.style_deliberate
+        self._dash = other.dash
+        self.wire_style = other.wire_style
+        self.update_route()
+
+    def wire_pen(self, color: QColor | None = None) -> QPen:
+        """The pen the wire itself is stroked with.
+
+        Solid: round caps and joins, as always. Dashed: Qt measures a dash
+        pattern in pen widths and a round cap adds half a width at each
+        end, so each dash is drawn one width shorter and each gap one width
+        longer, which keeps the visible lengths the ones the style names
+        (a 0 dash is a round dot).
+        """
+        pen = QPen(display_color(self._line_color) if color is None else color,
+                   self._line_width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pattern = dash_pen_pattern(self._dash)
+        if pattern:
+            pen.setDashPattern(pattern)
+        return pen
 
     @property
     def routing_mode(self) -> str:
@@ -1048,10 +1111,7 @@ class ConnectionItem(QGraphicsPathItem):
 
         # The wire itself, always in its own colour — selection never
         # hides it.
-        pen = QPen(display_color(self._line_color), self._line_width)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
+        painter.setPen(self.wire_pen())
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(self.path())
 
