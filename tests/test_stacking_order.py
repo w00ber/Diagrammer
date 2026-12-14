@@ -72,14 +72,33 @@ def test_component_added_later_sits_above_an_existing_wire(host, library):
     assert later.zValue() > conn.zValue()
 
 
-def test_wire_still_draws_over_the_parts_it_connects(host, library):
+def test_wire_draws_beneath_the_parts_it_connects(host, library):
+    """A wire that ends on a part's outline (no lead, or a lead tip at the
+    outline) must not paint over that outline: in any colour but the
+    outline's it bit into the part's linework. So within a layer a wire is
+    stacked just under the lowest part it is attached to."""
     cdef = _two_port_def(library)
     a = _place(host._scene, cdef, 0, 0)
     b = _place(host._scene, cdef, 300, 0)
     conn = _wire(host._scene, a, b)
+    host._scene.update_connections()
 
-    assert conn.zValue() > a.zValue()
-    assert conn.zValue() > b.zValue()
+    assert conn.zValue() < a.zValue()
+    assert conn.zValue() < b.zValue()
+
+
+def test_tucking_a_wire_keeps_everything_else_in_order(host, library):
+    cdef = _two_port_def(library)
+    rect = RectangleItem(width=80, height=40)       # a backdrop, drawn first
+    host._scene.addItem(rect)
+    host._scene.assign_item_z(rect)
+    a = _place(host._scene, cdef, 0, 0)
+    b = _place(host._scene, cdef, 300, 0)
+    conn = _wire(host._scene, a, b)
+    later = _place(host._scene, cdef, 150, 100)
+    host._scene.update_connections()
+
+    assert rect.zValue() < conn.zValue() < a.zValue() < b.zValue() < later.zValue()
 
 
 def test_pasted_component_lands_above_everything_already_drawn(host, library):
@@ -141,7 +160,8 @@ def test_reflow_keeps_the_order_it_was_given(host, library):
 
     host._scene.reflow_z()
     order = sorted([a, b, conn, later], key=lambda i: i.zValue())
-    assert order == [a, b, conn, later]
+    # The wire sits under the parts it ends on (tuck_wires_under_parts).
+    assert order == [conn, a, b, later]
 
 
 def test_stacking_order_survives_save_and_load(host, library, tmp_path: Path):
@@ -165,8 +185,8 @@ def test_stacking_order_survives_save_and_load(host, library, tmp_path: Path):
             key=lambda it: it.zValue(),
         )
     ]
-    assert ids_by_z == [a.instance_id, b.instance_id,
-                        conn.instance_id, later.instance_id]
+    assert ids_by_z == [conn.instance_id, a.instance_id,
+                        b.instance_id, later.instance_id]
 
 
 def test_bring_to_front_survives_a_reflow(host, library):

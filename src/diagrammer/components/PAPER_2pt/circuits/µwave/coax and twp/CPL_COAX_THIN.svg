@@ -21,7 +21,7 @@
     <path class="st3" d="M0,20 H1.6"/>
     <path class="st3" d="M0,40 H1.6"/>
   </g>
-  <g id="leads-right">
+  <g id="leads-right" data-stack="over">
     <path class="st3" d="M75.5,20 H80"/>
     <path class="st3" d="M75.5,40 H80"/>
   </g>

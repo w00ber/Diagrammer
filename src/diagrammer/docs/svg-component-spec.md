@@ -114,6 +114,16 @@ All layers are `<g>` elements with specific `id` attributes, placed as **direct 
 
 Diagrammer sets `display="none"` on `ports`, `labels`, `stretch`, `snap`, and `decorative` layers before rendering. The `artwork` and `leads` layers are always rendered, but `leads` elements may be modified (shortened) based on connected wire properties.
 
+**Leads paint beneath the artwork.** Write `leads` after `artwork` as usual;
+at render time every top-level lead group is moved to just before `artwork`,
+so a lead's butt end tucks under the outline stroke it meets instead of
+covering half of it. That matters because a lead is drawn in the colour of
+the wire attached to it: a grey pipe on a black valve must not repaint the
+valve's outline grey. A lead meant to be *seen* crossing the body, like a
+coax centre pin in front of its white end face, opts out with
+`data-stack="over"` on its lead group (`CPL_COAX_*` do this for
+`leads-right`). The wire on a part is likewise stacked beneath the part.
+
 ![Layer anatomy: exploded view showing artwork, leads, ports, and labels layers separated vertically with rendering status annotations](fig-layer-anatomy.svg)
 
 ## Layer Details
@@ -458,12 +468,12 @@ while leaving its anchor wherever the item transform puts it — so the text sta
 readable *and* still travels with the port it names. Compensation is per child,
 not per group, which is what makes a label follow its own port under rotation.
 
-The placement is not a style preference. SVG paints in document order, so
-lettering inside `artwork` is drawn *before* the leads and a lead will simply
-paint over it. `_apply_upright` walks the whole document for `<g id="upright">`,
-so a group nested inside `artwork` still gets its compensation — it just ends up
-underneath the wiring. That is why this is the one rule here with a mechanical
-consequence rather than a cosmetic one.
+The placement is not a style preference. SVG paints in document order, and
+the leads now paint beneath `artwork` (see *Leads paint beneath the artwork*),
+so a top-level `upright` after `leads` is the one place that paints after
+every stroke of the part. `_apply_upright` walks the whole document for
+`<g id="upright">`, so a group nested inside `artwork` still gets its
+compensation, but any artwork written after it paints over it.
 
 **Two things keep a label clear of the wiring**, and they solve different halves
 of the problem:

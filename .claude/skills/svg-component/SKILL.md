@@ -263,7 +263,7 @@ run drawn as separate `<line>` elements notches at every corner — draw it as o
 `<path>` (`M … H … V … H …`) so the corners are joins rather than free ends.
 
 **Lettering mirrors when the part is flipped.** Put it in a top-level
-`<g id="upright">` *after* `leads` (inside artwork it would be painted over),
+`<g id="upright">` *after* `leads` (the one place that paints after every stroke of the part),
 with `data-anchor="x,y"` on each child; the renderer cancels the flip and
 rotation so the text stays readable and still moves with its port. Put a white knockout `<rect>` under each glyph — a rectangle, not a
 white-stroked copy, which scallops any wire that grazes it — and size the

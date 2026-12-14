@@ -12,7 +12,6 @@ from diagrammer.wirecheck.model import End, Snapshot, Twin, Wire
 
 
 def _end(port) -> End:
-    from diagrammer.commands.connect_command import lead_style_at
     comp = port.component
     cdef = getattr(comp, "component_def", None)
     if cdef is not None:
@@ -22,10 +21,30 @@ def _end(port) -> End:
             port_kind,
         )
         return End("part", comp.instance_id, port.port_name,
-                   lead_style_at(port), f"{cdef.name}:{port.port_name}",
+                   _drawn_lead(comp, port), f"{cdef.name}:{port.port_name}",
                    restylable=can_override(comp, port.port_name),
                    port_kind=port_kind(port), library=part_library(port))
     return End("node", getattr(comp, "instance_id", str(id(comp))))
+
+
+def _drawn_lead(comp, port):
+    """The lead at *port* as the wiring checks should see it.
+
+    A lead element that ends at the port is drawn in the colour of the wire
+    on it (``ComponentItem._compute_lead_colors``), so its colour can never
+    disagree with that wire and is not reported: ``None``. Only its width
+    still speaks for the library it came from. A colour the user set on
+    the lead themselves wins over the wire's, so that one is kept.
+    """
+    from diagrammer.commands.connect_command import lead_style_at
+    from diagrammer.commands.lead_override import can_override, lead_override_at
+    style = lead_style_at(port)
+    if style is None or not can_override(comp, port.port_name):
+        return style
+    if "color" in lead_override_at(comp, port.port_name):
+        return style
+    from diagrammer.models.lead_style import LeadStyle
+    return LeadStyle(style.width, None)
 
 
 def snapshot(scene) -> Snapshot:

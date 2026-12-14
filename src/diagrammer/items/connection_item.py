@@ -302,6 +302,18 @@ class ConnectionItem(QGraphicsPathItem):
     def line_color(self, color: QColor) -> None:
         self._line_color = color
         self.update()
+        self._refresh_end_leads()
+
+    def _refresh_end_leads(self) -> None:
+        """Re-colour the leads at this wire's ends: a part's lead draws in
+        the colour of the wire on it (ComponentItem._compute_lead_colors)."""
+        if self.scene() is None:
+            return
+        for port in (self.source_port, self.target_port):
+            comp = getattr(port, "component", None)
+            refresh = getattr(comp, "refresh_lead_shortening", None)
+            if refresh is not None and comp.scene() is not None:
+                refresh()
 
     @property
     def line_width(self) -> float:
@@ -343,6 +355,7 @@ class ConnectionItem(QGraphicsPathItem):
         self._dash = other.dash
         self.wire_style = other.wire_style
         self.update_route()
+        self._refresh_end_leads()
 
     def wire_pen(self, color: QColor | None = None) -> QPen:
         """The pen the wire itself is stroked with.
