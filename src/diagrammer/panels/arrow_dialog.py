@@ -2,8 +2,11 @@
 
 Per-arrow overrides for style, size, and outline width; each override
 row has a "Use default" checkbox that resets the field to follow the
-app-wide defaults (Settings → Line Styles). The dialog is passive: the
-caller reads ``result_fields()`` on accept and pushes one undo command.
+app-wide defaults (Settings → Line Styles). The dialog never touches the
+undo stack: the caller reads ``result_fields()`` on accept and pushes one
+undo command. While it is open, every edit is reported to the optional
+``on_change`` callback with the current ``result_fields()``, so the caller
+can preview the arrow live on the canvas.
 """
 
 from __future__ import annotations
@@ -26,8 +29,9 @@ from diagrammer.items.connection_item import WireArrow
 class WireArrowPropertiesDialog(QDialog):
     """Dialog for editing one direction arrow's overrides."""
 
-    def __init__(self, arrow: WireArrow, parent=None):
+    def __init__(self, arrow: WireArrow, parent=None, on_change=None):
         super().__init__(parent)
+        self._on_change = on_change
         self.setWindowTitle("Direction Arrow Properties")
         self.setMinimumWidth(300)
 
@@ -72,6 +76,19 @@ class WireArrowPropertiesDialog(QDialog):
         btn_row.addWidget(ok_btn)
         btn_row.addWidget(cancel_btn)
         layout.addLayout(btn_row)
+
+        # Live preview: report every edit. Connected last, so building
+        # the form above fires nothing.
+        self._dir_combo.currentIndexChanged.connect(self._emit_change)
+        self._style_combo.currentIndexChanged.connect(self._emit_change)
+        for cb, spin in ((self._size_default_cb, self._size_spin),
+                         (self._lw_default_cb, self._lw_spin)):
+            cb.toggled.connect(self._emit_change)
+            spin.valueChanged.connect(self._emit_change)
+
+    def _emit_change(self, *_args) -> None:
+        if self._on_change is not None:
+            self._on_change(self.result_fields())
 
     @staticmethod
     def _override_row(

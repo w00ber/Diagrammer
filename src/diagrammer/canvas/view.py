@@ -2731,13 +2731,29 @@ class DiagramView(QGraphicsView):
         stack.endMacro()
 
     def _edit_wire_arrow(self, conn, index: int) -> None:
-        """Open the per-arrow properties dialog (one undo step on accept)."""
-        arrows = conn.arrows
-        if not (0 <= index < len(arrows)):
+        """Open the per-arrow properties dialog (one undo step on accept).
+
+        Edits show on the canvas while the dialog is open. The preview
+        writes the wire's arrows directly, outside the undo stack; accept
+        puts the committed arrows back first, so the one command pushed
+        records the real pre-edit state, and cancel just puts them back.
+        """
+        import dataclasses
+        committed = conn.arrows
+        if not (0 <= index < len(committed)):
             return
         from diagrammer.panels.arrow_dialog import WireArrowPropertiesDialog
-        dlg = WireArrowPropertiesDialog(arrows[index], parent=self)
-        if dlg.exec():
+
+        def preview(fields: dict) -> None:
+            arrs = [a.copy() for a in committed]
+            arrs[index] = dataclasses.replace(arrs[index], **fields)
+            conn.arrows = arrs
+
+        dlg = WireArrowPropertiesDialog(committed[index], parent=self,
+                                        on_change=preview)
+        accepted = dlg.exec()
+        conn.arrows = committed
+        if accepted:
             conn._set_arrow_fields(index, **dlg.result_fields())
 
     def _set_crossing_style(self, conn_a, conn_b, style: str | None) -> None:

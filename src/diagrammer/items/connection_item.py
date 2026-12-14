@@ -536,6 +536,8 @@ class ConnectionItem(QGraphicsPathItem):
         old = self.arrows
         new = self.arrows
         new[index] = dataclasses.replace(new[index], **fields)
+        if new == old:
+            return  # e.g. a dialog accepted unchanged: no empty undo step
         self._push_arrows_change(old, new)
 
     # -- Waypoint / vertex access ----------------------------------------

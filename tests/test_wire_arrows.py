@@ -318,3 +318,90 @@ class TestArrowClipboard:
         assert len(conns) == 2
         pasted = next(c for c in conns if c is not conn)
         assert pasted.arrows == [WireArrow(t=0.25, forward=False, style="open")]
+
+
+class TestArrowDialogLivePreview:
+    """The Properties... dialog previews edits on the canvas while open."""
+
+    @staticmethod
+    def _run_dialog(monkeypatch, scene, conn, edit, accept):
+        """Drive ``_edit_wire_arrow`` with *edit(dlg)* applied inside exec().
+
+        Returns what the wire's arrows were while the dialog was open
+        (after *edit*), and the undo stack depth at that moment.
+        """
+        from diagrammer.canvas.view import DiagramView
+        from diagrammer.panels.arrow_dialog import WireArrowPropertiesDialog
+
+        seen = {}
+
+        def fake_exec(dlg):
+            edit(dlg)
+            seen["arrows"] = conn.arrows
+            seen["stack"] = scene.undo_stack.count()
+            return 1 if accept else 0
+
+        monkeypatch.setattr(WireArrowPropertiesDialog, "exec", fake_exec)
+        view = DiagramView(scene)
+        view._edit_wire_arrow(conn, 0)
+        return seen
+
+    @staticmethod
+    def _edit_size_and_style(dlg):
+        dlg._size_default_cb.setChecked(False)
+        dlg._size_spin.setValue(40.0)
+        dlg._style_combo.setCurrentIndex(dlg._style_combo.findData("open"))
+
+    def test_edits_show_live_without_undo_entries(self, scene, monkeypatch):
+        conn = _h_wire(scene)
+        conn.add_arrow_at(QPointF(100, 0))
+        depth = scene.undo_stack.count()
+        seen = self._run_dialog(monkeypatch, scene, conn,
+                                self._edit_size_and_style, accept=True)
+        assert seen["arrows"][0].size == 40.0
+        assert seen["arrows"][0].style == "open"
+        assert seen["stack"] == depth
+
+    def test_accept_is_one_undo_step_back_to_original(self, scene, monkeypatch):
+        conn = _h_wire(scene)
+        conn.add_arrow_at(QPointF(100, 0))
+        original = conn.arrows
+        depth = scene.undo_stack.count()
+        self._run_dialog(monkeypatch, scene, conn,
+                         self._edit_size_and_style, accept=True)
+        assert scene.undo_stack.count() == depth + 1
+        assert conn.arrows[0].size == 40.0
+        scene.undo_stack.undo()
+        assert conn.arrows == original
+        scene.undo_stack.redo()
+        assert conn.arrows[0].size == 40.0 and conn.arrows[0].style == "open"
+
+    def test_cancel_restores_without_undo_entry(self, scene, monkeypatch):
+        conn = _h_wire(scene)
+        conn.add_arrow_at(QPointF(100, 0))
+        original = conn.arrows
+        depth = scene.undo_stack.count()
+        seen = self._run_dialog(monkeypatch, scene, conn,
+                                self._edit_size_and_style, accept=False)
+        assert seen["arrows"][0].size == 40.0
+        assert conn.arrows == original
+        assert scene.undo_stack.count() == depth
+
+    def test_unchanged_accept_pushes_nothing(self, scene, monkeypatch):
+        conn = _h_wire(scene)
+        conn.add_arrow_at(QPointF(100, 0))
+        depth = scene.undo_stack.count()
+        self._run_dialog(monkeypatch, scene, conn, lambda dlg: None,
+                         accept=True)
+        assert scene.undo_stack.count() == depth
+
+    def test_live_direction_change_keeps_sticky_until_accept(
+            self, scene, monkeypatch):
+        conn = _h_wire(scene)
+        conn.add_arrow_at(QPointF(100, 0))
+        seen = self._run_dialog(
+            monkeypatch, scene, conn,
+            lambda dlg: dlg._dir_combo.setCurrentIndex(1), accept=False)
+        assert seen["arrows"][0].forward is False
+        assert conn.arrows[0].forward is True
+        assert ConnectionItem._new_arrow_forward is True
