@@ -50,6 +50,9 @@ class LibraryPanel(QDockWidget):
     # A category header's table button: open that table, or close it if it
     # is the tab in front. MainWindow decides which, knowing the tabs.
     table_toggle_requested = Signal(str)
+    # A part double-clicked in the list or grid: MainWindow holds it under
+    # the cursor on the last diagram until a click places it.
+    place_requested = Signal(object)  # ComponentDef
     # The user picked a mode, presentation or borrowed library in the
     # panel's profile menu: the DocumentProfile the active document should
     # have. MainWindow applies it (as an undo step, converting parts when
@@ -158,6 +161,7 @@ class LibraryPanel(QDockWidget):
         self._stack = QStackedWidget()
 
         self._tree = _DragTree(library, self._favorites)
+        self._tree.itemDoubleClicked.connect(self._on_tree_double_click)
         self._stack.addWidget(self._tree)
 
         self._grid = _GroupedGrid(library, self)
@@ -465,6 +469,20 @@ class LibraryPanel(QDockWidget):
             }))
         except OSError as exc:
             logger.debug("Failed to save library prefs: %s", exc)
+
+    def request_place(self, comp_def: ComponentDef) -> None:
+        """Ask for *comp_def* to be held on the canvas for click-to-place."""
+        self.place_requested.emit(comp_def)
+
+    def _on_tree_double_click(self, item, _column) -> None:  # noqa: ANN001
+        key = item.data(0, Qt.ItemDataRole.UserRole)
+        if key is None:
+            return  # a category row: Qt's own expand/collapse is enough
+        comp_def = self._library.get(key)
+        if comp_def is not None:
+            # After the double-click has finished being delivered.
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, self, lambda: self.request_place(comp_def))
 
     def open_library_table(self, category: str) -> None:
         """Request the main window to open a library table tab for *category*."""
@@ -1007,14 +1025,56 @@ class _DragThumbnail(QLabel):
         self.installEventFilter(instant_tips())
         self.setStyleSheet("QLabel:hover { background: #ddeeff; border-radius: 3px; }")
 
+    # A drag starts once the pointer has moved, not on the press: a drag
+    # begun on the press swallows the click, and with it the double-click
+    # that places the part.
+    _press_pos = None
+    _place_on_release = False
+
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            self._press_pos = event.position()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        from PySide6.QtWidgets import QApplication
+        start = self._press_pos
+        if (start is not None
+                and event.buttons() & Qt.MouseButton.LeftButton
+                and (event.position() - start).manhattanLength()
+                >= QApplication.startDragDistance()):
+            self._press_pos = None
+            self._place_on_release = False
             mime = QMimeData()
             mime.setData(COMPONENT_MIME_TYPE, self._key.encode("utf-8"))
             drag = QDrag(self)
             drag.setMimeData(mime)
             drag.setPixmap(self.pixmap())
             drag.exec(Qt.DropAction.CopyAction)
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            # Placed on the release, once this tile has let go of the mouse.
+            self._place_on_release = True
+            self._press_pos = None
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._press_pos = None
+        if (self._place_on_release
+                and event.button() == Qt.MouseButton.LeftButton):
+            self._place_on_release = False
+            if self._panel is not None:
+                self._panel.request_place(self._comp_def)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def build_menu(self):
         """Return this tile's context menu (see ``build_component_menu``)."""

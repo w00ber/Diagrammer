@@ -232,3 +232,59 @@ def test_switching_tabs_drops_the_held_part(win):
     win._toggle_library_table(next(iter(win._library.categories)))
     assert not view.placing
     assert _components(win._scene) == []
+
+
+# -- double-click to place, from the library panel ---------------------------
+
+def _send(widget, kind, pos, buttons):
+    widget_pos = QPointF(pos)
+    QApplication.sendEvent(widget, QMouseEvent(
+        kind, widget_pos, QPointF(widget.mapToGlobal(pos)),
+        Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier))
+
+
+def test_double_click_on_a_grid_tile_holds_the_part(win):
+    from diagrammer.panels.library_panel import _DragThumbnail
+
+    tile = win._library_panel._grid.findChildren(_DragThumbnail)[0]
+    centre = tile.rect().center()
+    down, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+    _send(tile, QEvent.Type.MouseButtonPress, centre, down)
+    _send(tile, QEvent.Type.MouseButtonRelease, centre, none)
+    assert not win._view.placing  # a single click does nothing
+    _send(tile, QEvent.Type.MouseButtonDblClick, centre, down)
+    assert not win._view.placing  # not until the button is released
+    _send(tile, QEvent.Type.MouseButtonRelease, centre, none)
+
+    assert win._view.placing
+    assert win._view._placement.comp_def is tile._comp_def
+    assert _components(win._scene) == []
+
+
+def test_double_click_on_a_list_row_holds_the_part(win):
+    tree = win._library_panel._tree
+    item = None
+    it = tree.invisibleRootItem()
+    stack = [it.child(i) for i in range(it.childCount())]
+    while stack:
+        node = stack.pop(0)
+        if node.data(0, Qt.ItemDataRole.UserRole) is not None:
+            item = node
+            break
+        stack.extend(node.child(i) for i in range(node.childCount()))
+    assert item is not None
+
+    tree.itemDoubleClicked.emit(item, 0)
+    QApplication.processEvents()
+
+    assert win._view.placing
+    key = item.data(0, Qt.ItemDataRole.UserRole)
+    assert win._view._placement.comp_def is win._library.get(key)
+
+
+def test_panel_double_click_from_a_table_returns_to_the_diagram(win):
+    diagram = win._active_doc
+    win._toggle_library_table(next(iter(win._library.categories)))
+    win._library_panel.request_place(_part(win))
+    assert win._tab_widget.currentWidget() is diagram.container
+    assert diagram.view.placing
