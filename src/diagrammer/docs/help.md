@@ -63,12 +63,16 @@ PLUMBING library: valves (gate, globe, ball, check, pressure-reducing,
 mixing, hose bib, backflow preventer), fittings (union, cap, cleanout, vent
 through the roof), fixtures in plan view (lavatory, kitchen sink, toilet,
 tub, shower, dishwasher, washing machine, floor drain) and equipment (water
-heaters, meters, softener, filter, expansion tank, pumps), at Paper (2 pt
+heaters, meters, softener, filter, expansion tank, pumps), gas (gas cock,
+regulator, sediment trap, range, fireplace) and heating (boiler, solar
+collector, solar storage tank, heat exchanger, relief valve), at Paper (2 pt
 pipes) or Slides (3 pt). Fixtures take their supplies at the top, hot on the
 left of cold, and drain at the bottom. A pipe drawn from a hot port starts
 as **Hot water** (red), from a cold port as **Cold water** (blue), from a
 drain as **Waste**, from a vent as **Vent** (dashed) and from a gas port as
-**Gas** (dash-dot). A pipe drawn on from a valve or a tee continues the
+**Gas** (dash-dot); the boiler's supply and return start as **Heating
+supply** (orange) and **Heating return** (orange, dashed), and the solar
+collector and tank coil as **Solar loop** (green). A pipe drawn on from a valve or a tee continues the
 line it is on: past a valve on a cold line it is Cold water too. With
 nothing on the line yet it starts as plain **Pipe**; pick another from the
 **Wire Style** menu. Hot water run into a
