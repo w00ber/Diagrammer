@@ -67,6 +67,14 @@ class LibraryPlacement:
         # reports to a widget that tracks the mouse.
         self._previous_tracking = viewport.hasMouseTracking()
         viewport.setMouseTracking(True)
+        # And in case moves still go elsewhere (a grab some other widget
+        # kept), follow the pointer itself while it is over this canvas.
+        from PySide6.QtCore import QTimer
+        self._last_global = None
+        self._poll = QTimer(viewport)
+        self._poll.setInterval(16)
+        self._poll.timeout.connect(self._track_pointer)
+        self._poll.start()
 
     # -- where it lands --
 
@@ -97,6 +105,17 @@ class LibraryPlacement:
             centre = self.view.viewport().rect().center()
             self.follow(QPointF(centre))
 
+    def _track_pointer(self) -> None:
+        from PySide6.QtGui import QCursor
+        glob = QCursor.pos()
+        if glob == self._last_global:
+            return
+        self._last_global = glob
+        viewport = self.view.viewport()
+        local = viewport.mapFromGlobal(glob)
+        if viewport.rect().contains(local):
+            self.follow(QPointF(local))
+
     # -- events; each returns True when it consumed the event --
 
     def press(self, event) -> bool:  # noqa: ANN001
@@ -123,6 +142,8 @@ class LibraryPlacement:
 
     def finish(self) -> None:
         """Take the ghost off the canvas and restore the pointer."""
+        self._poll.stop()
+        self._poll.deleteLater()
         scene = self.ghost.scene()
         if scene is not None:
             scene.removeItem(self.ghost)
