@@ -649,7 +649,19 @@ class _DragTree(QTreeWidget):
         self.setDragEnabled(True)
         self._library = library
         self._favorites = favorites
+        # A part's tooltip shows the moment the pointer is on its row.
+        from diagrammer.panels.hover_names import InstantTips
+        self._instant_tips = InstantTips(self._row_tip, self)
+        self.viewport().installEventFilter(self._instant_tips)
         self.populate(library, favorites, [])
+
+    def _row_tip(self, _viewport, pos):
+        """The tooltip of the part row at *pos* and its rect, or None."""
+        item = self.itemAt(pos)
+        if item is None or item.data(0, Qt.ItemDataRole.UserRole) is None:
+            return None
+        text = item.toolTip(0)
+        return (text, self.visualItemRect(item)) if text else None
 
     def populate(self, library: ComponentLibrary, favorites: set[str] | None = None,
                  recents: list[str] | None = None,
@@ -732,7 +744,8 @@ class _DragTree(QTreeWidget):
 
     def _add_comp_child(self, parent_item: QTreeWidgetItem, comp_def: ComponentDef) -> None:
         key = f"{comp_def.category}/{comp_def.name}"
-        label = comp_def.name.replace("_", " ")
+        from diagrammer.panels.hover_names import part_name
+        label = part_name(comp_def)
         if key in self._favorites:
             label = f"\u2605 {label}"
         child = QTreeWidgetItem(parent_item, [label])
@@ -953,7 +966,9 @@ class _DragThumbnail(QLabel):
         self.setPixmap(icon.pixmap(DENSE_THUMB_SIZE))
         self.setFixedSize(DENSE_THUMB_SIZE.width() + 2, DENSE_THUMB_SIZE.height() + 2)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setToolTip(comp_def.name.replace("_", " "))
+        from diagrammer.panels.hover_names import instant_tips, part_name
+        self.setToolTip(part_name(comp_def))
+        self.installEventFilter(instant_tips())
         self.setStyleSheet("QLabel:hover { background: #ddeeff; border-radius: 3px; }")
 
     def mousePressEvent(self, event) -> None:

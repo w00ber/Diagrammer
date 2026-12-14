@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QScrollArea,
     QSplitter,
-    QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -172,6 +171,9 @@ class AppSettings:
         # slanted part but never reads upside down or mirrored,
         # "horizontal" is always level, "rigid" turns and mirrors with it.
         self.label_orientation: str = "smart"
+        # Hovering a part shows its library name: at once in the library
+        # panel, after the usual tooltip delay on the canvas.
+        self.show_hover_names: bool = True
         # Font for inline $...$ math (matplotlib mathtext fontset), for
         # annotations and component labels. "auto" follows the text font:
         # a sans text font gives sans math. See annotation_item.
@@ -288,8 +290,11 @@ class AppSettings:
         self.latex_arraycolsep_pt: float = 48.0
         self.latex_arraystretch: float = 1.15
 
-        # Settings dialog window state, persisted as hex-encoded QByteArray.
-        self.settings_dialog_geometry: str = ""
+        # Settings dialog window size [w, h], applied when it is shown (a
+        # Qt geometry blob restored before the first show did not stick on
+        # macOS), and the library splitter as a hex-encoded QByteArray.
+        self.settings_dialog_size: list[int] = []
+        self.settings_dialog_page: int = 0
         self.settings_dialog_splitter_state: str = ""
 
         # True only on the very first launch (no settings file on disk yet).
@@ -388,6 +393,7 @@ class AppSettings:
                 "default_annotation_italic": self.default_annotation_italic,
                 "annotation_text_as_outlines": self.annotation_text_as_outlines,
                 "label_orientation": self.label_orientation,
+                "show_hover_names": self.show_hover_names,
                 "math_fontset": self.math_fontset,
                 "default_shape_stroke_color": self.default_shape_stroke_color.name(),
                 "default_shape_stroke_width": self.default_shape_stroke_width,
@@ -413,7 +419,8 @@ class AppSettings:
                 "invert_polarity": self.invert_polarity,
                 "canvas_colors": self.canvas_colors,
                 "custom_canvas_colors": self.custom_canvas_colors,
-                "settings_dialog_geometry": self.settings_dialog_geometry,
+                "settings_dialog_size": self.settings_dialog_size,
+                "settings_dialog_page": self.settings_dialog_page,
                 "settings_dialog_splitter_state": self.settings_dialog_splitter_state,
             }
             import json
@@ -526,6 +533,8 @@ class AppSettings:
                     # meant rigid; "on" becomes the new smart default.
                     self.label_orientation = "rigid"
                 self.math_fontset = str(data.get("math_fontset", self.math_fontset))
+                self.show_hover_names = bool(
+                    data.get("show_hover_names", self.show_hover_names))
                 self.annotation_text_as_outlines = data.get(
                     "annotation_text_as_outlines",
                     self.annotation_text_as_outlines)
@@ -577,8 +586,10 @@ class AppSettings:
                 if theme in ("system", "light", "dark"):
                     self.theme = theme
                 self._load_canvas_colors(data)
-                self.settings_dialog_geometry = data.get(
-                    "settings_dialog_geometry", "")
+                self.settings_dialog_size = _size_pair(
+                    data.get("settings_dialog_size"))
+                self.settings_dialog_page = int(
+                    data.get("settings_dialog_page", 0) or 0)
                 self.settings_dialog_splitter_state = data.get(
                     "settings_dialog_splitter_state", "")
         except Exception:
@@ -644,8 +655,75 @@ class AppSettings:
         ]
 
 
+def _size_pair(value) -> list[int]:
+    """``[w, h]`` from a saved value, or ``[]`` if it isn't two positive ints."""
+    try:
+        w, h = (int(v) for v in value)
+    except (TypeError, ValueError):
+        return []
+    return [w, h] if w > 0 and h > 0 else []
+
+
 # Singleton instance
 app_settings = AppSettings()
+
+
+class _PageList(QWidget):
+    """Settings pages picked from a list down the left side.
+
+    Replaces a QTabWidget, whose tab row stopped fitting once there were
+    seven pages: macOS elides the titles rather than wrapping or scrolling
+    them. A list has room for any number of pages and shows every title
+    in full. Mirrors the bits of QTabWidget's API the dialog uses.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QListWidget, QStackedWidget
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        self._list = QListWidget()
+        self._list.setObjectName("settingsPageList")
+        self._list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._stack = QStackedWidget()
+        self._list.currentRowChanged.connect(self._stack.setCurrentIndex)
+        lay.addWidget(self._list)
+        lay.addWidget(self._stack, 1)
+
+    def addTab(self, widget: QWidget, title: str) -> int:
+        from PySide6.QtCore import QSize
+        from PySide6.QtWidgets import QListWidgetItem
+        fm = self._list.fontMetrics()
+        item = QListWidgetItem(f"  {title}")
+        item.setSizeHint(QSize(0, fm.height() + 12))
+        self._list.addItem(item)
+        index = self._stack.addWidget(widget)
+        # Wide enough for the longest title, no wider.
+        widest = max(fm.horizontalAdvance(self._list.item(i).text())
+                     for i in range(self._list.count()))
+        self._list.setFixedWidth(widest + 32)
+        if self._list.currentRow() < 0:
+            self._list.setCurrentRow(0)
+        return index
+
+    def count(self) -> int:
+        return self._stack.count()
+
+    def currentIndex(self) -> int:
+        return self._stack.currentIndex()
+
+    def setCurrentIndex(self, index: int) -> None:
+        if 0 <= index < self.count():
+            self._list.setCurrentRow(index)
+
+    def tabText(self, index: int) -> str:
+        item = self._list.item(index)
+        return item.text().strip() if item is not None else ""
+
+    def widget(self, index: int) -> QWidget | None:
+        return self._stack.widget(index)
 
 
 class SettingsDialog(QDialog):
@@ -657,13 +735,13 @@ class SettingsDialog(QDialog):
         self._library = library
         self.setWindowTitle("Settings")
         self.setMinimumWidth(400)
-        # Default initial size — about 50% taller than what the previous
-        # natural-height layout produced. Will be overridden below if the
-        # user has a saved geometry from a prior session.
-        self.resize(560, 780)
+        # Default size; showEvent applies the size the user left it at.
+        self.resize(720, 780)
+        self._size_restored = False
 
         layout = QVBoxLayout(self)
-        tabs = QTabWidget()
+        tabs = _PageList()
+        self._pages = tabs
         layout.addWidget(tabs)
 
         def _scrollable(content: QWidget) -> QScrollArea:
@@ -982,6 +1060,15 @@ class SettingsDialog(QDialog):
                 logger.debug("Failed to restore splitter state", exc_info=True)
 
         # Auto-add saved compounds toggle
+        self._hover_names_cb = QCheckBox(
+            "Show a part's name when the pointer rests on it")
+        self._hover_names_cb.setToolTip(
+            "In the component library the name appears at once; on the "
+            "canvas, a placed part shows its name and library after the "
+            "usual tooltip delay.")
+        self._hover_names_cb.setChecked(settings.show_hover_names)
+        lib_layout.addWidget(self._hover_names_cb)
+
         self._auto_add_compounds_cb = QCheckBox(
             "Automatically add saved compounds to the library")
         self._auto_add_compounds_cb.setChecked(settings.auto_add_saved_compounds)
@@ -1397,30 +1484,38 @@ class SettingsDialog(QDialog):
         # Initial conflict pass
         self._refresh_shortcut_conflicts()
 
-        # Restore prior window geometry, if any. Done after layout is in
-        # place so it overrides the default resize() above.
-        if settings.settings_dialog_geometry:
-            try:
-                from PySide6.QtCore import QByteArray
-                self.restoreGeometry(
-                    QByteArray.fromHex(
-                        settings.settings_dialog_geometry.encode("ascii")
-                    )
-                )
-            except Exception:
-                logger.debug("Failed to restore dialog geometry", exc_info=True)
+        tabs.setCurrentIndex(settings.settings_dialog_page)
 
     def _persist_window_state(self) -> None:
         """Save dialog geometry and library splitter state to settings.json."""
         try:
-            self._settings.settings_dialog_geometry = bytes(
-                self.saveGeometry().toHex()).decode("ascii")
+            self._settings.settings_dialog_size = [self.width(), self.height()]
+            self._settings.settings_dialog_page = self._pages.currentIndex()
             if hasattr(self, "_lib_splitter"):
                 self._settings.settings_dialog_splitter_state = bytes(
                     self._lib_splitter.saveState().toHex()).decode("ascii")
             self._settings.save()
         except Exception:
             logger.debug("Failed to persist window state", exc_info=True)
+
+    def showEvent(self, event):
+        # Resize once the window exists: a size set before the first show
+        # can be overridden by the platform (it was, on macOS, with the
+        # saveGeometry/restoreGeometry blob this replaces). Kept within the
+        # screen, in case the dialog last stood on a larger monitor.
+        super().showEvent(event)
+        if self._size_restored:
+            return
+        self._size_restored = True
+        size = self._settings.settings_dialog_size
+        if not size:
+            return
+        w, h = size
+        screen = self.screen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            w, h = min(w, avail.width()), min(h, avail.height())
+        self.resize(max(w, self.minimumWidth()), h)
 
     def closeEvent(self, event):  # noqa: N802 (Qt override)
         self._persist_window_state()
@@ -2052,6 +2147,7 @@ class SettingsDialog(QDialog):
         self._settings.custom_library_paths = new_paths
         # Auto-add toggle for compounds saved via "Create Component"
         self._settings.auto_add_saved_compounds = self._auto_add_compounds_cb.isChecked()
+        self._settings.show_hover_names = self._hover_names_cb.isChecked()
         self._settings.sync_library_panel_on_convert = self._sync_convert_cb.isChecked()
         self._settings.library_profiles = self._collect_library_profiles()
         # External "Open With" applications, in menu order

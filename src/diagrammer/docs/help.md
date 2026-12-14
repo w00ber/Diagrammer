@@ -92,6 +92,7 @@ can add your own in `~/.diagrammer/modes/`.
 - **Search** by typing in the search box at the top of the library
 - **Grid view** — click the Grid toggle for a compact thumbnail view
 - **List view** — click the List toggle for a tree view with nested categories
+- **Part names on hover** — rest the pointer on a thumbnail or row in the library and its name appears at once; rest it on a placed part on the canvas and, after the usual tooltip pause, you get its name and the library it came from. Turn this off under Settings › Libraries › *Show a part's name when the pointer rests on it*.
 - **Favorites** — right-click a component, select "Add to Favorites"
 - **Recently used** — automatically shown at the top of the library
 - **Show in File Browser** — right-click a component or category to open its directory in Finder/Explorer

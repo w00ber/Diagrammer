@@ -13,9 +13,11 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QDoubleSpinBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -717,13 +719,13 @@ class PropertiesPanel(QDockWidget):
         self._form.addRow(title)
         for name, label in item.labels.items():
             st = label.state
+            # Two lines, to keep the panel narrow: show / text / size / font,
+            # then knockout / justify / rotate / reset starting under size.
             row = QWidget()
-            lay = QHBoxLayout(row)
-            lay.setContentsMargins(0, 0, 0, 0)
-            lay.setSpacing(4)
-            # A multi-line label makes the text field taller; keep the
-            # buttons level with its first line.
-            lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+            grid = QGridLayout(row)
+            grid.setContentsMargins(0, 0, 0, 0)
+            grid.setHorizontalSpacing(4)
+            grid.setVerticalSpacing(2)
             show = QCheckBox()
             show.setChecked(st.shown)
             show.setToolTip(f"Show the {name} label")
@@ -768,22 +770,35 @@ class PropertiesPanel(QDockWidget):
                 "How the lines of a multi-line label line up. Auto: flush "
                 "on the side facing the part (left of a label to its right, "
                 "and so on), centred above or below it")
-            turn = QPushButton("\u27f2")
+            # Tool buttons: a push button is wide on every platform, and
+            # these two only carry a glyph.
+            turn = QToolButton()
+            turn.setText("\u27f2")
             turn.setToolTip(f"Rotate the label 90\u00b0 (now {st.rotation:g}\u00b0)")
             # Not "Reset": that names the lead rows' button above.
-            reset = QPushButton("\u21ba")
+            reset = QToolButton()
+            reset.setText("\u21ba")
             reset.setToolTip("Put the label back at its default position")
             reset.setEnabled(bool(st.offset_x or st.offset_y))
-            lay.addWidget(show)
-            lay.addSpacing(6)       # macOS draws the box flush to its edge
-            lay.addWidget(edit, 1)
-            lay.addWidget(size)
-            lay.addWidget(family)
-            lay.addSpacing(6)
-            lay.addWidget(knock)
-            lay.addWidget(just)
-            lay.addWidget(turn)
-            lay.addWidget(reset)
+            # A multi-line label makes the text field taller; keep the
+            # widgets beside it level with its first line.
+            top = Qt.AlignmentFlag.AlignTop
+            # macOS draws the box flush to its edge: pad it off the field.
+            show.setStyleSheet("QCheckBox { margin-right: 6px; }")
+            grid.addWidget(show, 0, 0, 2, 1, top)
+            grid.addWidget(edit, 0, 1)
+            grid.addWidget(size, 0, 2, top)
+            grid.addWidget(family, 0, 3, top)
+            tools = QHBoxLayout()
+            tools.setContentsMargins(0, 0, 0, 0)
+            tools.setSpacing(4)
+            tools.addWidget(knock)
+            tools.addWidget(just)
+            tools.addWidget(turn)
+            tools.addWidget(reset)
+            tools.addStretch(1)
+            grid.addLayout(tools, 1, 2, 1, 2)
+            grid.setColumnStretch(1, 1)
             show.toggled.connect(
                 lambda on, it=item, n=name: change_label(
                     it, n, "Show Label" if on else "Hide Label", shown=on))
@@ -814,7 +829,12 @@ class PropertiesPanel(QDockWidget):
                     change_label(it, n, "Reset Label Position",
                                  offset_x=0.0, offset_y=0.0),
                     b.setEnabled(False)))
-            self._form.addRow(name, row)
+            # Name the row level with its first line, not halfway down.
+            name_label = QLabel(name)
+            name_label.setAlignment(Qt.AlignmentFlag.AlignLeft
+                                    | Qt.AlignmentFlag.AlignTop)
+            name_label.setContentsMargins(0, 4, 0, 0)
+            self._form.addRow(name_label, row)
 
     def _turn_label(self, item, name, button) -> None:
         from diagrammer.commands.label_command import change_label

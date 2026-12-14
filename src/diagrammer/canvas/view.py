@@ -712,6 +712,35 @@ class DiagramView(QGraphicsView):
             return self._handle_gesture(event)
         return super().event(event)
 
+    def viewportEvent(self, event) -> bool:
+        """A placed part's tooltip is its library name (Settings toggle)."""
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.Type.ToolTip and self._show_part_name(event):
+            return True
+        return super().viewportEvent(event)
+
+    def _part_under(self, viewport_pos) -> ComponentItem | None:
+        """The placed part at *viewport_pos*, counting its ports and labels."""
+        item = self._item_at_pos(QPointF(viewport_pos))
+        while item is not None and not isinstance(item, ComponentItem):
+            item = item.parentItem()
+        return item
+
+    def _show_part_name(self, event) -> bool:
+        from PySide6.QtWidgets import QApplication, QToolTip
+
+        from diagrammer.panels.hover_names import canvas_tip, hover_names_on
+        if not hover_names_on() or QApplication.mouseButtons():
+            return False
+        part = self._part_under(event.pos())
+        if part is None:
+            return False
+        # Held while the pointer stays over the part, gone once it leaves.
+        rect = self.mapFromScene(part.sceneBoundingRect()).boundingRect()
+        QToolTip.showText(event.globalPos(), canvas_tip(part.component_def),
+                          self.viewport(), rect)
+        return True
+
     def _handle_gesture(self, event) -> bool:
         from PySide6.QtWidgets import QPinchGesture
         pinch = event.gesture(Qt.GestureType.PinchGesture)
