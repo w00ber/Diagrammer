@@ -6,13 +6,34 @@
 # swap one for the other. A mode with two or more presentations is a twin
 # set; svglint --twins checks it.
 #
-# Field reference: docs/modes.md. Phase 0 of the modes design: the app reads
-# the library profiles, twin sets and label defaults below; nothing else yet.
+# Field reference: docs/modes.md. The app reads the library profiles, twin
+# sets and label defaults (phase 0) and the wire styles (phase 2) below.
 id: circuits
 name: Circuits
 version: 1
 order: 10
 leads: required
+
+# Wire styles (phase 2; field reference in docs/modes.md). Lengths in dash
+# are visible dash / gap lengths in wire widths, drawn with round caps.
+# A field left out means what a wire gets without a style: the leads'
+# width, the app's default colour and corner radius, the wire's own routing.
+wire_styles:
+  solid:
+    name: Solid
+    default: true
+  dashed:
+    name: Dashed
+    dash: [3, 2]
+  long_dash:
+    name: Long dash
+    dash: [6, 3]
+  dash_dot:
+    name: Dash-dot
+    dash: [6, 2, 1, 2]
+  dotted:
+    name: Dotted
+    dash: [0, 2.5]
 
 presentations:
   paper:

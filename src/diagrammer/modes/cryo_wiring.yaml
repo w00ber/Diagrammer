@@ -1,7 +1,8 @@
 # Cryo wiring: large-format dilution-fridge wiring diagrams.
 #
 # Its own mode rather than a third presentation of Circuits: it shares no
-# parts with PAPER_2pt / SLIDES_3pt, so it has no twins.
+# parts with PAPER_2pt / SLIDES_3pt, so it has no twins. It declares no
+# wire_styles, so it offers the Open mode's set as cryo_wiring/<style>.
 id: cryo_wiring
 name: Cryo wiring
 version: 1

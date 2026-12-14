@@ -55,6 +55,7 @@ The plain claude.ai web chat cannot reach a local server.
 | ---- | ---- |
 | `new_diagram` | Discard the current diagram and start an empty one; `mode` / `presentation` record what it is drawn for (saved in the `.dgm`) |
 | `list_modes` | The drawing modes, their presentations and libraries with lead widths, and the shared libraries |
+| `list_wire_styles` | Named wire styles per mode (Solid, Dashed, Dotted, ...) for `connect`'s `style` |
 | `list_categories` | Every folder of the catalogue with counts, and which library roots are loaded — the first call from a sketch |
 | `search_components`, `describe_component` | Find parts by key or description (reports `total` and `truncated`); list ports with the direction each lead points |
 | `add_component` | Place a part so a chosen port (or its centre) lands on a point; `stretch=` lengthens it first |
@@ -75,7 +76,10 @@ Options that change what a tool does (the docstrings have the rest):
   wiring. With `gap=0` the ports coincide and the wire is zero-length:
   touching ports are not connected unless a wire joins them.
 - **`connect`**: `routing` is `ortho` (default, horizontal and vertical only),
-  `ortho_45`, or `direct` (straight).
+  `ortho_45`, or `direct` (straight). `style` names a wire style of the mode
+  the wire starts in (`dashed`), or a full key from another mode
+  (`circuits/dashed`); without it the wire is the mode's default, solid and
+  matching its leads. `get_diagram` reports each wire's `style` and `dash`.
 - **`move`**: either `x`, `y`, which puts the item's `anchor` port (or its
   centre) on that point, or `dx`, `dy`, which shifts it.
 - **`add_node`**: the junction dot is drawn only where three or more wires

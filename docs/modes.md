@@ -10,7 +10,8 @@ Phase 0 of the modes design moved those facts into the manifests without
 changing anything the user sees. **Phase 1** (issue #48) adds the
 **document profile**: every `.dgm` records its mode and presentation, the
 library panel offers that presentation's libraries, and the wiring checks
-measure against it. Wire styles and port kinds come in later phases.
+measure against it. **Phase 2** adds named **wire styles** (below). Port
+kinds come in a later phase.
 
 ## Where manifests live
 
@@ -96,6 +97,60 @@ the first run with profiles, mode libraries the user had hidden *whole* (the
 old way to pick a weight) are shown again; folders hidden inside a library
 stay hidden.
 
+## Wire styles (phase 2)
+
+A mode names its wire presets under `wire_styles` (fields below). The code is
+`diagrammer.modes.wire_styles` (resolution, no Qt) and
+`commands/wire_style_command.py` (applying one as an undo step).
+
+**A wire records two things**: its concrete look (width, colour, corner
+radius, routing, and now `dash`), which is what draws it, and the **key** of
+the style it was given, `"<mode>/<style>"` (`circuits/dashed`), which is
+what lets a later edit of the style find it. A file therefore draws the same
+on a machine that lacks the mode. Saved as the connection's `"dash"` and
+`"wire_style"` (`.dgm` 2.7, both optional; a 2.6 reader ignores them and
+draws the wire solid).
+
+**Resolving a key**, most specific last: the mode's style; the
+presentation's override of it (`presentations.<p>.wire_styles.<id>`), for
+the document's presentation or, for another mode's wire, the matching one;
+the user's saved styles (Properties ▸ Save Style… / Delete Style…, kept in
+`~/.diagrammer/settings.json` as `user_wire_styles`: `{key: {fields}}`
+changes or adds a style, `{key: null}` deletes a shipped one; Settings ▸
+Line Styles resets them). For a shipped style only the fields that differ
+are stored, so a later manifest change still reaches the rest; a cleared
+field is written as `null` (`[]` for `dash`). Styles are not stored per
+document: the wires carry their concrete look, which is all a file needs.
+
+**Which set a wire offers**: the mode of the part it starts on. A junction,
+a shared part (flair, flowchart) or a folder no manifest declares defers to
+the far end, then to the document's mode. A mode that declares no
+`wire_styles` (Cryo wiring today) offers the Open mode's set under its own
+id (`cryo_wiring/dashed`). Documents mix modes freely, so a wire keeps its
+key when it runs into another mode's part.
+
+**Unset means "as without a style"**: the width and colour the leads agree
+on (else the app defaults), the default corner radius, the wire's own
+routing. Circuits' default, `solid`, sets nothing, so a new wire draws
+exactly as it did before styles. A style with its own width or colour marks
+the wire `style_deliberate`, so the wiring checks do not flag it.
+
+**New wires** are tagged with the context mode's `default` style (else its
+first) and take whatever it sets. **Save Style…** under a style's own name
+re-applies it to every wire of the diagram carrying its key that still
+matched the old version, as one undo step. A hand edit of width, colour, corners or
+pattern keeps the key, and the wire is then **modified**
+(`wire_style_command.style_state`): the panel shows "Dashed\*" and offers
+Save Style…, and later style edits leave the wire alone. A key this
+machine cannot resolve shows as Custom.
+
+**Dashes** are visible dash/gap lengths in wire widths, drawn round-capped:
+Qt measures a pattern in pen widths and a round cap adds half a width at
+each end, so each dash is drawn one width shorter and each gap one longer
+(`items/connection_item.py`, `dash_pen_pattern`). `0` is a round dot. Solid
+wires keep their round caps. The compound SVG export writes the same
+`stroke-dasharray`.
+
 **Port kinds.** A port circle may carry `data-kind="kf25"`; it is parsed into
 `PortDef.kind` and not used until phase 3.
 
@@ -126,13 +181,30 @@ presentations:
       size: 10
       font: null        # null = follow the app's annotation font
       port_sizes: [24, 16]   # (name, value) on a port pentagon
+    wire_styles:        # optional: this presentation's overrides, by style id
+      heavy:
+        width: 4
   slides:
     ...
+
+wire_styles:            # optional (phase 2); none: the Open mode's set
+  solid:                # style id: no '/'; the key is circuits/solid
+    name: Solid         # shown in the Style menu
+    default: true       # what a new wire starts with (at most one)
+  dashed:
+    name: Dashed
+    dash: [3, 2]        # visible dash, gap, ... in wire widths; 0 = dot
+  heavy:
+    name: Heavy
+    width_scale: 1.5    # times the leads' width (width: 4 is absolute pt)
+    color: "#1f6fb2"    # #rrggbb; quote it (an unquoted # starts a comment)
+    corner_radius: 8
+    routing: ortho_45   # ortho | ortho_45 | direct; unset keeps the wire's
 ```
 
-Unknown keys are ignored, so a manifest written for a later phase (wire
-styles, port kinds) still loads in this one. Write manifests in block style
-with flow lists only for short scalar lists (`[24, 16]`): that is the subset
+Unknown keys are ignored, so a manifest written for a later phase (port
+kinds) still loads in this one. Write manifests in block style
+with flow lists only for short scalar lists (`[24, 16]`, `[3, 2]`): that is the subset
 the no-PyYAML fallback reads, and `tests/test_modes.py` checks every shipped
 manifest parses the same both ways.
 

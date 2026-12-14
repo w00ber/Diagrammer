@@ -375,20 +375,28 @@ class Diagram:
         return nid
 
     def connect(self, a: str, a_port: str, b: str, b_port: str, *,
-                routing: str | None = None, id: str | None = None) -> str:
-        """Wire ``a.a_port`` to ``b.b_port``. *routing*: ortho | ortho_45 | direct."""
+                routing: str | None = None, style: str | None = None,
+                id: str | None = None) -> str:
+        """Wire ``a.a_port`` to ``b.b_port``. *routing*: ortho | ortho_45 |
+        direct. *style*: a wire style of the mode the wire starts in
+        ("dashed"), or a full key from another mode ("circuits/dashed");
+        see :meth:`wire_styles`. Without one, the mode's default."""
         from diagrammer.commands.connect_command import CreateConnectionCommand
+        from diagrammer.modes.wire_styles import resolve
         pa = self._port(a, a_port)
         pb = self._port(b, b_port)
-        cmd = CreateConnectionCommand(self.scene, pa, pb)
+        key = self._style_key(style, pa, pb) if style else None
+        cmd = CreateConnectionCommand(self.scene, pa, pb, wire_style=key)
         self.undo_stack.push(cmd)
         conn = cmd.connection
         # The command takes its width from the *source* port's leads; a
         # junction or a lead-less terminal has none and gets the global
         # default. Owned by the command just pushed, so undo/redo keep it.
+        # A style's own width wins; its scale applies to the leads'.
         width = self._wire_width(pa, pb)
-        if width:
-            conn.line_width = width
+        st = resolve(conn.wire_style, self.scene.profile)
+        if width and (st is None or st.width is None):
+            conn.line_width = width * ((st.width_scale or 1.0) if st else 1.0)
         if routing:
             if routing not in ("ortho", "ortho_45", "direct"):
                 raise DiagramError(f"unknown routing {routing!r}")
@@ -557,6 +565,30 @@ class Diagram:
             out.append(entry)
         return out
 
+    def wire_styles(self, mode: str | None = None) -> list[dict]:
+        """The wire styles a wire can be given, resolved for this diagram:
+        *mode*'s, or every mode's that is not shared. Each has its key and
+        the fields it sets (none set: the leads' width, default colour)."""
+        from diagrammer.modes.profile import selectable_modes
+        from diagrammer.modes.wire_styles import styles_for
+        ids = [mode] if mode else [m.id for m in selectable_modes()]
+        out = []
+        for mid in ids:
+            for key, st in styles_for(mid, self.scene.profile):
+                out.append({"key": key, **st.to_data(),
+                            **({"default": True} if st.default else {})})
+        return out
+
+    def _style_key(self, style: str, pa, pb) -> str:
+        from diagrammer.commands.wire_style_command import context_mode_for
+        from diagrammer.modes.wire_styles import resolve, style_key
+        key = style if "/" in style else style_key(
+            context_mode_for(self.scene, pa, pb), style)
+        if resolve(key, self.scene.profile) is None:
+            known = [w["key"] for w in self.wire_styles(key.split("/")[0])]
+            raise DiagramError(f"unknown wire style {style!r}; one of {known}")
+        return key
+
     def set_mode(self, mode: str, presentation: str | None = None) -> dict:
         """Record the diagram's mode and presentation (saved in the .dgm, and
         what the app's library panel offers when the user opens it). Parts
@@ -633,6 +665,8 @@ class Diagram:
                     "to": [ids.get(item.target_port.component, "?"),
                            item.target_port.port_name],
                     "routing": item.routing_mode,
+                    **({"style": item.wire_style} if item.wire_style else {}),
+                    **({"dash": list(item.dash)} if item.dash else {}),
                 })
             elif isinstance(item, AnnotationItem):
                 texts.append({"id": iid, "text": item.source_text,

@@ -1182,6 +1182,8 @@ class DiagramScene(QGraphicsScene):
         if cmd.connection:
             cmd.connection.routing_mode = best_conn.routing_mode
             cmd.connection.corner_radius = new_radius
+            cmd.connection.dash = best_conn.dash
+            cmd.connection.wire_style = best_conn.wire_style
             cmd.connection.vertices = merged_wps
 
         self._undo_stack.endMacro()
@@ -1253,6 +1255,8 @@ class DiagramScene(QGraphicsScene):
         if cmd.connection:
             cmd.connection.routing_mode = new_conn.routing_mode
             cmd.connection.corner_radius = new_radius
+            cmd.connection.dash = new_conn.dash
+            cmd.connection.wire_style = new_conn.wire_style
             cmd.connection.vertices = merged_wps
         self._undo_stack.endMacro()
 
@@ -1332,6 +1336,8 @@ class DiagramScene(QGraphicsScene):
             cmd.connection.line_width = conn.line_width
             cmd.connection.line_color = conn.line_color
             cmd.connection.style_deliberate = conn.style_deliberate
+            cmd.connection.dash = conn.dash
+            cmd.connection.wire_style = conn.wire_style
         self._undo_stack.endMacro()
         self._cleanup_connection_state()
 
@@ -1472,6 +1478,8 @@ class DiagramScene(QGraphicsScene):
             half.line_width = host.line_width
             half.line_color = host.line_color
             half.style_deliberate = host.style_deliberate
+            half.dash = host.dash
+            half.wire_style = host.wire_style
             half._layer_index = getattr(host, '_layer_index', 0)
             if group_stack:
                 set_group_ids(half, list(group_stack))
@@ -1853,6 +1861,8 @@ class DiagramScene(QGraphicsScene):
                     connector.line_width = host.line_width
                     connector.line_color = host.line_color
                     connector.style_deliberate = host.style_deliberate
+                    connector.dash = host.dash
+                    connector.wire_style = host.wire_style
                     connector._layer_index = getattr(host, '_layer_index', 0)
         finally:
             self._undo_stack.endMacro()

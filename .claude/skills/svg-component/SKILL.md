@@ -91,6 +91,11 @@ each library's weight. A new library needs a manifest entry in
 `src/diagrammer/modes/` (see `docs/modes.md`), or it shows up in every mode as
 one of the user's own folders and validates with no lead-weight check.
 
+Wire styles (dashed, dotted, a heavier or coloured run) belong to the mode
+manifest's `wire_styles`, not to the parts: never draw a dashed lead to make
+an attached wire look dashed, since the wire is restyled independently and
+the lead would not follow. Leads stay solid at the library weight.
+
 Ports may carry an optional `data-kind` attribute (`<circle id="port:a"
 data-kind="kf25" .../>`) naming what attaches there. It is parsed but not
 used yet (a later phase maps kinds to wire styles); leave it off unless the

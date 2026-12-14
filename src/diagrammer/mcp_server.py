@@ -105,6 +105,10 @@ Conventions:
 - Ids are yours to choose (J1, Cc, GND1); short ids are auto-assigned
   otherwise. They are not stored in the .dgm file.
 - Text supports LaTeX math between $...$.
+- Wires are solid and match their leads unless you pass connect a style
+  (list_wire_styles: dashed, long_dash, dash_dot, dotted, ...). Use one
+  only when the user asks or a convention calls for it (an optional or
+  virtual connection, a boundary); never to decorate.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and
@@ -234,6 +238,16 @@ async def list_modes() -> str:
 
 @mcp.tool()
 @_quiet
+async def list_wire_styles(mode: str | None = None) -> str:
+    """Named wire styles (Solid, Dashed, Dotted, ...) for connect's style
+    argument, per mode: key, name, and what each sets. width/color left
+    out means the leads' width and the default colour; dash is visible
+    dash/gap lengths in wire widths."""
+    return json.dumps(_d().wire_styles(mode))
+
+
+@mcp.tool()
+@_quiet
 async def add_component(key: str, x: float, y: float,
                         anchor: str | None = None, rotation: float = 0,
                         flip_h: bool = False, flip_v: bool = False,
@@ -287,10 +301,14 @@ async def add_node(x: float, y: float, id: str | None = None) -> dict:
 @mcp.tool()
 @_quiet
 async def connect(a: str, a_port: str, b: str, b_port: str,
-                  routing: str | None = None) -> dict:
+                  routing: str | None = None,
+                  style: str | None = None) -> dict:
     """Wire port a.a_port to b.b_port. routing: "ortho" (default, H/V only),
-    "ortho_45", or "direct" (straight)."""
-    wid = _d().connect(a, a_port, b, b_port, routing=routing)
+    "ortho_45", or "direct" (straight). style: a wire style (list_wire_styles)
+    such as "dashed" (from the mode of the part the wire starts on) or a full
+    key like "circuits/dashed"; omit it for the mode's default, solid wire
+    matching the leads."""
+    wid = _d().connect(a, a_port, b, b_port, routing=routing, style=style)
     return {"id": wid, "from": [a, a_port], "to": [b, b_port]}
 
 

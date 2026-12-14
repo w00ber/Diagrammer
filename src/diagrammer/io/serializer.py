@@ -91,10 +91,14 @@ from PySide6.QtWidgets import QGraphicsScene
 #         "libraries"?: [str], "show_other"?: bool} (modes phase 1,
 #         modes/profile.py). A file without one gets a profile inferred
 #         from its parts on load.
+#   2.7 - wire styles (modes phase 2, modes/wire_styles.py): optional
+#         connection "dash" (visible dash/gap lengths in wire widths) and
+#         "wire_style" ("<mode>/<style>"). A reader before 2.7 ignores
+#         both and draws the wire solid.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
-FORMAT_MINOR = 6
+FORMAT_MINOR = 7
 FORMAT_VERSION = f"{FORMAT_MAJOR}.{FORMAT_MINOR}"
 
 
@@ -518,6 +522,7 @@ class DiagramSerializer:
                 conn.corner_radius = cd["corner_radius"]
             if "routing_mode" in cd:
                 conn.routing_mode = cd["routing_mode"]
+            restore_wire_pattern(conn, cd)
             if cd.get("closed"):
                 conn.closed = True
             # Direction arrows (2.4+) — tolerant of malformed entries
@@ -728,6 +733,19 @@ class DiagramSerializer:
 
 # -- Serialization helpers --
 
+def restore_wire_pattern(conn, cd: dict) -> None:
+    """Apply a saved wire's ``dash`` and ``wire_style`` (2.7), tolerating
+    junk: a bad pattern draws solid rather than failing the load."""
+    dash = cd.get("dash")
+    if isinstance(dash, (list, tuple)) and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+            for v in dash):
+        conn.dash = dash
+    key = cd.get("wire_style")
+    if isinstance(key, str) and key:
+        conn.wire_style = key
+
+
 def _restore_profile(scene, data: dict) -> None:
     """Set the scene's document profile from the file, or infer one from
     the parts it names (a file saved before 2.6). Every part counts, even
@@ -830,6 +848,11 @@ def _serialize_connection(item) -> dict:
     # Wiring checks (#47): additive optional field, only when set
     if item.style_deliberate:
         data["style_deliberate"] = True
+    # Wire styles (2.7+) — additive optional fields, only when set
+    if item.dash:
+        data["dash"] = list(item.dash)
+    if item.wire_style:
+        data["wire_style"] = item.wire_style
     # Direction arrows (2.4+) — additive optional field, only when present
     if item._arrows:
         data["arrows"] = [_serialize_arrow(a) for a in item._arrows]
