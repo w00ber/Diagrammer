@@ -15,8 +15,7 @@ Resolving a key, most specific last:
    document's presentation, or the matching one for another mode's wire;
 3. the user's saved styles (Properties ▸ Save Style…, kept in the app's
    settings and so shared by every document): a changed field, a style of
-   their own, or a deleted one; Settings resets them to factory;
-4. the document's own edit, saved in its profile (Routing ▸ Wire Styles…).
+   their own, or a deleted one; Settings resets them to factory.
 
 Which set a wire offers (:func:`context_mode`): the mode of the part it
 starts on; a junction or a shared part (flair, flowchart) defers to the far
@@ -186,17 +185,8 @@ def styles_for(mode_id: str, profile: DocumentProfile | None = None,
                modes: Iterable[Mode] | None = None
                ) -> list[tuple[str, WireStyle]]:
     """``[(key, style)]`` of *mode_id*, resolved for *profile*: shipped,
-    then the user's saved styles, then the document's edit. An unknown mode
-    offers Open's."""
-    doc = document_overrides(profile)
-    out = []
-    for key, st in saved_styles(mode_id, profile, modes):
-        try:
-            st = st.with_fields(doc.get(key, {}))
-        except ManifestError:
-            pass  # a bad document edit: keep what resolved so far
-        out.append((key, st))
-    return out
+    then the user's saved styles. An unknown mode offers Open's."""
+    return saved_styles(mode_id, profile, modes)
 
 
 def is_factory(key: str, profile: DocumentProfile | None = None,
@@ -307,67 +297,10 @@ def context_mode(libraries: Iterable[str | None],
     return document_mode(profile, all_modes)
 
 
-# ---------------------------------------------------------------------------
-# The document's own edits (saved in its profile)
-# ---------------------------------------------------------------------------
-
-def _freeze(val: Any) -> Any:
-    return tuple(_freeze(v) for v in val) if isinstance(val, (list, tuple)) else val
-
-
-def document_overrides(profile: DocumentProfile | None
-                       ) -> dict[str, dict[str, Any]]:
-    """``{key: {field: value}}`` the document changed, as plain dicts."""
-    if profile is None:
-        return {}
-    return {key: {k: (list(v) if isinstance(v, tuple) else v)
-                  for k, v in fields}
-            for key, fields in profile.wire_styles}
-
-
-def freeze_overrides(data: Mapping[str, Mapping[str, Any]]
-                     ) -> tuple[tuple[str, tuple[tuple[str, Any], ...]], ...]:
-    """The immutable form :class:`DocumentProfile` keeps. Unknown fields
-    and empty entries are dropped; keys are sorted so equal edits compare
-    equal."""
-    out = []
-    for key in sorted(data):
-        fields = data[key]
-        if split_key(key) is None or not isinstance(fields, Mapping):
-            continue
-        items = tuple(sorted((str(k), _freeze(v)) for k, v in fields.items()
-                             if k in WIRE_STYLE_FIELDS))
-        if items:
-            out.append((key, items))
-    return tuple(out)
-
-
-def with_style_edit(profile: DocumentProfile, key: str,
-                    style: WireStyle | None,
-                    modes: Iterable[Mode] | None = None) -> DocumentProfile:
-    """*profile* with the document's version of *key* set to *style*
-    (None: back to the mode's). Only fields that differ from the mode's
-    style are stored, so a later manifest change still reaches the rest."""
-    edits = document_overrides(profile)
-    edits.pop(key, None)
-    if style is not None:
-        base = resolve(key, profile.with_changes(wire_styles=freeze_overrides(edits)),
-                       modes)
-        new, old = style.to_data(), base.to_data() if base else {}
-        diff = {k: v for k, v in new.items() if old.get(k) != v}
-        for k in old:
-            if k not in new:  # cleared: write the null explicitly
-                diff[k] = [] if k == "dash" else None
-        if diff:
-            edits[key] = diff
-    return profile.with_changes(wire_styles=freeze_overrides(edits))
-
-
 __all__ = [
     "DASH_PATTERNS", "base_styles", "context_mode", "default_key",
-    "delete_user_style", "document_mode", "document_overrides",
-    "factory_styles", "freeze_overrides", "is_factory", "new_style_id",
-    "pattern_name", "presentation_for", "resolve", "save_user_style",
-    "saved_styles", "set_user_styles", "split_key", "style_key",
-    "styles_for", "user_styles", "with_style_edit",
+    "delete_user_style", "document_mode", "factory_styles", "is_factory",
+    "new_style_id", "pattern_name", "presentation_for", "resolve",
+    "save_user_style", "saved_styles", "set_user_styles", "split_key",
+    "style_key", "styles_for", "user_styles",
 ]

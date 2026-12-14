@@ -117,17 +117,10 @@ the document's presentation or, for another mode's wire, the matching one;
 the user's saved styles (Properties ▸ Save Style… / Delete Style…, kept in
 `~/.diagrammer/settings.json` as `user_wire_styles`: `{key: {fields}}`
 changes or adds a style, `{key: null}` deletes a shipped one; Settings ▸
-Line Styles resets them); the document's own edit (Routing ▸ Wire
-Styles…), saved in its profile:
-
-```json
-"profile": {"mode": "circuits", "presentation": "paper",
-            "wire_styles": {"circuits/dashed": {"color": "#c00000"}}}
-```
-
-Only fields that differ from the mode's are stored, so a later manifest
-change still reaches the rest; a field cleared by the document is written as
-`null` (`[]` for `dash`).
+Line Styles resets them). For a shipped style only the fields that differ
+are stored, so a later manifest change still reaches the rest; a cleared
+field is written as `null` (`[]` for `dash`). Styles are not stored per
+document: the wires carry their concrete look, which is all a file needs.
 
 **Which set a wire offers**: the mode of the part it starts on. A junction,
 a shared part (flair, flowchart) or a folder no manifest declares defers to
@@ -143,10 +136,9 @@ exactly as it did before styles. A style with its own width or colour marks
 the wire `style_deliberate`, so the wiring checks do not flag it.
 
 **New wires** are tagged with the context mode's `default` style (else its
-first) and take whatever it sets. **Editing** a style for the document
-re-applies it to every wire carrying its key that still matched the old
-version, with the profile change, as one undo step; Save Style… does the
-same for the user's styles. A hand edit of width, colour, corners or
+first) and take whatever it sets. **Save Style…** under a style's own name
+re-applies it to every wire of the diagram carrying its key that still
+matched the old version, as one undo step. A hand edit of width, colour, corners or
 pattern keeps the key, and the wire is then **modified**
 (`wire_style_command.style_state`): the panel shows "Dashed\*" and offers
 Save Style…, and later style edits leave the wire alone. A key this

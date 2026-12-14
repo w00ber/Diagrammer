@@ -3,7 +3,6 @@ src/diagrammer/commands/wire_style_command.py and docs/modes.md."""
 
 from __future__ import annotations
 
-import dataclasses
 import json
 
 import pytest
@@ -14,11 +13,9 @@ from diagrammer.modes.wire_styles import (
     DASH_PATTERNS,
     context_mode,
     default_key,
-    document_overrides,
     pattern_name,
     resolve,
     styles_for,
-    with_style_edit,
 )
 
 PAPER = DocumentProfile(mode="circuits", presentation="paper")
@@ -79,7 +76,7 @@ def test_a_presentation_may_only_override_its_modes_styles():
         mode_from_data(_mode({"x": {}}, wire_styles={"nope": {"width": 3}}))
 
 
-def test_resolving_presentation_then_document():
+def test_resolving_the_presentation_override():
     m = mode_from_data(_mode({"heavy": {"name": "Heavy", "width_scale": 1.5}},
                              wire_styles={"heavy": {"width": 4}}))
     a = DocumentProfile(mode="m", presentation="a")
@@ -87,33 +84,8 @@ def test_resolving_presentation_then_document():
     assert resolve("m/heavy", a, [m]).width == 4          # a's override
     assert resolve("m/heavy", b, [m]).width is None       # the mode's
     assert resolve("m/heavy", b, [m]).width_scale == 1.5
-    edited = with_style_edit(b, "m/heavy", dataclasses.replace(
-        resolve("m/heavy", b, [m]), color="#c00000"), [m])
-    assert document_overrides(edited) == {"m/heavy": {"color": "#c00000"}}
-    assert resolve("m/heavy", edited, [m]).color == "#c00000"
-    # Back to the mode's: nothing stored.
-    assert with_style_edit(edited, "m/heavy", None, [m]) == b
     assert resolve("m/nope", b, [m]) is None
     assert resolve("garbage", b, [m]) is None
-
-
-def test_document_edits_round_trip_and_clear_fields():
-    base = resolve("circuits/dashed", PAPER, builtin_modes())
-    solidified = with_style_edit(PAPER, "circuits/dashed",
-                                 dataclasses.replace(base, dash=()),
-                                 builtin_modes())
-    assert resolve("circuits/dashed", solidified, builtin_modes()).dash == ()
-    data = solidified.to_data()
-    assert data["wire_styles"] == {"circuits/dashed": {"dash": []}}
-    again = DocumentProfile.from_data(json.loads(json.dumps(data)))
-    assert again == solidified
-
-
-def test_junk_document_edits_are_dropped():
-    prof = DocumentProfile.from_data({"mode": "circuits", "wire_styles": {
-        "nokey": {"color": "#ff0000"}, "circuits/dashed": {"bogus": 1},
-        "circuits/dotted": "red"}})
-    assert prof.wire_styles == ()
 
 
 def test_context_mode():
@@ -204,25 +176,6 @@ def test_an_old_file_opens_unchanged(d, tmp_path):
     (w,) = [i for i in d.scene.items() if hasattr(i, "wire_style")]
     assert w.wire_style is None and w.dash == ()
     assert (w.line_width, w.line_color.name()) == (5, "#123456")
-
-
-def test_editing_a_document_style_restyles_its_wires(d):
-    from diagrammer.commands.wire_style_command import edit_document_styles
-    from diagrammer.panels.settings_dialog import app_settings
-    tagged = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
-    custom = _conn(d, d.connect("A", "top", "B", "bottom", style="dashed"))
-    custom.corner_radius = 9.0                     # hand-edited earlier
-    prof = d.scene.profile
-    st = resolve("circuits/dashed", prof)
-    new = with_style_edit(prof, "circuits/dashed",
-                          dataclasses.replace(st, color="#c00000", width=4.0))
-    assert edit_document_styles(d.scene, new)
-    assert tagged.line_color.name() == "#c00000" and tagged.line_width == 4
-    assert tagged.style_deliberate                 # not the leads' width
-    assert custom.line_color.name() == app_settings.default_line_color.name()
-    d.undo_stack.undo()                            # one step for both
-    assert d.scene.profile == prof
-    assert tagged.line_width == 2 and not tagged.style_deliberate
 
 
 def test_splitting_a_wire_keeps_its_style(d):
@@ -345,12 +298,15 @@ def test_saving_under_its_own_name_updates_the_style_and_its_wires(
     from PySide6.QtGui import QColor
     w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
     other = _conn(d, d.connect("A", "top", "B", "bottom", style="dashed"))
+    edited = _conn(d, d.connect("B", "bottom", "A", "top", style="dashed"))
+    edited.corner_radius = 9.0                        # changed by hand
     panel = _panel_for(d, w)
     panel._push_wire_style(w, "line_color", QColor("#0000aa"))
     _answer(monkeypatch, "Dashed")
     panel._save_style(w)
     assert resolve("circuits/dashed", d.scene.profile).color == "#0000aa"
     assert other.line_color.name() == "#0000aa"       # it followed
+    assert edited.line_color.name() != "#0000aa"      # modified: left be
     d.undo_stack.undo()                               # the re-style
     assert other.line_color.name() != "#0000aa"
     panel.hide()
@@ -420,29 +376,6 @@ def test_the_panel_offers_the_wires_mode(d):
     panel.deleteLater()
 
 
-def test_the_dialog_edits_this_documents_styles(d):
-    from diagrammer.commands.wire_style_command import edit_document_styles
-    from diagrammer.panels.wire_styles_dialog import WireStylesDialog
-    w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
-    dlg = WireStylesDialog(d.scene)
-    assert dlg._mode_combo.currentData() == "circuits"
-    rows = [dlg._list.item(i).text() for i in range(dlg._list.count())]
-    assert rows[:2] == ["Solid", "Dashed"]
-    dlg._list.setCurrentRow(1)
-    dlg._dash.setText("4, 1")
-    dlg._store()
-    dlg._dash.setText("4, -1")                      # refused, kept 4, 1
-    dlg._store()
-    assert dlg._error.text()
-    prof = dlg.edited_profile()
-    assert document_overrides(prof) == {"circuits/dashed": {"dash": [4, 1]}}
-    assert edit_document_styles(d.scene, prof)
-    assert w.dash == (4, 1)
-    dlg._revert_style()
-    assert dlg.edited_profile().wire_styles == ()
-    dlg.deleteLater()
-
-
 def test_picking_a_style_from_the_popup_does_not_crash(d):
     """The form is rebuilt after a pick; doing it inside the combo's own
     signal deleted the combo mid-emission and crashed the app."""
@@ -467,5 +400,25 @@ def test_picking_a_style_from_the_popup_does_not_crash(d):
         QApplication.processEvents()   # the deferred rebuild
         QApplication.processEvents()   # its new widgets show
         assert w.wire_style == key
+    panel.hide()
+    panel.deleteLater()
+
+
+def test_custom_line_pattern(d, monkeypatch):
+    from PySide6.QtWidgets import QApplication, QInputDialog
+    w = _conn(d, d.connect("A", "bottom", "B", "top"))
+    panel = _panel_for(d, w)
+    answers = iter([("4, -1", True), ("4, 1", True)])   # a bad one first
+    monkeypatch.setattr(QInputDialog, "getText",
+                        staticmethod(lambda *a, **k: next(answers)))
+    line = panel._style_ui["line"]
+    assert line.itemText(line.count() - 1) == "Custom…"
+    line.activated.emit(line.findData("ask"))
+    QApplication.processEvents()
+    QApplication.processEvents()
+    assert w.dash == (4, 1)
+    line = panel._style_ui["line"]
+    assert line.currentText() == "Custom (4, 1)"
+    assert panel._style_ui["combo"].currentText() == "Solid*"
     panel.hide()
     panel.deleteLater()

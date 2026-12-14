@@ -344,8 +344,14 @@ class PropertiesPanel(QDockWidget):
             if extra >= 0:
                 line.removeItem(extra)
             if name is None:
-                line.addItem("Custom" if len(dashes) == 1 else "Mixed", "custom")
-                line.setCurrentIndex(line.count() - 1)
+                if len(dashes) == 1:
+                    text = "Custom (" + ", ".join(
+                        f"{v:g}" for v in next(iter(dashes))) + ")"
+                else:
+                    text = "Mixed"
+                # Above "Custom…", which stays last.
+                line.insertItem(line.count() - 1, text, "custom")
+                line.setCurrentIndex(line.count() - 2)
             else:
                 line.setCurrentText(name)
             line.blockSignals(False)
@@ -372,7 +378,10 @@ class PropertiesPanel(QDockWidget):
         line_combo = QComboBox()
         for name, dash in DASH_PATTERNS:
             line_combo.addItem(name, dash)
-        line_combo.setToolTip("Line pattern. Dashes are drawn with round caps.")
+        line_combo.addItem("Custom\u2026", "ask")
+        line_combo.setToolTip(
+            "Line pattern. Dashes are drawn with round caps. Custom\u2026 "
+            "takes dash and gap lengths in wire widths.")
         line_combo.activated.connect(
             lambda i, cb=line_combo, cs=list(conns): self._set_wire_dash(
                 cs, cb.itemData(i)))
@@ -388,6 +397,12 @@ class PropertiesPanel(QDockWidget):
             self._refresh_later()
 
     def _set_wire_dash(self, conns: list, dash) -> None:
+        if dash == "ask":
+            # After the popup has closed: the dialog is modal, and the
+            # combo is rebuilt when it is done.
+            QTimer.singleShot(0, self, lambda cs=list(conns):
+                              self._ask_custom_dash(cs))
+            return
         if dash is None or dash == "custom" or self._scene is None:
             return
         dash = tuple(dash)
@@ -402,6 +417,33 @@ class PropertiesPanel(QDockWidget):
         finally:
             stack.endMacro()
         self._refresh_later()
+
+    def _ask_custom_dash(self, conns: list) -> None:
+        """Line ▸ Custom…: ask for dash and gap lengths, in wire widths."""
+        from PySide6.QtWidgets import QInputDialog
+
+        from diagrammer.modes import ManifestError, _dash
+        if not conns or self._scene is None:
+            return
+        current = ", ".join(f"{v:g}" for v in conns[0].dash)
+        prompt = ("Dash and gap lengths, in wire widths (e.g. 4, 1).\n"
+                  "0 draws round dots; more pairs make dash-dot patterns.")
+        error = ""
+        while True:
+            text, ok = QInputDialog.getText(
+                self, "Custom Line Pattern", error + prompt,
+                text=current)
+            if not ok:
+                self._refresh_style_state()   # put the combo back
+                return
+            try:
+                dash = _dash(text, "pattern")
+            except ManifestError:
+                error = "Use numbers \u2265 0, not all 0.\n\n"
+                current = text
+                continue
+            break
+        self._set_wire_dash(conns, dash if dash else ())
 
     def _save_style(self, conn) -> None:
         """Save Style…: this wire's look as a named style of its mode."""

@@ -219,35 +219,3 @@ def tagged_wires(scene, key: str) -> list:
     from diagrammer.items.connection_item import ConnectionItem
     return [i for i in scene.items()
             if isinstance(i, ConnectionItem) and i.wire_style == key]
-
-
-def edit_document_styles(scene, profile, text: str = "Edit Wire Styles"
-                         ) -> bool:
-    """Make *profile* (the document's, with its wire-style edits changed)
-    current, and re-style every wire whose style it changed, as one undo
-    step. False if nothing changed."""
-    from diagrammer.commands.profile_command import SetProfileCommand
-    from diagrammer.modes.wire_styles import resolve
-    old = getattr(scene, "profile", None)
-    if profile == old:
-        return False
-    keys = {k for k, _f in (old.wire_styles if old else ())} \
-        | {k for k, _f in profile.wire_styles}
-    assignments = []
-    for key in sorted(keys):
-        before, style = resolve(key, old), resolve(key, profile)
-        if before == style or style is None:
-            continue
-        # Wires changed by hand since they took the style keep their look.
-        assignments += [(c, key, style) for c in tagged_wires(scene, key)
-                        if before is None or matches_style(scene, c, before)]
-    stack = scene.undo_stack
-    stack.beginMacro(text)
-    try:
-        stack.push(SetProfileCommand(scene, profile, text))
-        if assignments:
-            # Resolve against the new profile: it is current by now.
-            stack.push(ApplyWireStyleCommand(scene, assignments, text))
-    finally:
-        stack.endMacro()
-    return True

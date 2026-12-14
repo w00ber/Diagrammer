@@ -93,9 +93,8 @@ from PySide6.QtWidgets import QGraphicsScene
 #         from its parts on load.
 #   2.7 - wire styles (modes phase 2, modes/wire_styles.py): optional
 #         connection "dash" (visible dash/gap lengths in wire widths) and
-#         "wire_style" ("<mode>/<style>"), and the profile's optional
-#         "wire_styles" ({key: {field: value}}, the document's own edits).
-#         A reader before 2.7 ignores all three and draws the wire solid.
+#         "wire_style" ("<mode>/<style>"). A reader before 2.7 ignores
+#         both and draws the wire solid.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2

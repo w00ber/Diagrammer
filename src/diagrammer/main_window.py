@@ -284,12 +284,6 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         panel.show()
         panel.raise_()
 
-    def _edit_wire_styles(self) -> None:
-        """Routing ▸ Wire Styles…: the active document's wire styles."""
-        from diagrammer.panels.wire_styles_dialog import edit_wire_styles
-        if edit_wire_styles(self._scene, self):
-            self._properties_panel_refresh()
-
     def _properties_panel_refresh(self) -> None:
         panel = getattr(self, "_props_panel", None)
         if panel is not None and self._scene is not None:
