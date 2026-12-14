@@ -53,7 +53,8 @@ The plain claude.ai web chat cannot reach a local server.
 
 | Tool | Does |
 | ---- | ---- |
-| `new_diagram` | Discard the current diagram and start an empty one |
+| `new_diagram` | Discard the current diagram and start an empty one; `mode` / `presentation` record what it is drawn for (saved in the `.dgm`) |
+| `list_modes` | The drawing modes, their presentations and libraries with lead widths, and the shared libraries |
 | `list_categories` | Every folder of the catalogue with counts, and which library roots are loaded — the first call from a sketch |
 | `search_components`, `describe_component` | Find parts by key or description (reports `total` and `truncated`); list ports with the direction each lead points |
 | `add_component` | Place a part so a chosen port (or its centre) lands on a point; `stretch=` lengthens it first |
@@ -208,6 +209,11 @@ Start short, as above, and add detail only where the result is wrong:
   Claude draws with your fork, not the original. A cloud session has only
   what is in the repository. `list_categories` lists the roots it loaded and
   says so when only the shipped library is there.
+- **Say what the diagram is drawn for.** `new_diagram(mode="circuits",
+  presentation="paper")` records the mode in the `.dgm`, so the app's library
+  panel offers the right library when the user opens it. Search is not
+  filtered by it: pick parts from the presentation's library (`list_modes`).
+  Without a mode, the app infers one from the parts on open.
 - **Search results are capped.** `search_components` returns `total` and
   `truncated`; an empty query does not list everything. Words match the key
   and the part's `<title>`/`<desc>` text, so "wavy arrow" finds the photons.

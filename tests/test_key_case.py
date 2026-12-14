@@ -95,11 +95,12 @@ def test_flair_parts_get_the_flair_profile_whatever_the_folder_case() -> None:
     assert svglint.profile_for(shipped).name == "FLAIR"
 
 
-def test_first_launch_keeps_the_flair_library_visible(library) -> None:
+def test_first_launch_hides_no_library(library) -> None:
+    """A fresh install hides nothing: the document's mode decides which
+    libraries the panel offers (modes phase 1), flair included."""
     from diagrammer.panels.settings_dialog import app_settings
 
     app_settings._first_launch = True
-    app_settings.apply_first_launch_library_defaults(library)
-    flair = [c for c in library.categories if c.casefold().startswith("flair")]
-    assert flair
-    assert not set(flair) & app_settings.hidden_libraries
+    app_settings.hidden_libraries = {"flair/edges"}
+    app_settings.apply_library_defaults(library)
+    assert app_settings.hidden_libraries == set()

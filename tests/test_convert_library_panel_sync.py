@@ -58,8 +58,13 @@ def test_rejects_a_library_without_twins():
 @pytest.fixture
 def win(isolate_component_overlay, _ensure_qapp):
     from diagrammer.main_window import MainWindow
+    from diagrammer.modes.profile import DocumentProfile
 
     w = MainWindow()
+    # The app-wide panel switch is for Open documents, which show every
+    # library; a document in a mode follows its profile instead
+    # (tests/test_document_profile.py).
+    w._scene.set_profile(DocumentProfile(mode="open"))
     w.resize(1000, 700)
     w.show()
     QApplication.processEvents()

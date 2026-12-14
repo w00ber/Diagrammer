@@ -86,10 +86,15 @@ from PySide6.QtWidgets import QGraphicsScene
 #         form, which every 2.x reader already accepts). The 2.0 port-
 #         relative form is still read and resolved through the port's
 #         frame on load. See docs/wiring-interaction-redesign.md, I2.
+#   2.6 - optional top-level "profile": the document's mode and
+#         presentation, {"mode": str, "presentation"?: str,
+#         "libraries"?: [str], "show_other"?: bool} (modes phase 1,
+#         modes/profile.py). A file without one gets a profile inferred
+#         from its parts on load.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
-FORMAT_MINOR = 5
+FORMAT_MINOR = 6
 FORMAT_VERSION = f"{FORMAT_MAJOR}.{FORMAT_MINOR}"
 
 
@@ -317,6 +322,9 @@ class DiagramSerializer:
         }
         if getattr(scene, "labels_hidden", False):
             data["labels_hidden"] = True
+        profile = getattr(scene, "profile", None)
+        if profile is not None:
+            data["profile"] = profile.to_data()
 
         # Serialize components
         for item in scene.items():
@@ -458,6 +466,8 @@ class DiagramSerializer:
             aliases = _bind_saved_ports(item, cd)
             if aliases:
                 port_aliases[item.instance_id] = aliases
+
+        _restore_profile(scene, data)
 
         # Load junctions
         for jd in data.get("junctions", []):
@@ -717,6 +727,25 @@ class DiagramSerializer:
 
 
 # -- Serialization helpers --
+
+def _restore_profile(scene, data: dict) -> None:
+    """Set the scene's document profile from the file, or infer one from
+    the parts it names (a file saved before 2.6). Every part counts, even
+    one that failed to load: it still says what the document was drawn in.
+    """
+    if not hasattr(scene, "set_profile"):
+        return
+    from collections import Counter
+
+    from diagrammer.modes.profile import DocumentProfile, infer_profile
+    profile = DocumentProfile.from_data(data.get("profile"))
+    if profile is None:
+        counts = Counter(str(cd.get("def_key", "")).split("/", 1)[0]
+                         for cd in data.get("components", [])
+                         if isinstance(cd, dict))
+        profile = infer_profile(counts)
+    scene.set_profile(profile)
+
 
 def _serialize_component(item) -> dict:
     d = {

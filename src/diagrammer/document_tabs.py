@@ -203,13 +203,19 @@ class DocumentTabsMixin:
         container._diagram_doc = doc
         return doc
 
-    def _new_document(self, *, activate: bool = True) -> DiagramDocument:
-        """Open an empty Untitled diagram in a new tab."""
+    def _new_document(self, *, activate: bool = True,
+                      profile=None) -> DiagramDocument:
+        """Open an empty Untitled diagram in a new tab, drawn in *profile*
+        (a DocumentProfile), by default the one File ▸ New remembers."""
         doc = self._build_document()
         self._configure_document(doc)
         self._undo_group.addStack(doc.scene.undo_stack)
 
         scene = doc.scene
+        scene.set_profile(profile if profile is not None
+                          else self._new_document_profile())
+        scene.profile_changed.connect(
+            lambda _p, d=doc: self._from_document(d, self._sync_profile))
         scene.cursor_scene_pos_changed.connect(self._update_pos_label)
         scene.mode_changed.connect(
             lambda mode, d=doc: self._from_document(d, self._update_mode_label, mode))
@@ -320,6 +326,7 @@ class DocumentTabsMixin:
 
         self._sync_panels_to_document()
         self._sync_labels_hidden_action()
+        self._sync_profile()
         if hasattr(self, "_shortcut_overlay_on"):
             self._update_shortcut_overlay()
         self._update_title()
@@ -345,6 +352,28 @@ class DocumentTabsMixin:
             wiring.set_document(scene, self._active_doc.view)
         if hasattr(self, "_layer_warning_label"):
             self._refresh_layer_warning()
+
+    # ------------------------------------------------------------- profile
+
+    @staticmethod
+    def _new_document_profile():
+        """The profile File ▸ New uses: the last mode and presentation the
+        user picked (Settings), or Open if that mode is gone."""
+        from diagrammer.modes.profile import OPEN_MODE, DocumentProfile
+        from diagrammer.panels.settings_dialog import app_settings
+        prof = DocumentProfile.from_data(app_settings.new_document_profile)
+        if prof is None:
+            return DocumentProfile(mode=OPEN_MODE)
+        # Only the mode and presentation carry over; borrowed libraries
+        # belong to the document they were picked in.
+        return DocumentProfile(mode=prof.mode, presentation=prof.presentation)
+
+    def _sync_profile(self) -> None:
+        """Point the library panel at the active document's profile."""
+        panel = getattr(self, "_library_panel", None)
+        doc = self._active_doc
+        if panel is not None and doc is not None:
+            panel.set_profile(doc.scene.profile)
 
     def _refresh_document_tab(self, doc: DiagramDocument) -> None:
         index = self._tab_widget.indexOf(doc.container)

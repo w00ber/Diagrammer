@@ -75,9 +75,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         self._overrides = OverrideIndex.load(self._overlay_root,
                                              self._builtin_components_path)
         self._rebuild_library()
-        # On a fresh install, restrict the visible libraries to a small
-        # curated default set so new users aren't overwhelmed.
-        app_settings.apply_first_launch_library_defaults(self._library)
+        # Fresh install: hide nothing, the document's mode decides. First
+        # run with document profiles: hand whole-library hides back to it.
+        app_settings.apply_library_defaults(self._library)
         # Load individually-registered user compounds (saved via
         # "Create Component from Selection"). Drop any whose file is gone.
         surviving: list[str] = []
@@ -135,7 +135,10 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         self._library_panel = LibraryPanel(self._library, self)
         self._library_panel.setObjectName("LibraryPanel")
         self._library_panel.table_view_requested.connect(self._open_library_table)
+        self._library_panel.profile_requested.connect(self._set_document_profile)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._library_panel)
+        # The first document was made before the panel existed.
+        self._sync_profile()
 
         # Annotations tool palette below library
         from diagrammer.panels.annotations_panel import AnnotationsPanel
@@ -281,13 +284,73 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         panel.show()
         panel.raise_()
 
-    def _convert_diagram(self, library_name: str) -> None:
+    def _set_document_profile(self, profile) -> None:
+        """The library panel's mode menu picked *profile* for the active
+        document. One undo step. A new presentation of a mode with twins
+        (Circuits: Paper ⇄ Slides) also swaps every part that has a twin,
+        which is what Convert Diagram to Library does. The mode and
+        presentation are remembered for File ▸ New."""
+        from diagrammer.commands.profile_command import change_profile
+        from diagrammer.modes.profile import resolve
+        from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
+        scene = self._scene
+        old = scene.profile
+        old_mode, old_pres = resolve(old)
+        new_mode, new_pres = resolve(profile)
+        if (profile.mode, profile.presentation) != (
+                getattr(old, "mode", None), getattr(old, "presentation", None)):
+            app_settings.new_document_profile = {
+                "mode": profile.mode, "presentation": profile.presentation}
+            app_settings.save()
+        lib = new_pres.libraries[0].name if (
+            new_pres is not None and new_pres.libraries) else None
+        if (old_mode is not None and new_mode is not None
+                and old_mode.id == new_mode.id and old_pres.id != new_pres.id
+                and lib in WEIGHT_LIBRARIES):
+            self._convert_diagram(lib, profile=profile)
+            return
+        text = ("Change Mode" if getattr(old, "mode", None) != profile.mode
+                else "Change Libraries Shown")
+        if change_profile(scene, profile, text):
+            from diagrammer.modes.profile import label
+            self.statusBar().showMessage(
+                f"This diagram is now drawn for {label(profile)}.", 5000)
+
+    def _convert_diagram(self, library_name: str, profile=None) -> None:
         """Routing ▸ Convert Diagram to Library ▸ <library>: one undo step,
-        then the wiring is checked again and anything left is listed."""
+        then the wiring is checked again and anything left is listed.
+
+        When the document is in the mode that owns *library_name*, this is
+        a change of presentation: the profile follows (or *profile* is set,
+        when the mode menu asked), in the same undo step, and the library
+        panel follows the profile."""
         from diagrammer import wirecheck
+        from diagrammer.commands.profile_command import SetProfileCommand
+        from diagrammer.modes.profile import (
+            is_open,
+            label,
+            library_owner,
+            resolve,
+        )
         from diagrammer.wirecheck.scene import convert_diagram, snapshot
         scene = self._scene
-        n, left = convert_diagram(scene, library_name)
+        current = scene.profile
+        target = profile
+        if target is None:
+            owner = library_owner(library_name)
+            mode, _pres = resolve(current)
+            if owner is not None and mode is not None and mode.id == owner[0].id:
+                target = current.with_changes(presentation=owner[1].id)
+        if target is not None and target != current:
+            stack = scene.undo_stack
+            stack.beginMacro(f"Convert Diagram to {library_name}")
+            try:
+                stack.push(SetProfileCommand(scene, target))
+                n, left = convert_diagram(scene, library_name)
+            finally:
+                stack.endMacro()
+        else:
+            n, left = convert_diagram(scene, library_name)
         remaining = wirecheck.check(snapshot(scene))
         parts = f"{n} part{'s' if n != 1 else ''}"
         msg = (f"Converted {parts} to {library_name}." if n
@@ -295,7 +358,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         if left:
             msg += (f" No twin for {len(left)}: "
                     + ", ".join(sorted(set(left))) + ".")
-        if self._sync_library_panel(library_name):
+        if target is not None and target != current:
+            msg += f" This diagram is now drawn for {label(target)}."
+        elif is_open(current) and self._sync_library_panel(library_name):
+            # Open shows every library, so the old app-wide panel switch
+            # (Settings ▸ Library) still applies there.
             msg += f" Library panel now shows {library_name}."
         if remaining:
             msg += f" {len(remaining)} wiring finding(s) remain."
@@ -413,6 +480,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
     def _on_theme_selected(self, mode: str) -> None:
         """Handle Appearance submenu selection: live-switch the theme."""
         from PySide6.QtWidgets import QApplication
+
         from diagrammer.app import apply_theme
 
         app = QApplication.instance()
@@ -436,6 +504,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         component artwork remain legible.
         """
         from PySide6.QtGui import QBrush
+
         from diagrammer.utils.polarity import display_color
         bg = app_settings.current_background_color()
         try:
@@ -547,6 +616,8 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         so open diagrams are unaffected. Only newly placed components
         pick up the freshly-scanned artwork.
         """
+        from diagrammer.modes import reload_modes
+        reload_modes()
         self._rebuild_library()
         self._library_panel._refresh_views()
         count = len(self._library.all_defs())
@@ -1815,6 +1886,38 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         """A new Untitled diagram in its own tab; nothing open is disturbed."""
         self._new_document()
 
+    def _file_new_in_mode(self, profile) -> None:
+        """File ▸ New in Mode ▸ …: a new diagram in *profile*, which File ▸
+        New then remembers."""
+        app_settings.new_document_profile = {
+            "mode": profile.mode, "presentation": profile.presentation}
+        app_settings.save()
+        self._new_document(profile=profile)
+
+    def _build_new_in_mode_menu(self) -> None:
+        """One entry per mode and presentation ("Circuits · Paper"), the
+        one File ▸ New would use checked."""
+        from PySide6.QtGui import QAction
+
+        from diagrammer.modes.profile import (
+            DocumentProfile,
+            label,
+            selectable_modes,
+        )
+        menu = self._new_in_mode_menu
+        menu.clear()
+        current = self._new_document_profile()
+        for mode in selectable_modes():
+            for pres in mode.presentations or ():
+                prof = DocumentProfile(mode=mode.id, presentation=pres.id)
+                text = (mode.name if len(mode.presentations) == 1
+                        else f"{mode.name} \u00b7 {pres.name}")
+                act = QAction(text, menu, checkable=True)
+                act.setChecked(label(prof) == label(current))
+                act.triggered.connect(
+                    lambda _c=False, p=prof: self._file_new_in_mode(p))
+                menu.addAction(act)
+
     def _file_open(self) -> None:
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
@@ -1985,8 +2088,14 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
           machine where the file is opened.
         """
         from PySide6.QtWidgets import (
-            QDialog, QDialogButtonBox, QFileDialog, QInputDialog, QLabel,
-            QMessageBox, QRadioButton, QVBoxLayout,
+            QDialog,
+            QDialogButtonBox,
+            QFileDialog,
+            QInputDialog,
+            QLabel,
+            QMessageBox,
+            QRadioButton,
+            QVBoxLayout,
         )
 
         selected = self._scene.selectedItems()

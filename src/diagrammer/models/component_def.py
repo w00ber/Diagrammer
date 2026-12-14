@@ -38,6 +38,10 @@ class PortDef:
     # end here, in the scheme per-instance style overrides are keyed by. A
     # per-port lead override is an override on these (issue #47 stage 4).
     lead_paths: tuple[str, ...] = ()
+    # What attaches here (``data-kind="kf25"`` on the port circle): a port
+    # kind, which a mode maps to a wire style. Parsed from phase 1 of the
+    # modes design, read by nothing until phase 3 (docs/modes.md).
+    kind: str | None = None
 
 
 #: Growth directions a label slot may declare (``data-dir``), as unit
@@ -374,7 +378,8 @@ def _parse_ports(root: ET.Element) -> list[PortDef]:
         else:
             continue
 
-        ports.append(PortDef(name=port_name, x=x, y=y))
+        kind = (elem.get("data-kind") or "").strip() or None
+        ports.append(PortDef(name=port_name, x=x, y=y, kind=kind))
 
     return ports
 

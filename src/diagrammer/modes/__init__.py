@@ -13,8 +13,10 @@ Shipped manifests live beside this file; a user's go in
 the same scan-order precedence as the component overlay
 (:mod:`diagrammer.models.overrides`). The field reference is ``docs/modes.md``.
 
-**Phase 0** of the modes design: the manifests replace constants that were
-hardcoded in four places, and change nothing the user sees.
+**Phase 0** of the modes design made the manifests replace constants that
+were hardcoded in four places. **Phase 1** adds the document profile
+(:mod:`diagrammer.modes.profile`): a ``.dgm`` records its mode and
+presentation, and the library panel and wiring checks follow it.
 
 * ``svglint.profiles.BUILTIN_PROFILES`` — :func:`library_profiles`
 * ``svglint.twins.TWIN_LIBRARIES`` and ``wirecheck.scene.WEIGHT_LIBRARIES``
@@ -22,10 +24,10 @@ hardcoded in four places, and change nothing the user sees.
 * ``tools/gen_labels.py`` ``LABEL_SIZE`` / ``LABEL_FONT`` / ``PORT_SIZES`` —
   :func:`label_defaults`
 
-Those all read the *shipped* manifests (:func:`builtin_modes`) for now, so a
-file in the user's folder cannot change validation or the Convert menu
-before the app has a UI that shows modes. :func:`load_modes` already applies
-the overlay, for the phase that adds one.
+Those all read the *shipped* manifests (:func:`builtin_modes`), so a file in
+the user's folder cannot change how shipped libraries validate. The mode
+picker and the library panel read :func:`available_modes`, which applies the
+user's folder (:func:`load_modes`).
 
 Like :mod:`diagrammer.svglint`, this module must never import PySide6, and
 it works without PyYAML too: the pre-commit hook may run under a bare
@@ -414,6 +416,32 @@ def load_modes(user_dir: Path | None = None) -> tuple[Mode, ...]:
     return _ordered(modes.values())
 
 
+_AVAILABLE: tuple[Mode, ...] | None = None
+
+
+def available_modes() -> tuple[Mode, ...]:
+    """The modes the app offers a document: :func:`load_modes`, the user's
+    folder included, read once and kept until :func:`reload_modes`.
+
+    From phase 1 the UI shows modes, so this is what the mode picker, the
+    library panel and the document profile (:mod:`diagrammer.modes.profile`)
+    read. Validation, twins and label defaults still read the *shipped*
+    manifests (:func:`builtin_modes`): a user's manifest must not change how
+    the shipped libraries are checked.
+    """
+    global _AVAILABLE
+    if _AVAILABLE is None:
+        _AVAILABLE = load_modes()
+    return _AVAILABLE
+
+
+def reload_modes() -> tuple[Mode, ...]:
+    """Forget :func:`available_modes`' copy (Library ▸ Refresh Libraries)."""
+    global _AVAILABLE
+    _AVAILABLE = None
+    return available_modes()
+
+
 # ---------------------------------------------------------------------------
 # What the rest of the app reads
 # ---------------------------------------------------------------------------
@@ -485,7 +513,8 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
-    "Presentation", "builtin_modes", "label_defaults", "library_profiles",
-    "load_manifest", "load_modes", "mode_from_data", "mode_of_library",
-    "parse_simple_yaml", "twin_libraries", "twin_sets", "user_modes_dir",
+    "Presentation", "available_modes", "builtin_modes", "label_defaults",
+    "library_profiles", "load_manifest", "load_modes", "mode_from_data",
+    "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
+    "twin_sets", "user_modes_dir",
 ]

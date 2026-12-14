@@ -41,6 +41,12 @@ class MenuMixin:
         new_act.triggered.connect(self._file_new)
         file_menu.addAction(new_act)
 
+        # New in a chosen mode and presentation (modes phase 1). Plain New
+        # uses the last one picked; this picks explicitly.
+        self._new_in_mode_menu = file_menu.addMenu("New &in Mode")
+        self._new_in_mode_menu.aboutToShow.connect(self._build_new_in_mode_menu)
+        self._build_new_in_mode_menu()
+
         open_act = QAction("&Open...", self)
         self._register_shortcut(open_act, "file.open")
         open_act.triggered.connect(self._file_open)
@@ -472,10 +478,17 @@ class MenuMixin:
 
         # Convert to Library, whole diagram (#47 stage 4): swap every part
         # with a twin to one weight library, as one undo step.
+        # For a document in the library's own mode this is a change of
+        # presentation (the mode menu in the library panel does the same).
         convert_menu = routing_menu.addMenu("Con&vert Diagram to Library")
+        from diagrammer.modes.profile import library_owner
         from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
         for lib_name, weight in WEIGHT_LIBRARIES.items():
-            act = QAction(f"{lib_name} ({weight:g} pt)", self)
+            owner = library_owner(lib_name)
+            text = (f"{owner[0].name} \u00b7 {owner[1].name} "
+                    f"({lib_name}, {weight:g} pt)"
+                    if owner is not None else f"{lib_name} ({weight:g} pt)")
+            act = QAction(text, self)
             act.setStatusTip(f"Swap every part that has a twin in {lib_name} "
                              "for it, then check the wiring")
             act.triggered.connect(

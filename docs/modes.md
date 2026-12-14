@@ -6,10 +6,11 @@ Paper and Slides), and each presentation lists the component libraries drawn
 for it, with each library's house conventions. One YAML file per mode is the
 single place those facts live.
 
-This is **phase 0** of the modes design: the manifests replace constants that
-were hardcoded in four places, and nothing the user sees has changed. The app
-does not yet record a mode in a document, filter the library panel by mode, or
-read wire styles; later phases add those (issue #48 is phase 1).
+Phase 0 of the modes design moved those facts into the manifests without
+changing anything the user sees. **Phase 1** (issue #48) adds the
+**document profile**: every `.dgm` records its mode and presentation, the
+library panel offers that presentation's libraries, and the wiring checks
+measure against it. Wire styles and port kinds come in later phases.
 
 ## Where manifests live
 
@@ -20,9 +21,14 @@ read wire styles; later phases add those (issue #48 is phase 1).
 
 The loader is `diagrammer.modes` (no Qt, and it falls back to a small built-in
 parser when PyYAML is missing, so svglint still runs under a bare `python3` in
-the pre-commit hook). In phase 0 everything that reads the manifests reads the
-**shipped** ones only (`builtin_modes()`); `load_modes()` already applies the
-user's folder, for the phase that shows modes in the UI.
+the pre-commit hook). Two entry points:
+
+* `builtin_modes()`: the **shipped** manifests only. Validation, twins and
+  label defaults read these, so a manifest in the user's folder cannot change
+  how the shipped libraries are checked.
+* `available_modes()`: the user's folder over the shipped ones
+  (`load_modes()`), read once and re-read by Library ▸ Refresh Libraries.
+  The mode picker, the library panel and the document profile read these.
 
 ## What reads them today
 
@@ -38,11 +44,66 @@ twin check (`svglint --twins`), lead-width validation and the label generator
 all follow the manifests. A user's `library.json` sidecar and the Settings
 overrides still sit on top of the shipped profile, unchanged.
 
+## The document profile (phase 1)
+
+`diagrammer.modes.profile.DocumentProfile` is what a document records, saved
+as the top-level `"profile"` of a `.dgm` (format 2.6):
+
+```json
+"profile": {"mode": "circuits", "presentation": "paper",
+            "libraries": ["CRYO_WIRING_6pt"], "show_other": false}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `mode` | a mode `id`. An id this machine lacks is kept as written and behaves as Open |
+| `presentation` | a presentation id of that mode; missing or unknown means its first |
+| `libraries` | other modes' libraries this document borrows (shown below its own) |
+| `show_other` | borrow every other mode's library, matching presentation only |
+
+**What the panel shows** (`panel_libraries`): the presentation's own
+libraries, then the shared ones (`shared: true`: flair, flowchart), then every
+folder no manifest declares (the user's own), then the borrowed ones. Open
+(`show_all_libraries: true`) shows everything in the user's own order. Other
+modes are offered at the **matching presentation** (a Paper document borrows
+Paper libraries; a mode with no presentation of that id offers all of its
+own). Settings ▸ Library hides still apply on top, as the user's own filter.
+
+**Documents mix modes freely.** A part from another mode is welcome on the
+canvas; the profile says what the document mainly is, not what it may hold.
+Presentation is document-wide.
+
+**Changing it** is one undo step (`commands/profile_command.py`). Changing
+the presentation of a twin-set mode also swaps every part with a twin, which
+is what Routing ▸ Convert Diagram to Library does; that menu now changes the
+presentation too when the document is in the library's mode.
+
+**Wiring checks** (`wirecheck.scene.diagram_library`) take the weight from the
+profile's presentation when it is a twin library, instead of the majority
+of the parts. Open, or a mode without twins (Cryo wiring), falls back to the
+majority guess.
+
+**Files without a profile** (saved before 2.6, or by the headless API with no
+mode set) get one inferred on load (`infer_profile`): the library holding the
+most parts of any non-shared mode decides, every other mode library in use is
+borrowed, and a file with no such parts is Open. The file is not marked
+modified.
+
+**New documents** use the last mode and presentation the user picked
+(`new_document_profile` in settings; Circuits · Slides on a fresh install).
+On a fresh install nothing is hidden under Settings ▸ Library any more, and on
+the first run with profiles, mode libraries the user had hidden *whole* (the
+old way to pick a weight) are shown again; folders hidden inside a library
+stay hidden.
+
+**Port kinds.** A port circle may carry `data-kind="kf25"`; it is parsed into
+`PortDef.kind` and not used until phase 3.
+
 ## Fields
 
 ```yaml
 id: circuits            # unique; a user manifest with this id replaces the shipped one
-name: Circuits          # shown to the user (from phase 1)
+name: Circuits          # shown to the user (mode menu, File ▸ New in Mode)
 version: 1              # manifest format version
 order: 10               # sort order; ties break on id
 shared: false           # true: offered in every mode, never hidden (flair, flowchart)
@@ -92,7 +153,8 @@ Cryo wiring is a mode of its own with one presentation, so it has no twins.
 1. Put the library folder under `src/diagrammer/components/`.
 2. Declare it in the manifest of the mode it belongs to (a new presentation,
    or a new `*.yaml` for a new mode). Without that it validates against the
-   generic profile, with no lead-weight check.
+   generic profile, with no lead-weight check, and the library panel treats
+   it as one of the user's own folders (shown in every mode).
 3. If it has twins, run `python -m diagrammer.svglint --twins
    src/diagrammer/components` and, for labels, `python tools/gen_labels.py`.
 4. Update the literals in `tests/test_modes.py` if a phase-0 constant moved on

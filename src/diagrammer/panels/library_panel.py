@@ -47,6 +47,11 @@ class LibraryPanel(QDockWidget):
     """Dock widget showing the component library with search, grouped views, and reorderable categories."""
 
     table_view_requested = Signal(str)  # emits category path
+    # The user picked a mode, presentation or borrowed library in the
+    # panel's profile menu: the DocumentProfile the active document should
+    # have. MainWindow applies it (as an undo step, converting parts when
+    # the presentation changes).
+    profile_requested = Signal(object)
 
     def __init__(self, library: ComponentLibrary, parent=None):
         super().__init__("Component Library", parent)
@@ -57,12 +62,35 @@ class LibraryPanel(QDockWidget):
         # Set by MainWindow. None leaves the context menus read-only-but-usable,
         # which is what lets the panel be constructed in a test without a window.
         self.component_actions = None
+        # The active document's DocumentProfile (modes/profile.py): which
+        # libraries to offer. None shows everything, as the Open mode does.
+        self._profile = None
         self._load_prefs()
 
         container = QWidget()
         layout = QVBoxLayout(container)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
+
+        # The active document's mode and presentation, and the libraries it
+        # borrows from other modes. A menu, rebuilt each time it opens.
+        from PySide6.QtWidgets import QMenu
+        self._profile_btn = QToolButton()
+        self._profile_btn.setPopupMode(
+            QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._profile_btn.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self._profile_btn.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                        QSizePolicy.Policy.Fixed)
+        self._profile_btn.setToolTip(
+            "This diagram's mode and presentation, which decide the "
+            "libraries offered below. Libraries of other modes can be "
+            "shown here too.")
+        self._profile_menu = QMenu(self._profile_btn)
+        self._profile_menu.aboutToShow.connect(self._build_profile_menu)
+        self._profile_btn.setMenu(self._profile_menu)
+        layout.addWidget(self._profile_btn)
+        self._update_profile_button()
 
         # Search bar
         self._search = QLineEdit()
@@ -212,25 +240,155 @@ class LibraryPanel(QDockWidget):
         return key if isinstance(key, str) and key else None
 
     def _sorted_categories(self, library: ComponentLibrary) -> list[str]:
-        """Return categories in user-defined order, with any new ones appended."""
+        """Return categories in user-defined order, with any new ones appended.
+
+        With a document profile, the profile's library order comes first
+        (its own presentation, shared, the user's folders, then borrowed
+        ones; :func:`diagrammer.modes.profile.panel_libraries`) and the
+        user's order applies within each library.
+        """
         all_cats = sorted(library.categories.keys())
         ordered = [c for c in self._category_order if c in all_cats]
         for c in all_cats:
             if c not in ordered:
                 ordered.append(c)
+        tops = self._panel_tops()
+        if tops is not None:
+            rank = {t: i for i, t in enumerate(tops)}
+            pos = {c: i for i, c in enumerate(ordered)}
+            ordered.sort(key=lambda c: (rank.get(c.split("/", 1)[0],
+                                                 len(rank)), pos[c]))
         return ordered
 
+    # -- document profile ------------------------------------------------
+
+    @property
+    def profile(self):
+        return self._profile
+
+    def set_profile(self, profile) -> None:
+        """Show the libraries *profile* offers (the active document's)."""
+        if profile == self._profile:
+            return
+        self._profile = profile
+        self._update_profile_button()
+        if hasattr(self, "_tree"):
+            self._on_search(self._search.text())
+
+    def _panel_tops(self) -> list[str] | None:
+        """Top-level library folders to show, in order; None = all."""
+        from diagrammer.modes.profile import panel_libraries
+        if self._profile is None:
+            return None
+        tops = [c.split("/", 1)[0] for c in self._library.categories]
+        return panel_libraries(self._profile, tops)
+
+    def _update_profile_button(self) -> None:
+        from diagrammer.modes.profile import label
+        self._profile_btn.setText(f"Mode: {label(self._profile)}")
+
+    def _build_profile_menu(self) -> None:
+        """The profile menu: modes, the mode's presentations, and the
+        libraries of other modes this document may borrow."""
+        from PySide6.QtGui import QAction, QActionGroup
+
+        from diagrammer.modes.profile import (
+            OPEN_MODE,
+            DocumentProfile,
+            default_presentation,
+            other_libraries,
+            resolve,
+            selectable_modes,
+        )
+        menu = self._profile_menu
+        menu.clear()
+        prof = self._profile or DocumentProfile(mode=OPEN_MODE)
+        cur_mode, cur_pres = resolve(prof)
+        cur_id = cur_mode.id if cur_mode is not None else OPEN_MODE
+
+        menu.addSection("Mode")
+        group = QActionGroup(menu)
+        for mode in selectable_modes():
+            act = QAction(mode.name, menu, checkable=True)
+            act.setChecked(mode.id == cur_id)
+            act.setActionGroup(group)
+            if mode.id == cur_id:
+                menu.addAction(act)
+                continue
+            act.triggered.connect(
+                lambda _c=False, m=mode: self.profile_requested.emit(
+                    DocumentProfile(mode=m.id,
+                                    presentation=default_presentation(m),
+                                    libraries=prof.libraries,
+                                    show_other=prof.show_other)))
+            menu.addAction(act)
+
+        if cur_mode is not None and len(cur_mode.presentations) > 1:
+            menu.addSection("Presentation")
+            pgroup = QActionGroup(menu)
+            for pres in cur_mode.presentations:
+                text = (pres.libraries[0].display_name if pres.libraries
+                        else pres.name)
+                act = QAction(text, menu, checkable=True)
+                act.setChecked(pres.id == cur_pres.id)
+                act.setActionGroup(pgroup)
+                act.setStatusTip(
+                    "Change this diagram's presentation: parts with a twin "
+                    "are swapped for it, as one undo step")
+                act.triggered.connect(
+                    lambda _c=False, p=pres: self.profile_requested.emit(
+                        prof.with_changes(presentation=p.id)))
+                menu.addAction(act)
+
+        others = other_libraries(prof)
+        if cur_mode is not None and others:
+            menu.addSection("Other libraries")
+            all_act = QAction("Show All Other Libraries", menu,
+                              checkable=True)
+            all_act.setChecked(prof.show_other)
+            all_act.triggered.connect(
+                lambda on: self.profile_requested.emit(
+                    prof.with_changes(show_other=bool(on))))
+            menu.addAction(all_act)
+            on_disk = {c.split("/", 1)[0].casefold(): c.split("/", 1)[0]
+                       for c in self._library.categories}
+            borrowed = {n.casefold() for n in prof.libraries}
+            for name in others:
+                shown = on_disk.get(name.casefold())
+                if shown is None:
+                    continue
+                act = QAction(shown.replace("_", " "), menu, checkable=True)
+                act.setChecked(prof.show_other
+                               or name.casefold() in borrowed)
+                act.setEnabled(not prof.show_other)
+
+                def toggle(on, n=name):
+                    libs = [x for x in prof.libraries
+                            if x.casefold() != n.casefold()]
+                    if on:
+                        libs.append(n)
+                    self.profile_requested.emit(
+                        prof.with_changes(libraries=tuple(libs)))
+                act.triggered.connect(toggle)
+                menu.addAction(act)
+
     def _visible_library(self) -> ComponentLibrary:
-        """Return a filtered library with hidden categories removed."""
+        """Return a filtered library: the document profile's libraries
+        (all of them for Open), less the categories hidden in Settings."""
         from diagrammer.panels.settings_dialog import app_settings
-        if not app_settings.hidden_libraries:
+        tops = self._panel_tops()
+        if not app_settings.hidden_libraries and tops is None:
             return self._library
+        allowed = set(tops) if tops is not None else None
         filtered = ComponentLibrary()
         for cat, defs in self._library.categories.items():
-            if cat not in app_settings.hidden_libraries:
-                filtered._categories[cat] = defs
-                for d in defs:
-                    filtered._by_key[f"{cat}/{d.name}"] = d
+            if cat in app_settings.hidden_libraries:
+                continue
+            if allowed is not None and cat.split("/", 1)[0] not in allowed:
+                continue
+            filtered._categories[cat] = defs
+            for d in defs:
+                filtered._by_key[f"{cat}/{d.name}"] = d
         return filtered
 
     def _refresh_views(self) -> None:
@@ -273,8 +431,10 @@ class LibraryPanel(QDockWidget):
                 filtered._categories[cat] = matches
                 for d in matches:
                     filtered._by_key[f"{cat}/{d.name}"] = d
-        self._tree.populate(filtered, self._favorites, self._recents)
-        self._grid.populate(filtered)
+        order = self._sorted_categories(filtered)
+        self._tree.populate(filtered, self._favorites, self._recents,
+                            category_order=order)
+        self._grid.populate(filtered, category_order=order)
 
     def _load_prefs(self) -> None:
         try:

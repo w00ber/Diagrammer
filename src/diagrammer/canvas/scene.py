@@ -83,6 +83,9 @@ class DiagramScene(QGraphicsScene):
     # (list of wirecheck Findings with verified fixes, QPointF near the wire)
     wiring_disagreement = Signal(object, object)
     labels_hidden_changed = Signal(bool)
+    # The document's mode and presentation changed (a DocumentProfile, or
+    # None for a document that has not chosen one; see modes/profile.py).
+    profile_changed = Signal(object)
 
     def __init__(self, library: ComponentLibrary | None = None, parent: QObject | None = None):
         super().__init__(parent)
@@ -96,6 +99,10 @@ class DiagramScene(QGraphicsScene):
         # Document-wide "hide labels" (View menu). Saved in the .dgm; the
         # per-part label state is kept so showing them again restores it.
         self._labels_hidden = False
+        # The document profile (modes phase 1): mode + presentation, saved in
+        # the .dgm. None until the window or a load sets one; the serializer
+        # then infers it from the parts.
+        self._profile = None
 
         # Drag-tracking for move undo support
 
@@ -383,6 +390,20 @@ class DiagramScene(QGraphicsScene):
             self._cancel_connection()
             self._mode = value
             self.mode_changed.emit(value)
+
+    @property
+    def profile(self):
+        """The document's :class:`~diagrammer.modes.profile.DocumentProfile`,
+        or None when none has been chosen (behaves as Open)."""
+        return self._profile
+
+    def set_profile(self, profile) -> None:
+        """Set the document profile. Not an undo step by itself: a user's
+        change goes through ``SetProfileCommand``."""
+        if profile == self._profile:
+            return
+        self._profile = profile
+        self.profile_changed.emit(profile)
 
     @property
     def labels_hidden(self) -> bool:
