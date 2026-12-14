@@ -135,6 +135,8 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         self._library_panel = LibraryPanel(self._library, self)
         self._library_panel.setObjectName("LibraryPanel")
         self._library_panel.table_view_requested.connect(self._open_library_table)
+        self._library_panel.table_toggle_requested.connect(
+            self._toggle_library_table)
         self._library_panel.profile_requested.connect(self._set_document_profile)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._library_panel)
         # The first document was made before the panel existed.

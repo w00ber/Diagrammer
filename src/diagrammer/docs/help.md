@@ -108,7 +108,11 @@ View all components in a library category as a reference table:
 - Click the **grid button** on a category header in grid view
 - Click **View All as Table** at the top of the library panel
 
-Table views open in separate tabs. They support zoom (scroll wheel), pan (click-drag), and zoom window (Z key). Export the table view via File > Export as SVG/PNG/PDF while the table tab is active.
+The grid button and **View All as Table** are toggles: while their table is the tab in front they show pressed, and clicking again closes the table and returns to the diagram you were last in.
+
+Table views open in separate tabs. They support zoom (scroll wheel), pan (middle-button drag or two-finger scroll), and zoom window (Z key). Export the table view via File > Export as SVG/PNG/PDF while the table tab is active.
+
+**Placing a part from a table:** double-click a part in the table. Diagrammer switches back to the diagram you were last in with the part held under the pointer; click to place it. **Shift+click** places a copy and keeps holding the part for another; **Esc** or a right-click puts it back without placing. The table stays open in its tab for the next part.
 
 - **Ctrl+W** — close the active tab
 - **Ctrl+Shift+]** / **Ctrl+Shift+[** — show the next / previous tab (diagrams, tables and the Validation report alike)

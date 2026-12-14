@@ -298,9 +298,16 @@ class DocumentTabsMixin:
         handler(*args)
 
     def _on_current_tab_changed(self, index: int) -> None:
-        doc = getattr(self._tab_widget.widget(index), "_diagram_doc", None)
+        widget = self._tab_widget.widget(index)
+        doc = getattr(widget, "_diagram_doc", None)
         if doc is not None:
             self._activate_document(doc)
+        else:
+            # A part held for placing waits on its own canvas only.
+            self._active_doc.view.cancel_library_placement()
+        panel = getattr(self, "_library_panel", None)
+        if panel is not None:
+            panel.set_shown_table(getattr(widget, "_library_category", None))
 
     def _activate_document(self, doc: DiagramDocument) -> None:
         """Point the undo actions, panels and status chrome at ``doc``."""
@@ -309,6 +316,7 @@ class DocumentTabsMixin:
             # Zoom-window is a transient mode of one view; leaving it armed on
             # a hidden tab would ambush the user on return.
             previous.view.zoom_window_mode = False
+            previous.view.cancel_library_placement()
         self._active_doc = doc
         if doc in self._doc_history:
             self._doc_history.remove(doc)
@@ -483,17 +491,52 @@ class DocumentTabsMixin:
         doc.scene.deleteLater()
         return True
 
+    def _library_table_index(self, category: str) -> int:
+        """The tab index of *category*'s library table, or -1."""
+        for i in range(self._tab_widget.count()):
+            widget = self._tab_widget.widget(i)
+            if getattr(widget, "_library_category", None) == category:
+                return i
+        return -1
+
+    def _return_to_last_diagram(self):
+        """Show the diagram the user was last in, and return it."""
+        doc = self._doc_history[0] if self._doc_history else None
+        if doc is None:
+            docs = self._documents()
+            doc = docs[0] if docs else None
+        if doc is None:
+            doc = self._new_document()
+        else:
+            self._tab_widget.setCurrentWidget(doc.container)
+        return doc
+
+    def _toggle_library_table(self, category: str) -> None:
+        """The library panel's table button: show *category*'s table, or,
+        if it is the tab in front, close it and go back to the diagram."""
+        index = self._library_table_index(category)
+        if index >= 0 and index == self._tab_widget.currentIndex():
+            self._on_tab_close_requested(index)
+            self._return_to_last_diagram()
+            return
+        self._open_library_table(category)
+
+    def _place_from_library_table(self, comp_def) -> None:
+        """A part double-clicked in a table: back to the last diagram with
+        the part under the cursor, waiting for a click to place it."""
+        doc = self._return_to_last_diagram()
+        doc.view.begin_library_placement(comp_def)
+
     def _open_library_table(self, category: str) -> None:
         """Open (or focus) a library table tab for the given category."""
         from PySide6.QtCore import QTimer
 
         from diagrammer.panels.settings_dialog import app_settings
 
-        for i in range(self._tab_widget.count()):
-            widget = self._tab_widget.widget(i)
-            if getattr(widget, "_library_category", None) == category:
-                self._tab_widget.setCurrentIndex(i)
-                return
+        index = self._library_table_index(category)
+        if index >= 0:
+            self._tab_widget.setCurrentIndex(index)
+            return
 
         # Component defs for this category and its subcategories, skipping
         # any categories the user has hidden in Settings.
@@ -515,6 +558,7 @@ class DocumentTabsMixin:
         # Lets the table's right-click menu toggle favorites and open a
         # component's SVG externally, same as the library panel's menus.
         view.set_library_panel(self._library_panel)
+        view.set_place_handler(self._place_from_library_table)
 
         label = ("All Libraries" if category == "__all__"
                  else category.replace("/", " / ").replace("_", " "))

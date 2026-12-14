@@ -51,6 +51,10 @@ class DiagramView(QGraphicsView):
         super().__init__(scene, parent)
         self._diagram_scene = scene
         self._grid_spacing = DEFAULT_GRID_SPACING
+        # Click-to-place from a library table (canvas/placement.py).
+        self._placement = None
+        self._swallow_placement_release = False
+        self._suppress_placement_menu = False
         self._grid_visible = True
         self._snap_enabled = True
         self._panning = False
@@ -785,6 +789,9 @@ class DiagramView(QGraphicsView):
         return None
 
     def mousePressEvent(self, event) -> None:
+        if self._placement is not None and self._placement.press(event):
+            event.accept()
+            return
         # Zoom window mode — start rectangle (don't change selection)
         if self._zoom_window_mode and event.button() == Qt.MouseButton.LeftButton:
             self._zoom_rect_start = self.mapToScene(event.position().toPoint())
@@ -1168,6 +1175,8 @@ class DiagramView(QGraphicsView):
         self._diagram_scene.cursor_scene_pos_changed.emit(scene_pos.x(), scene_pos.y())
 
     def mouseMoveEvent(self, event) -> None:
+        if self._placement is not None:
+            self._placement.move(event)
         if self._label_drag is not None:
             label, start, st = self._label_drag
             comp = label.component
@@ -1310,6 +1319,11 @@ class DiagramView(QGraphicsView):
         self._diagram_scene.cursor_scene_pos_changed.emit(scene_pos.x(), scene_pos.y())
 
     def mouseReleaseEvent(self, event) -> None:
+        if self._swallow_placement_release:
+            # The release of the click that placed (or cancelled) a part.
+            self._swallow_placement_release = False
+            event.accept()
+            return
         if self._label_drag is not None and event.button() == Qt.MouseButton.LeftButton:
             label, _start, old = self._label_drag
             self._label_drag = None
@@ -1526,6 +1540,10 @@ class DiagramView(QGraphicsView):
         select_seq = _gs("canvas.select_mode").key_sequence.toString(
             _KS.SequenceFormat.PortableText)
 
+        if ev_portable and ev_portable == escape_seq and self._placement:
+            self.cancel_library_placement()
+            event.accept()
+            return
         if ev_portable and ev_portable == escape_seq:
             self._enter_select_mode()
             event.accept()
@@ -2095,38 +2113,72 @@ class DiagramView(QGraphicsView):
             comp_def = self._diagram_scene.library.get(key)
             if comp_def is not None:
                 scene_pos = self.mapToScene(event.position().toPoint())
-                snapped = self.snap(scene_pos)
-                # Compounds: instantiate from the structural manifest so
-                # sub-components keep their stretchability and the placement
-                # can be ungrouped/edited.
-                if getattr(comp_def, "compound_manifest_path", None):
-                    from diagrammer.commands.add_compound_command import (
-                        AddCompoundCommand,
-                    )
-                    from diagrammer.io.compound_manifest import (
-                        load_compound_manifest,
-                    )
-                    manifest = load_compound_manifest(
-                        comp_def.compound_manifest_path)
-                    if manifest is not None:
-                        cmd = AddCompoundCommand(
-                            self._diagram_scene, manifest, snapped,
-                            self._diagram_scene.library, name=comp_def.name,
-                        )
-                        self._diagram_scene.undo_stack.push(cmd)
-                    else:
-                        # Fall back to the static SVG placement if the
-                        # manifest can't be parsed.
-                        self._diagram_scene.place_component(comp_def, snapped)
-                else:
-                    self._diagram_scene.place_component(comp_def, snapped)
-                # Record as recently used
-                main_win = self.window()
-                if hasattr(main_win, '_library_panel'):
-                    main_win._library_panel.record_use(key)
+                self.place_library_component(comp_def, self.snap(scene_pos),
+                                             key=key)
             event.acceptProposedAction()
         else:
             super().dropEvent(event)
+
+    # -- Placing a library part (drop, or click-to-place) --
+
+    def place_library_component(self, comp_def, pos: QPointF,
+                                key: str | None = None) -> None:
+        """Add *comp_def* at *pos* (already grid-snapped), undoably, as a
+        drop from the library panel does, and count it as recently used
+        under *key* (its library key, ``category/name`` by default)."""
+        # Compounds: instantiate from the structural manifest so
+        # sub-components keep their stretchability and the placement
+        # can be ungrouped/edited.
+        if getattr(comp_def, "compound_manifest_path", None):
+            from diagrammer.commands.add_compound_command import (
+                AddCompoundCommand,
+            )
+            from diagrammer.io.compound_manifest import (
+                load_compound_manifest,
+            )
+            manifest = load_compound_manifest(
+                comp_def.compound_manifest_path)
+            if manifest is not None:
+                cmd = AddCompoundCommand(
+                    self._diagram_scene, manifest, pos,
+                    self._diagram_scene.library, name=comp_def.name,
+                )
+                self._diagram_scene.undo_stack.push(cmd)
+            else:
+                # Fall back to the static SVG placement if the
+                # manifest can't be parsed.
+                self._diagram_scene.place_component(comp_def, pos)
+        else:
+            self._diagram_scene.place_component(comp_def, pos)
+        # Record as recently used
+        main_win = self.window()
+        if hasattr(main_win, '_library_panel'):
+            main_win._library_panel.record_use(
+                key or f"{comp_def.category}/{comp_def.name}")
+
+    def begin_library_placement(self, comp_def) -> None:
+        """Hold *comp_def* under the cursor until a click places it."""
+        from diagrammer.canvas.placement import LibraryPlacement
+        self.cancel_library_placement()
+        self._placement = LibraryPlacement(self, comp_def)
+        self._placement.follow_cursor()
+        self.setFocus()
+
+    def cancel_library_placement(self) -> None:
+        """Drop the part waiting under the cursor, if any, placing nothing."""
+        placement, self._placement = self._placement, None
+        if placement is not None:
+            placement.finish()
+
+    @property
+    def placing(self) -> bool:
+        """Whether a library part is waiting under the cursor."""
+        return self._placement is not None
+
+    def leaveEvent(self, event) -> None:  # noqa: ANN001
+        if self._placement is not None:
+            self._placement.ghost.setVisible(False)
+        super().leaveEvent(event)
 
     # -- Context menu --
 
@@ -2210,6 +2262,11 @@ class DiagramView(QGraphicsView):
                 QTimer.singleShot(0, win, refresh)
 
     def contextMenuEvent(self, event) -> None:
+        if self._suppress_placement_menu or self._placement is not None:
+            # A right click while placing cancels; it opens no menu.
+            self._suppress_placement_menu = False
+            event.accept()
+            return
         from PySide6.QtWidgets import QMenu
         from diagrammer.items.shape_item import LineItem, ShapeItem
 
