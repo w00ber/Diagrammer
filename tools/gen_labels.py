@@ -163,6 +163,16 @@ TABLE: list[tuple] = [
     (r"^(tankless_)?water_heater", "", "50 gal"),   # lettering is baked in
     (r"^(water|gas)_meter|^water_(softener|filter)", "", None),
     (r"^(union|cap)$", "", None),
+    (r"^gas_cock", "", None),
+    (r"^gas_regulator", "REG", None),
+    (r"^sediment_trap", "", None),
+    (r"^range$", "RANGE", None),
+    (r"^fireplace", "FP", None),
+    (r"^boiler", "", "80 kBTU/h"),         # lettering is baked in
+    (r"^solar_collector", "SC", None),
+    (r"^solar_tank", "ST", "80 gal"),
+    (r"^heat_exchanger", "HX", None),
+    (r"^relief_valve", "RV", None),
 ]
 
 #: Rows for one library family only, tried before ``TABLE``: the family's

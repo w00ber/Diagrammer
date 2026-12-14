@@ -34,7 +34,8 @@ def _profile(name, display, lead, radius, linejoin="round", kinds=()):
 
 VACUUM_KINDS = ("vac", "gas", "kf16", "kf25", "kf40", "cf133", "cf275",
                 "cf450", "iso100", "vcr4", "swg4")
-PLUMBING_KINDS = ("cold", "hot", "drain", "vent", "gas")
+PLUMBING_KINDS = ("cold", "hot", "drain", "vent", "gas", "heat_supply",
+                  "heat_return", "solar")
 ELECTRICAL_KINDS = ("line", "line240", "switched", "low_voltage", "data",
                     "coax", "ground")
 

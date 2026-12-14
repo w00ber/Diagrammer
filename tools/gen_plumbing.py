@@ -373,6 +373,140 @@ def equipment(css: str) -> dict[str, str]:
     return out
 
 
+# ---------------------------------------------------------------- gas
+def gas(css: str) -> dict[str, str]:
+    """Natural gas piping: valves and fittings on the gas line, and the
+    appliances it feeds. Gas parts carry the ``gas`` kind."""
+    out = {}
+    cx, cy = 20, 20
+    L, H = VALVE_L, VALVE_H
+    # Gas cock (plug valve): the bowtie with a handle bar across the top,
+    # lying along the pipe as a quarter-turn handle does when open.
+    out["gas_cock"] = inline(
+        "gas_cock", "Gas cock (quarter-turn shutoff on a gas line).", css,
+        bowtie(cx, cy) + [line(cx, cy, cx, cy - H - 4, "fine"),
+                          line(cx - 7, cy - H - 4, cx + 7, cy - H - 4)],
+        kind="gas")
+    # Regulator: the bowtie under a diaphragm dome on a stem.
+    W, Hh, my = 40, 60, 40
+    dome_y = my - H - 6
+    out["gas_regulator"] = svg(
+        "gas_regulator", "Gas pressure regulator: inlet left, outlet right.",
+        W, Hh, css, [("in", 0, my, "gas"), ("out", W, my, "gas")],
+        bowtie(cx, my) + [
+            line(cx, my, cx, dome_y, "fine"),
+            f'<path class="ol" d="M{f(cx - 11)},{f(dome_y)} '
+            f'A11,11 0 0 1 {f(cx + 11)},{f(dome_y)} Z"/>'],
+        [pipe(0, my, cx - L, my), pipe(W, my, cx + L, my)])
+    # Sediment trap (drip leg): the supply drops in at the top, the
+    # appliance takes off to the right, the capped leg runs on below.
+    out["sediment_trap"] = svg(
+        "sediment_trap", "Sediment trap (drip leg): supply in at the top, "
+        "appliance out to the right, capped leg below.", 40, 60, css,
+        [("in", 20, 0, "gas"), ("out", 40, 40, "gas")],
+        [line(13, 53, 27, 53)],
+        [pipe(20, 0, 20, 53), pipe(40, 40, 20, 40)])
+    # Range / cooktop, plan view: four burners; gas in at the back (top).
+    burners = [(24, 32), (56, 32), (24, 60), (56, 60)]
+    out["range"] = svg(
+        "range", "Gas range / cooktop, plan view: gas in at the back.",
+        80, 80, css, [("gas", 40, 0, "gas")],
+        ['<rect class="ol" x="5" y="10" width="70" height="66"/>']
+        + [f'<circle class="ln" cx="{x}" cy="{y}" r="10"/>' for x, y in burners]
+        + [f'<circle class="fine" cx="{x}" cy="{y}" r="4"/>' for x, y in burners],
+        [pipe(40, 0, 40, 10)])
+    # Fireplace, plan view: hearth, firebox, flame.
+    out["fireplace"] = svg(
+        "fireplace", "Gas fireplace, plan view: gas in at the back.",
+        80, 60, css, [("gas", 40, 0, "gas")],
+        ['<rect class="ol" x="5" y="10" width="70" height="45"/>',
+         '<path class="ln" d="M15,10 L25,40 H55 L65,10"/>',
+         '<path class="fine" d="M40,36 C33,30 36,24 40,17 C41,23 47,26 44,32 '
+         'C43,34 41,36 40,36 Z"/>'],
+        [pipe(40, 0, 40, 10)])
+    return out
+
+
+# ---------------------------------------------------------------- heating
+def heating(css: str, ol: float) -> dict[str, str]:
+    """Hydronic heating and solar water heating. Heating loops carry
+    ``heat_supply`` / ``heat_return``, the solar loop ``solar``."""
+    out = {}
+    # Boiler: heating supply out at the top right, return in at the bottom
+    # right, relief at the top left, gas at the left.
+    out["boiler"] = svg(
+        "boiler", "Boiler: heating supply out at the top, return in at the "
+        "bottom, relief valve outlet at the top left, gas at the left.",
+        80, 100, css,
+        [("relief", 20, 0, "drain"), ("supply", 60, 0, "heat_supply"),
+         ("gas", 0, 60, "gas"), ("return", 60, 100, "heat_return")],
+        ['<rect class="ol" x="10" y="10" width="60" height="80"/>'],
+        [pipe(20, 0, 20, 10), pipe(60, 0, 60, 10), pipe(0, 60, 10, 60),
+         pipe(60, 100, 60, 90)],
+        [text_path("BLR", 40, 45, TEXT_SIZE["box"], anchor=True)])
+    # Solar collector: a panel with the absorber tube meandering across it.
+    x0, x1, y0, y1 = 5, 115, 5, 45
+    d = "M20,45 V12"
+    xs = list(range(20, 101, 16))
+    for i, x in enumerate(xs[1:], 1):
+        top = i % 2 == 1
+        d += f" H{x} V{38 if top else 12}"
+    d += " H100 V45" if d.endswith("V12") else " V45"
+    out["solar_collector"] = svg(
+        "solar_collector", "Solar thermal collector: loop in at the bottom "
+        "left, out at the bottom right.", 120, 60, css,
+        [("in", 20, 60, "solar"), ("out", 100, 60, "solar")],
+        [f'<rect class="ol" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}"/>',
+         f'<path class="fine" d="{d}"/>'],
+        [pipe(20, 60, 20, 45), pipe(100, 60, 100, 45)])
+    # Solar storage tank: a tall tank with the loop's coil in its lower
+    # half; hot out at the top, cold in at the bottom right.
+    zig = "M15,60 H24"
+    for i, y in enumerate(range(64, 97, 8)):
+        zig += f" L{56 if i % 2 == 0 else 24},{y}"
+    zig += " L24,100 H15"
+    out["solar_tank"] = svg(
+        "solar_tank", "Solar storage tank with a coil: solar loop in and "
+        "out at the left, cold in at the bottom right, hot out at the top.",
+        80, 120, css,
+        [("coil_in", 0, 60, "solar"), ("coil_out", 0, 100, "solar"),
+         ("cold", 80, 100, "cold"), ("hot", 40, 0, "hot")],
+        ['<rect class="ol" x="15" y="10" width="50" height="104" rx="14"/>',
+         f'<path class="fine" d="{zig}"/>'],
+        [pipe(0, 60, 15, 60), pipe(0, 100, 15, 100), pipe(80, 100, 65, 100),
+         pipe(40, 0, 40, 10)])
+    # Heat exchanger (plate): a box crossed by its diagonal. Primary side
+    # left, secondary right; no kinds, it sits between any two loops.
+    out["heat_exchanger"] = svg(
+        "heat_exchanger", "Heat exchanger: primary in and out at the left, "
+        "secondary at the right.", 80, 80, css,
+        [("p_in", 0, 20, None), ("p_out", 0, 60, None),
+         ("s_out", 80, 20, None), ("s_in", 80, 60, None)],
+        ['<rect class="ol" x="15" y="5" width="50" height="70"/>',
+         line(15, 75, 65, 5, "ln")],
+        [pipe(0, 20, 15, 20), pipe(0, 60, 15, 60), pipe(80, 20, 65, 20),
+         pipe(80, 60, 65, 60)])
+    # Relief valve (angle): inlet at the bottom, discharge to the right,
+    # the spring above.
+    cx, cy = 20, 40
+    L, H = VALVE_L, VALVE_H
+    spring = f"M{cx},{cy} V{cy - 10}"
+    for i, y in enumerate(range(cy - 13, cy - 26, -3)):
+        spring += f" L{cx + (5 if i % 2 == 0 else -5)},{y}"
+    spring += f" L{cx},{cy - 28}"
+    out["relief_valve"] = svg(
+        "relief_valve", "Pressure (or T&P) relief valve: inlet at the bottom, "
+        "discharge to the right, to a drain.", 40, 60, css,
+        [("in", 20, 60, None), ("out", 40, 40, "drain")],
+        [f'<polygon class="ol" points="{f(cx - H)},{f(cy + L)} {f(cx)},{f(cy)} '
+         f'{f(cx + H)},{f(cy + L)}"/>',
+         f'<polygon class="ol" points="{f(cx + L)},{f(cy - H)} {f(cx)},{f(cy)} '
+         f'{f(cx + L)},{f(cy + H)}"/>',
+         f'<path class="fine" d="{spring}"/>'],
+        [pipe(20, 60, 20, cy + L), pipe(40, cy, cx + L, cy)])
+    return out
+
+
 # ---------------------------------------------------------------- main
 def build(library: str) -> dict[str, str]:
     pipe_w, ol = WEIGHTS[library]
@@ -380,7 +514,8 @@ def build(library: str) -> dict[str, str]:
     files = {}
     for folder, parts in (("valves", valves(css)), ("fittings", fittings(css)),
                           ("fixtures", fixtures(css, ol)),
-                          ("equipment", equipment(css))):
+                          ("equipment", equipment(css)), ("gas", gas(css)),
+                          ("heating", heating(css, ol))):
         for name, text in parts.items():
             files[f"{folder}/{name}.svg"] = text
     return files
