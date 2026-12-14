@@ -195,6 +195,32 @@ def test_lead_not_aligned_with_its_port_gets_no_fix(tmp_path: Path) -> None:
     assert "not aligned" in f.detail
 
 
+def test_lead_drawn_in_artwork_is_a_warning(tmp_path: Path) -> None:
+    """A stroke in artwork that ends on a port is a lead in the wrong layer:
+    it never takes the wire's colour. The double circulator shipped like this,
+    with a polyline lead on one side and a line on the other."""
+    body = (
+        '  <g id="artwork">\n'
+        '    <path class="st1" d="M10,50H50"/>\n'
+        '    <g><polyline class="st1" points="20 60 10 70 0 70"/></g>\n'
+        '    <line class="st1" x1="30" y1="60" x2="30" y2="100"/>\n'
+        "  </g>\n"
+        '  <g id="ports">\n'
+        '    <circle id="port:left" cx="0" cy="70" r="3"/>\n'
+        '    <circle id="port:bottom" cx="30" cy="100" r="3"/>\n'
+        "  </g>\n"
+    )
+    found = svglint.check_file(write(tmp_path, body), profile=PAPER)
+    hits = [x for x in found if x.check_id == "lead-in-artwork"]
+    assert sorted(x.data["port"] for x in hits) == ["port:bottom", "port:left"]
+    assert all(x.severity == "warning" for x in hits)
+
+
+def test_lead_in_leads_layer_is_not_flagged_as_artwork(tmp_path: Path) -> None:
+    found = svglint.check_file(write(tmp_path, SOUND_BODY), profile=PAPER)
+    assert "lead-in-artwork" not in ids(found)
+
+
 def test_geometry_moving_fixes_are_never_default_on() -> None:
     """The model's own rule: moving coordinates is always a deliberate choice,
     because the nearest grid line is not always the one the author meant."""

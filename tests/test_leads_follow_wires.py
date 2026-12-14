@@ -169,3 +169,14 @@ def test_lead_colour_reaches_the_canvas(library):
     assert lead.red() > 200 and lead.green() < 60
     edge = img.pixelColor(int(35 * 8) - 2, y)
     assert edge.red() < 60  # black outline, not red
+
+
+def test_double_circulator_leads_are_leads(library):
+    """CIRC2_2X drew its four leads inside ``artwork``, so they stayed black
+    under a coloured wire while CIRC1 beside it followed. Every port now has
+    a lead, in both twins."""
+    for lib in ("PAPER_2pt", "SLIDES_3pt"):
+        cdef = library.get(f"{lib}/circuits/µwave/PASSIVE/CIRC2_2X")
+        assert cdef is not None
+        for port in cdef.ports:
+            assert port.lead_paths, (lib, port.name)
