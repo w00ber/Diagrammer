@@ -139,7 +139,7 @@ defaults:
 | **Routing** | |
 | W | Toggle trace routing mode |
 | Shift (while routing) | Constrain to H/V |
-| D / Shift+D | Cycle a free wire end's dot |
+| D / Shift+D | Cycle the dot on a free wire end or a part's lead end |
 | **Layers** | |
 | Shift+H | Show / hide active layer |
 | Shift+L | Lock / unlock active layer |

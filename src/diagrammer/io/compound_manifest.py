@@ -278,6 +278,8 @@ def instantiate_compound(
                 ComponentStyleOverrides.from_dict(cd["style_overrides"]))
         if "labels" in cd:
             item.labels_from_dict(cd["labels"])
+        if isinstance(cd.get("lead_end_markers"), dict):
+            item.lead_end_markers = cd["lead_end_markers"]
         _apply_layer_and_pos(item, cd)
         aliases = _bind_saved_ports(item, cd)
         if aliases:

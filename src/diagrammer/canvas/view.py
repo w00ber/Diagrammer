@@ -42,6 +42,9 @@ END_DOT_CYCLE = ("none", "filled", "open")
 # free wire end acts on that end's dot; farther along the wire,
 # Ctrl+Alt+click places a direction arrow instead.
 FREE_END_PICK_PX = 10.0
+# Right-click reach for the Wire End / Lead End submenu, in screen px
+# (the same reach a wire end has for extension).
+END_MENU_PICK_PX = 15.0
 
 
 class DiagramView(QGraphicsView):
@@ -1055,7 +1058,7 @@ class DiagramView(QGraphicsView):
                         event.accept()
                         return
 
-            # -- Ctrl+Alt+click → cycle a free end's dot, or place a
+            # -- Ctrl+Alt+click → cycle a free end's (or a part lead end's) dot, or place a
             # direction arrow on a wire --
             # Must precede the Alt+click duplicate branch below: that
             # check is bitwise, so any Alt-containing combo matches it.
@@ -1064,9 +1067,11 @@ class DiagramView(QGraphicsView):
             # Alt-ignoring Ctrl+click waypoint-insert can't fire).
             if (event.modifiers() & Qt.KeyboardModifier.AltModifier
                     and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
-                end_junc = self._free_end_at(scene_pos)
-                if end_junc is not None:
-                    self._cycle_end_dots([end_junc], 1)
+                end_target = self._free_end_at(scene_pos)
+                if end_target is None:
+                    end_target = self._lead_end_at(scene_pos)
+                if end_target is not None:
+                    self._cycle_end_dots([end_target], 1)
                     event.accept()
                     return
                 hit = self._diagram_scene.find_wire_at(
@@ -1984,6 +1989,7 @@ class DiagramView(QGraphicsView):
                     import copy
                     clone.set_style_overrides(copy.deepcopy(item.style_overrides))
                 clone.labels_from_dict(item.labels_to_dict())
+                clone.lead_end_markers = item.lead_end_markers
                 clone.setPos(item.pos())
                 clone.setZValue(item.zValue() + 0.01)
         elif isinstance(item, JunctionItem):
@@ -2439,26 +2445,32 @@ class DiagramView(QGraphicsView):
                 self._diagram_scene.convert_tee_to_junction(h, pt_port, pt))
 
         # Free wire end near the click → end-marker submenu
+        # (or, failing that, a part's lead end → the same submenu)
         _end_conn, _end_name, end_port = self._find_wire_endpoint_for_extend(scene_pos)
-        if end_port is not None:
-            end_junction = end_port.component
-            if self._is_free_end(end_port):
-                from PySide6.QtGui import QActionGroup as _EndActionGroup
-                if menu.actions():
-                    menu.addSeparator()
-                end_menu = menu.addMenu("Wire End")
-                end_grp = _EndActionGroup(end_menu)
-                current = end_junction.end_marker
-                for label, marker in (("No Dot", "none"),
-                                      ("Filled Dot", "filled"),
-                                      ("Open Dot", "open")):
-                    act = end_menu.addAction(label)
-                    act.setCheckable(True)
-                    act.setChecked(current == marker)
-                    end_grp.addAction(act)
-                    act.triggered.connect(
-                        lambda _c=False, j=end_junction, m=marker:
-                        self._set_wire_end_marker(j, m))
+        end_target, end_title = None, ""
+        if end_port is not None and self._is_free_end(end_port):
+            end_target, end_title = end_port.component, "Wire End"
+        else:
+            lead_port = self._lead_end_at(scene_pos, END_MENU_PICK_PX)
+            if lead_port is not None:
+                end_target, end_title = lead_port, "Lead End"
+        if end_target is not None:
+            from PySide6.QtGui import QActionGroup as _EndActionGroup
+            if menu.actions():
+                menu.addSeparator()
+            end_menu = menu.addMenu(end_title)
+            end_grp = _EndActionGroup(end_menu)
+            current = self._end_marker_of(end_target)
+            for label, marker in (("No Dot", "none"),
+                                  ("Filled Dot", "filled"),
+                                  ("Open Dot", "open")):
+                act = end_menu.addAction(label)
+                act.setCheckable(True)
+                act.setChecked(current == marker)
+                end_grp.addAction(act)
+                act.triggered.connect(
+                    lambda _c=False, t=end_target, m=marker:
+                    self._set_end_marker(t, m))
 
         if isinstance(item, ConnectionItem):
             if menu.actions():
@@ -2604,6 +2616,51 @@ class DiagramView(QGraphicsView):
             self._diagram_scene.undo_stack.push(
                 ChangeStyleCommand(junction, 'end_marker', old, marker))
 
+    def _set_lead_end_marker(self, port, marker: str) -> None:
+        """Set the dot on a part's lead end at *port* (undoable)."""
+        from diagrammer.commands.style_command import ChangeStyleCommand
+        comp = port.component
+        old = comp.lead_end_markers
+        new = dict(old)
+        if marker in ("filled", "open"):
+            new[port.port_name] = marker
+        else:
+            new.pop(port.port_name, None)
+        if new != old:
+            cmd = ChangeStyleCommand(comp, 'lead_end_markers', old, new)
+            cmd.setText("Change lead end dot")
+            self._diagram_scene.undo_stack.push(cmd)
+
+    @staticmethod
+    def _end_marker_of(target) -> str:
+        """The dot on *target*: a free-end junction, or a part's port."""
+        if isinstance(target, JunctionItem):
+            return target.end_marker
+        return target.component.lead_end_marker(target.port_name)
+
+    def _set_end_marker(self, target, marker: str) -> None:
+        if isinstance(target, JunctionItem):
+            self._set_wire_end_marker(target, marker)
+        else:
+            self._set_lead_end_marker(target, marker)
+
+    def _lead_end_at(self, scene_pos: QPointF,
+                     pick_px: float = FREE_END_PICK_PX):
+        """The port of a visible part whose lead end is nearest
+        *scene_pos*, within *pick_px* on screen, or None."""
+        from diagrammer.utils.geometry import point_distance
+        best, best_dist = None, self.pick_tolerance(pick_px)
+        for item in self._diagram_scene.items():
+            if not isinstance(item, ComponentItem) or not item.isVisible():
+                continue
+            if item.component_def.decorative:
+                continue
+            for port in item.ports:
+                d = point_distance(scene_pos, port.scene_center())
+                if d < best_dist:
+                    best, best_dist = port, d
+        return best
+
     def _is_free_end(self, port) -> bool:
         """True if *port* is a wire end in empty space: a junction
         carrying exactly one visible, open wire. Two or more wires make
@@ -2628,15 +2685,18 @@ class DiagramView(QGraphicsView):
         return best
 
     def cycle_end_dots(self, step: int = 1) -> None:
-        """End-dot key: cycle the dot on the free end under the cursor,
-        or failing that, on every free end of the selected wires.
+        """End-dot key: cycle the dot on the free end (or part lead end)
+        under the cursor, or failing that, on every free end of the
+        selected wires.
 
         *step* is +1 (none → filled → open) or -1 (reverse).
         """
         cursor = self._cursor_scene_pos()
-        junc = self._free_end_at(cursor) if cursor is not None else None
-        if junc is not None:
-            self._cycle_end_dots([junc], step)
+        target = self._free_end_at(cursor) if cursor is not None else None
+        if target is None and cursor is not None:
+            target = self._lead_end_at(cursor)
+        if target is not None:
+            self._cycle_end_dots([target], step)
             return
         juncs = []
         for conn in self._diagram_scene.selectedItems():
@@ -2655,18 +2715,19 @@ class DiagramView(QGraphicsView):
             return None
         return self.mapToScene(cursor)
 
-    def _cycle_end_dots(self, junctions: list, step: int) -> None:
-        """Advance every junction in *junctions* to the marker after the
-        first one's, so mixed ends land on a common style (one undo step)."""
-        if not junctions:
+    def _cycle_end_dots(self, targets: list, step: int) -> None:
+        """Advance every end in *targets* (free-end junctions or part
+        ports) to the marker after the first one's, so mixed ends land on
+        a common style (one undo step)."""
+        if not targets:
             return
-        current = junctions[0].end_marker
+        current = self._end_marker_of(targets[0])
         idx = END_DOT_CYCLE.index(current) if current in END_DOT_CYCLE else 0
         marker = END_DOT_CYCLE[(idx + step) % len(END_DOT_CYCLE)]
         stack = self._diagram_scene.undo_stack
-        stack.beginMacro("Change wire end dot")
-        for junc in junctions:
-            self._set_wire_end_marker(junc, marker)
+        stack.beginMacro("Change end dot")
+        for target in targets:
+            self._set_end_marker(target, marker)
         stack.endMacro()
 
     def _edit_wire_arrow(self, conn, index: int) -> None:

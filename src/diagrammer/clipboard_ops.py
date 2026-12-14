@@ -115,6 +115,8 @@ class ClipboardMixin:
                 entry["style_overrides"] = comp.style_overrides.to_dict()
             if comp.labels_to_dict():
                 entry["labels"] = comp.labels_to_dict()
+            if comp.lead_end_markers:
+                entry["lead_end_markers"] = comp.lead_end_markers
             self._clipboard.append(entry)
             idx += 1
         for junc in selected_juncs:
@@ -468,6 +470,8 @@ class ClipboardMixin:
                         ComponentStyleOverrides.from_dict(entry["style_overrides"]))
                 if entry.get("labels"):
                     item.labels_from_dict(entry["labels"])
+                if entry.get("lead_end_markers"):
+                    item.lead_end_markers = entry["lead_end_markers"]
                 # Set exact position after all transforms
                 item.setPos(pos)
                 _remap_group(item, entry)

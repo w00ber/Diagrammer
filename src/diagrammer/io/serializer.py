@@ -98,6 +98,10 @@ from PySide6.QtWidgets import QGraphicsScene
 #         "kinds_ok": true (modes phase 3, a port-kind mismatch kept on
 #         purpose), like "style_deliberate" an additive check mark that a
 #         reader without it simply ignores, so no version bump.
+#         Also optional component "lead_end_markers": {port name:
+#         "filled"|"open"}, an explicit dot on a part's lead end (the
+#         junction "end_marker" of 2.2, for leads). Additive: a reader
+#         without it draws the part with no dot, so no version bump.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
@@ -465,6 +469,8 @@ class DiagramSerializer:
                 item.set_style_overrides(ComponentStyleOverrides.from_dict(cd["style_overrides"]))
             if "labels" in cd:
                 item.labels_from_dict(cd["labels"])
+            if isinstance(cd.get("lead_end_markers"), dict):
+                item.lead_end_markers = cd["lead_end_markers"]
             item._layer_index = cd.get("layer", 0)
             scene.addItem(item)
             _restore_group(item, cd)
@@ -811,6 +817,8 @@ def _serialize_component(item) -> dict:
     labels = item.labels_to_dict() if hasattr(item, "labels_to_dict") else {}
     if labels:
         d["labels"] = labels
+    if getattr(item, "lead_end_markers", None):
+        d["lead_end_markers"] = item.lead_end_markers
     # Embed SVG data for portability (best-effort)
     comp_def = item.component_def
     try:

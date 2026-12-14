@@ -220,6 +220,9 @@ class ComponentItem(QGraphicsItem):
         # Derived from the scene, never saved; style_overrides stays the
         # user's own.
         self._auto_lead_colors: dict[str, str] = {}
+        # Port name -> "filled" | "open": an explicit dot on that lead's
+        # end, the same marker a free wire end can carry. Saved in the .dgm.
+        self._lead_end_markers: dict[str, str] = {}
 
         # Create port child items at native viewBox positions
         self._ports: list[PortItem] = []
@@ -490,6 +493,76 @@ class ComponentItem(QGraphicsItem):
                     self.labels[name].set_state(LabelState.from_dict(d))
                 except (TypeError, ValueError, IndexError):
                     continue
+
+    # -- Lead end dots --
+
+    @property
+    def lead_end_markers(self) -> dict[str, str]:
+        """``{port name: "filled" | "open"}`` for every lead end that
+        carries an explicit dot; ports without one are absent. A copy, so
+        assign the whole dict to change it (that is what undo records)."""
+        return dict(self._lead_end_markers)
+
+    @lead_end_markers.setter
+    def lead_end_markers(self, value: dict | None) -> None:
+        names = {p.port_name for p in self._ports}
+        clean = {str(n): m for n, m in (value or {}).items()
+                 if n in names and m in ("filled", "open")}
+        if clean == self._lead_end_markers:
+            return
+        self.prepareGeometryChange()  # a dot can reach past the margin
+        self._lead_end_markers = clean
+        self.update()
+
+    def lead_end_marker(self, port_name: str) -> str:
+        """The dot on the lead end at *port_name*: "none", "filled" or "open"."""
+        return self._lead_end_markers.get(port_name, "none")
+
+    def _lead_end_style(self, port: PortItem) -> tuple[QColor, float]:
+        """(colour, width) of the lead at *port*, as drawn: a per-instance
+        override first, then its wire's colour (a lead continues its wire),
+        then the library file. Polarity is applied."""
+        from diagrammer.commands.connect_command import lead_style_at
+        from diagrammer.commands.lead_override import lead_override_at
+        from diagrammer.utils.polarity import display_color
+        style = lead_style_at(port)
+        width = getattr(style, "width", None) or 2.0
+        color = lead_override_at(self, port.port_name).get("color")
+        if color is None:
+            for path in getattr(port.port_def, "lead_paths", ()) or ():
+                color = self._auto_lead_colors.get(path)
+                if color is not None:
+                    break
+        if color is None:
+            color = getattr(style, "color", None) or "#323232"
+        return display_color(QColor(color)), float(width)
+
+    def _lead_end_extent(self) -> float:
+        """Largest outer radius of this part's lead end dots, 0 for none."""
+        if not self._lead_end_markers:
+            return 0.0
+        from diagrammer.items.junction_item import end_marker_radii
+        out = 0.0
+        for port in self._ports:
+            marker = self._lead_end_markers.get(port.port_name)
+            if marker:
+                _c, width = self._lead_end_style(port)
+                r, stroke = end_marker_radii(marker, width)
+                out = max(out, r + stroke / 2)
+        return out
+
+    def _paint_lead_end_markers(self, painter: QPainter) -> None:
+        if not self._lead_end_markers:
+            return
+        from diagrammer.items.junction_item import paint_end_marker
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for port in self._ports:
+            marker = self._lead_end_markers.get(port.port_name)
+            if marker:
+                color, width = self._lead_end_style(port)
+                paint_end_marker(painter, port.pos(), marker, color, width)
+        painter.restore()
 
     # -- Snap anchor --
 
@@ -1199,6 +1272,7 @@ class ComponentItem(QGraphicsItem):
         from diagrammer.items.selection_halo import HALO_EXTRA
         margin = max(SELECTION_PEN_WIDTH, STRETCH_HANDLE_SIZE + STRETCH_HANDLE_HIT_MARGIN,
                      2 * HALO_EXTRA) / 2 + 1
+        margin = max(margin, self._lead_end_extent() + 1)
         return QRectF(-margin, -margin, self._width + 2 * margin, self._height + 2 * margin)
 
     def _wires_by_port(self) -> list[tuple]:
@@ -1354,6 +1428,7 @@ class ComponentItem(QGraphicsItem):
             self._halo.paint(painter, renderer, target_rect)
 
         renderer.render(painter, target_rect)
+        self._paint_lead_end_markers(painter)
 
         if selected:
             self._paint_stretch_handles(painter)

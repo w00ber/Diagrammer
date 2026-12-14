@@ -372,7 +372,9 @@ A free end can carry a terminal marker: **No Dot** (the default), **Filled Dot**
 - **Ctrl+Alt+click** (Cmd+Option+click on macOS) on a free end cycles its dot. Within about 10 screen pixels of a free end, this gesture changes the dot; farther along the wire it places a direction arrow (see below).
 - **Right-click** a free end and choose **Wire End** → **No Dot / Filled Dot / Open Dot**.
 
-Each change is one undo step. Ends where a wire meets a component port, or where two or more wires meet, have no end dot.
+Each change is one undo step. Ends where two or more wires meet have no end dot.
+
+**Part lead ends** take the same dots. Right-click near the tip of a part's lead and choose **Lead End** → **No Dot / Filled Dot / Open Dot**; **D** / **Shift+D** with the mouse over a lead end, and **Ctrl+Alt+click** on it, cycle it too. The dot is sized from the lead's line width and drawn in the lead's colour, so a lead that has taken its wire's colour gives the dot that colour as well. It stays on the part through moves, rotation, copy and paste, and swapping to a twin, and it is saved with the diagram. A lead end with a wire attached keeps its dot, which then marks the connection.
 
 ### Wire joining
 
