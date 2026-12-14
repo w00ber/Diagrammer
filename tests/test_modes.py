@@ -26,10 +26,13 @@ REPO = Path(__file__).resolve().parent.parent
 def _profile(name, display, lead, radius):
     return LibraryProfile(name=name, display_name=display, grid=20.0,
                           lead_width=lead, corner_radius=radius,
-                          linecap="butt", linejoin="round", source="builtin")
+                          linecap="butt", linejoin="round", source="builtin",
+                          # phase 3: a declared library checks port kinds;
+                          # no shipped mode declares any yet.
+                          port_kinds=frozenset())
 
 
-#: BUILTIN_PROFILES as it was hardcoded, in its order.
+#: BUILTIN_PROFILES as it was hardcoded, in its order (plus port_kinds).
 LEGACY_PROFILES = {
     "PAPER_2pt": _profile("PAPER_2pt", "Paper (2 pt)", 2.0, 4.0),
     "SLIDES_3pt": _profile("SLIDES_3pt", "Slides (3 pt)", 3.0, 4.0),

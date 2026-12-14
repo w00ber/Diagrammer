@@ -54,10 +54,10 @@ The plain claude.ai web chat cannot reach a local server.
 | Tool | Does |
 | ---- | ---- |
 | `new_diagram` | Discard the current diagram and start an empty one; `mode` / `presentation` record what it is drawn for (saved in the `.dgm`) |
-| `list_modes` | The drawing modes, their presentations and libraries with lead widths, and the shared libraries |
+| `list_modes` | The drawing modes, their presentations and libraries with lead widths, the shared libraries, and each mode's `port_kinds` |
 | `list_wire_styles` | Named wire styles per mode (Solid, Dashed, Dotted, ...) for `connect`'s `style` |
 | `list_categories` | Every folder of the catalogue with counts, and which library roots are loaded — the first call from a sketch |
-| `search_components`, `describe_component` | Find parts by key or description (reports `total` and `truncated`); list ports with the direction each lead points |
+| `search_components`, `describe_component` | Find parts by key or description (reports `total` and `truncated`); list ports with the direction each lead points and any port `kind` |
 | `add_component` | Place a part so a chosen port (or its centre) lands on a point; `stretch=` lengthens it first |
 | `stretch_component` | Lengthen or shorten a placed part, keeping one port in place; wires follow |
 | `attach_component` | Place a part next to an existing port, turned to face it, and wire them — chains are repeated calls |
@@ -80,6 +80,10 @@ Options that change what a tool does (the docstrings have the rest):
   the wire starts in (`dashed`), or a full key from another mode
   (`circuits/dashed`); without it the wire is the mode's default, solid and
   matching its leads. `get_diagram` reports each wire's `style` and `dash`.
+  A port with a kind (a flange) starts the wire in its kind's style. If the
+  ends' kinds don't mate the wire is still drawn, and `connect`,
+  `attach_component` and `get_diagram` return `warnings`, which Claude is
+  told to pass on to the user.
 - **`move`**: either `x`, `y`, which puts the item's `anchor` port (or its
   centre) on that point, or `dx`, `dy`, which shifts it.
 - **`add_node`**: the junction dot is drawn only where three or more wires

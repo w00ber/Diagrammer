@@ -19,6 +19,11 @@ were hardcoded in four places. **Phase 1** adds the document profile
 presentation, and the library panel and wiring checks follow it.
 **Phase 2** adds named wire styles (:class:`WireStyle`, a manifest's
 ``wire_styles``), resolved by :mod:`diagrammer.modes.wire_styles`.
+**Phase 3** adds port kinds (:class:`PortKind`, a manifest's
+``port_kinds``): what attaches at a port (``data-kind="kf25"`` on the port
+circle), which wire style a wire started there takes, and which other kinds
+it mates with. A mismatch is a wiring-check warning, never a refusal
+(:mod:`diagrammer.modes.port_kinds`).
 
 * ``svglint.profiles.BUILTIN_PROFILES`` — :func:`library_profiles`
 * ``svglint.twins.TWIN_LIBRARIES`` and ``wirecheck.scene.WEIGHT_LIBRARIES``
@@ -158,6 +163,26 @@ class WireStyle:
 
 
 @dataclass(frozen=True)
+class PortKind:
+    """What attaches at a port (phase 3): a flange, a fitting, a connector.
+
+    A component SVG names it with ``data-kind="<id>"`` on the port circle.
+    The part's mode says what the id means: ``wire_style`` is the style id
+    (in the mode's own set) a wire drawn from such a port starts with, and
+    ``mates`` the other kinds it joins without an adapter. A kind always
+    mates with itself, and mating is symmetric: either side listing the
+    other is enough.
+    """
+
+    id: str
+    name: str
+    #: style id in this mode's set; ``None``: the mode's default style.
+    wire_style: str | None = None
+    #: kinds (by id) that join this one without an adapter, besides itself.
+    mates: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Presentation:
     id: str
     name: str
@@ -188,6 +213,8 @@ class Mode:
     #: named wire presets (phase 2), in menu order. Empty: the mode uses
     #: the Open mode's (see :mod:`diagrammer.modes.wire_styles`).
     wire_styles: tuple[WireStyle, ...] = ()
+    #: port kinds (phase 3) the mode's parts may declare, by id.
+    port_kinds: tuple[PortKind, ...] = ()
     #: the manifest file, and whether it shipped or is the user's.
     path: Path | None = None
     origin: str = "builtin"
@@ -195,6 +222,12 @@ class Mode:
     @property
     def libraries(self) -> tuple[LibrarySpec, ...]:
         return tuple(lib for p in self.presentations for lib in p.libraries)
+
+    def port_kind(self, kind_id: str | None) -> PortKind | None:
+        """The :class:`PortKind` *kind_id* names in this mode, or None."""
+        if not kind_id:
+            return None
+        return next((k for k in self.port_kinds if k.id == kind_id), None)
 
     @property
     def is_twin_set(self) -> bool:
@@ -449,6 +482,41 @@ def _style_overrides(raw: Any, where: str, known: tuple[WireStyle, ...]
     return tuple(out)
 
 
+def _port_kinds(raw: Any, where: str,
+                styles: tuple[WireStyle, ...]) -> tuple[PortKind, ...]:
+    """Parse ``port_kinds``. A ``wire_style`` is checked against the mode's
+    own styles when it declares some; a mode without (it offers the Open
+    mode's set) is checked when the style is looked up, and an unknown one
+    then falls back to the default style."""
+    out = []
+    style_ids = {st.id for st in styles}
+    for kid, kraw in _map(raw, where).items():
+        kid = str(kid)
+        kw = f"{where}.{kid}"
+        if not kid or any(c.isspace() for c in kid):
+            raise ManifestError(f"{kw}: a port kind id may not be empty or "
+                                "contain spaces")
+        kraw = _map(kraw, kw)
+        style = _str(kraw.get("wire_style"), f"{kw}.wire_style",
+                     nullable=True)
+        if style is not None and style_ids and style not in style_ids:
+            raise ManifestError(f"{kw}.wire_style: no style {style!r} in "
+                                "this mode")
+        mates = kraw.get("mates") or ()
+        if isinstance(mates, str):
+            mates = [m for m in mates.replace(",", " ").split() if m]
+        if not isinstance(mates, (list, tuple)):
+            raise ManifestError(f"{kw}.mates: expected [kind, ...], got "
+                                f"{mates!r}")
+        out.append(PortKind(
+            id=kid,
+            name=_str(kraw.get("name", kid), f"{kw}.name"),
+            wire_style=style,
+            mates=tuple(str(m) for m in mates if str(m) != kid),
+        ))
+    return tuple(out)
+
+
 def mode_from_data(data: Any, origin: str = "<manifest>", *,
                    path: Path | None = None,
                    source: str = "builtin") -> Mode:
@@ -494,6 +562,8 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
         leads=leads,
         show_all_libraries=bool(data.get("show_all_libraries", False)),
         wire_styles=wire_styles,
+        port_kinds=_port_kinds(data.get("port_kinds"),
+                               f"{origin}: port_kinds", wire_styles),
         path=path,
         origin=source,
     )
@@ -657,7 +727,7 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
-    "Presentation", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
+    "PortKind", "Presentation", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
     "twin_sets", "user_modes_dir",

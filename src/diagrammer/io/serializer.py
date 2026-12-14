@@ -94,7 +94,10 @@ from PySide6.QtWidgets import QGraphicsScene
 #   2.7 - wire styles (modes phase 2, modes/wire_styles.py): optional
 #         connection "dash" (visible dash/gap lengths in wire widths) and
 #         "wire_style" ("<mode>/<style>"). A reader before 2.7 ignores
-#         both and draws the wire solid.
+#         both and draws the wire solid. Also optional connection
+#         "kinds_ok": true (modes phase 3, a port-kind mismatch kept on
+#         purpose), like "style_deliberate" an additive check mark that a
+#         reader without it simply ignores, so no version bump.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
@@ -518,6 +521,7 @@ class DiagramSerializer:
             if "line_color" in cd:
                 conn.line_color = QColor(cd["line_color"])
             conn.style_deliberate = bool(cd.get("style_deliberate", False))
+            conn.kinds_ok = bool(cd.get("kinds_ok", False))
             if "corner_radius" in cd:
                 conn.corner_radius = cd["corner_radius"]
             if "routing_mode" in cd:
@@ -848,6 +852,9 @@ def _serialize_connection(item) -> dict:
     # Wiring checks (#47): additive optional field, only when set
     if item.style_deliberate:
         data["style_deliberate"] = True
+    # Port kinds (modes phase 3): a kept kind mismatch, only when set
+    if getattr(item, "kinds_ok", False):
+        data["kinds_ok"] = True
     # Wire styles (2.7+) — additive optional fields, only when set
     if item.dash:
         data["dash"] = list(item.dash)

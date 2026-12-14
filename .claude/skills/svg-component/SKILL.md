@@ -97,9 +97,19 @@ an attached wire look dashed, since the wire is restyled independently and
 the lead would not follow. Leads stay solid at the library weight.
 
 Ports may carry an optional `data-kind` attribute (`<circle id="port:a"
-data-kind="kf25" .../>`) naming what attaches there. It is parsed but not
-used yet (a later phase maps kinds to wire styles); leave it off unless the
-user asks for it.
+data-kind="kf25" .../>`) naming what attaches there: a flange, a fitting, a
+connector. The part's mode declares each kind under `port_kinds` in its
+manifest (name, the wire style a wire from it starts with, the kinds it
+mates with); see the spec's "Port kinds" section and `docs/modes.md`.
+
+- Add kinds where they are real information a wire must respect (flange
+  type and size in vacuum, fittings in plumbing), never to circuit parts,
+  whose leads already decide the wire.
+- Use only kinds the mode declares; a new kind goes into the manifest in
+  the same change. svglint warns `port-kind-unknown` otherwise.
+- Twins carry the same kind on each port (`twin-port-kinds` is an error).
+- A mismatch on the canvas is a warning only: never design a part around
+  refusing a connection.
 
 ### 1. Find the neighbours
 

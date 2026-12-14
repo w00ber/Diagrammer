@@ -12,7 +12,9 @@ tab, and lets each one be accepted or rejected.
   same kind of fix to every finding of that check, still one undo step.
 * **Reject** marks the wires ``style_deliberate`` (saved in the ``.dgm``):
   the checks skip them from then on. *Show rejected* brings those back,
-  greyed, with *Restore* to clear the mark.
+  greyed, with *Restore* to clear the mark. A port-kind warning (modes
+  phase 3) uses its own mark, ``kinds_ok``: it is only ever a warning, and
+  its one fix is the same keep.
 
 It is a dock, not a tab like the Validation report: zoom-to is useless if
 the list covers the canvas. It follows the active diagram, and it never goes
@@ -47,7 +49,12 @@ CHECK_TITLES = {
     "leads-disagree-color": "Leads at the ends differ in colour",
     "net-mixed-width": "Joined wires differ in width",
     "net-mixed-color": "Joined wires differ in colour",
+    "port-kinds-differ": "Port kinds don't mate",
 }
+
+#: The wire mark a Reject sets (and Restore clears), per check: a port-kind
+#: warning has its own, since a deliberate wire style must not hide it.
+_KEEP_MARK = {"port-kinds-differ": "kinds_ok"}
 LIVE_COLOR = QColor("#D98B00")
 REJECTED_COLOR = QColor("#8A8A8A")
 _ROLE = Qt.ItemDataRole.UserRole
@@ -365,8 +372,9 @@ class WiringCheckPanel(QDockWidget):
             return
         f, rej = row
         if rej:
+            mark = _KEEP_MARK.get(f.check_id, "deliberate")
             self._apply(wirecheck.Fix("Restore wiring check", {
-                wid: {"deliberate": False} for wid in f.wire_ids}),
+                wid: {mark: False} for wid in f.wire_ids}),
                 "Restore wiring check")
             return
         fix = self._fix_combo.currentData()
@@ -405,8 +413,9 @@ class WiringCheckPanel(QDockWidget):
         if row is None or row[1]:
             return
         f = row[0]
+        mark = _KEEP_MARK.get(f.check_id, "deliberate")
         self._apply(wirecheck.Fix("Reject wiring finding", {
-            wid: {"deliberate": True} for wid in f.wire_ids}),
+            wid: {mark: True} for wid in f.wire_ids}),
             "Reject wiring finding")
 
     # -- for tests ------------------------------------------------------------

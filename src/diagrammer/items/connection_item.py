@@ -201,6 +201,10 @@ class ConnectionItem(QGraphicsPathItem):
         # width, or settled a lead disagreement): the wiring checks neither
         # flag nor change it. Saved in the .dgm only when True. Issue #47.
         self.style_deliberate = False
+        # The user kept a port-kind mismatch on this wire's net on purpose
+        # (modes phase 3: a KF25 piped to a CF flange, adapter implied).
+        # Saved in the .dgm only when True.
+        self.kinds_ok = False
         self._corner_radius = DEFAULT_CORNER_RADIUS
         # Line pattern: visible dash/gap lengths in wire widths, () = solid.
         # Dashes are drawn round-capped, shortened by one width (modes
@@ -335,6 +339,7 @@ class ConnectionItem(QGraphicsPathItem):
         self._line_width = other.line_width
         self._line_color = QColor(other.line_color)
         self.style_deliberate = other.style_deliberate
+        self.kinds_ok = getattr(other, "kinds_ok", False)
         self._dash = other.dash
         self.wire_style = other.wire_style
         self.update_route()

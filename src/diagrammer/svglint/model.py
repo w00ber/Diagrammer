@@ -163,6 +163,10 @@ class LibraryProfile:
     #: deliberately centre their common port at cy=height/2, which is off the
     #: viewBox edge on purpose.
     ignored_checks: frozenset[str] = frozenset()
+    #: port kinds (``data-kind``) the library's mode declares (modes phase
+    #: 3). ``None``: no manifest declares the library, so a kind is not
+    #: checked; an empty set: the mode declares none, so any kind is unknown.
+    port_kinds: frozenset[str] | None = None
     source: Literal["library.json", "settings", "builtin", "default"] = "default"
 
     @property

@@ -39,8 +39,8 @@ class PortDef:
     # per-port lead override is an override on these (issue #47 stage 4).
     lead_paths: tuple[str, ...] = ()
     # What attaches here (``data-kind="kf25"`` on the port circle): a port
-    # kind, which a mode maps to a wire style. Parsed from phase 1 of the
-    # modes design, read by nothing until phase 3 (docs/modes.md).
+    # kind, which the part's mode maps to a wire style and to the kinds it
+    # mates with (modes phase 3, diagrammer.modes.port_kinds).
     kind: str | None = None
 
 

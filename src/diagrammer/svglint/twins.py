@@ -10,6 +10,8 @@ twin and moves each wire to the port *of the same name*, so:
   refused for that part; a wire on a missing name would have nowhere to go.
 * ``twin-port-positions`` (error): a port of the same name sits elsewhere.
   The swap would go through and drag every wire on that port.
+* ``twin-port-kinds`` (error): a port of the same name declares another
+  port kind (``data-kind``, modes phase 3).
 * ``twin-label-slots`` (error): the twins declare different label slots.
   The swap carries a label to the slot of the same name, so a slot missing
   on one side drops that label (tools/gen_labels.py keeps them in step).
@@ -89,6 +91,39 @@ def _label_slots(path: Path) -> set[str] | None:
     except Exception:
         return None
     return {lb.name for lb in cdef.labels}
+
+
+def _port_kinds(path: Path) -> dict[str, str | None] | None:
+    from diagrammer.models.component_def import ComponentDef
+    try:
+        cdef = ComponentDef.from_svg_text(path.read_text(encoding="utf-8"),
+                                          path=path, infer_stretch=False)
+    except Exception:
+        return None
+    return {p.name: p.kind for p in cdef.ports}
+
+
+def _compare_kinds(a: Path, b: Path, other_lib: str) -> list[Finding]:
+    """Twins must declare the same port kind on each port (modes phase 3):
+    Convert to Library keeps the wires, so a kind that changed in the swap
+    would change what the wire is attached to."""
+    ka, kb = _port_kinds(a), _port_kinds(b)
+    if ka is None or kb is None:
+        return []
+    differ = [n for n in sorted(set(ka) & set(kb)) if ka[n] != kb[n]]
+    if not differ:
+        return []
+    return [Finding(
+        check_id="twin-port-kinds",
+        severity="error",
+        message=(f"port kinds differ from its {other_lib} twin: "
+                 + "; ".join(f"{n} {ka[n] or '-'} vs {kb[n] or '-'}"
+                             for n in differ)),
+        detail=("A twin is the same part at another weight, so each port "
+                "attaches the same thing. Convert to Library keeps the "
+                "wires, which were styled and checked for the old kind."),
+        data={"twin": b.as_posix()},
+    )]
 
 
 def _compare_labels(a: Path, b: Path, other_lib: str) -> list[Finding]:
@@ -190,6 +225,7 @@ def check_twins(components: Path,
                     tpath = keys[other][match]
                     out.extend(TwinFinding(path, f, tpath)
                                for f in (_compare(path, tpath, other)
+                                         + _compare_kinds(path, tpath, other)
                                          + _compare_labels(path, tpath, other)))
             if not twinned:
                 out.append(TwinFinding(path, Finding(

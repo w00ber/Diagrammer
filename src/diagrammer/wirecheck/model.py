@@ -48,6 +48,10 @@ class End:
     #: a lead element ends at this port, so a per-instance lead override
     #: can be set on it (the *match this part's lead* fix)
     restylable: bool = False
+    #: what attaches here (``data-kind`` on the port; modes phase 3), and
+    #: the part's top-level library, whose mode says what the kind means
+    port_kind: str | None = None
+    library: str | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,10 @@ class Wire:
     #: The user chose this style on purpose (kept a hand-set width, or
     #: rejected a suggestion). Never flagged, never changed by a fix.
     deliberate: bool = False
+    #: The user kept a port-kind mismatch on this wire's net on purpose
+    #: (modes phase 3). Separate from ``deliberate``, which a wire style
+    #: with its own width sets: that must not hide a flange mismatch.
+    kinds_ok: bool = False
 
     def ends(self) -> tuple[End, End]:
         return self.a, self.b
@@ -70,7 +78,7 @@ class Fix:
     """A proposed correction.
 
     ``changes`` maps wire id -> {attr: value}, attrs being ``width``,
-    ``color`` or ``deliberate``. A fix can also act on parts:
+    ``color``, ``deliberate`` or ``kinds_ok``. A fix can also act on parts:
 
     * ``swaps`` maps a part's instance id -> the library key of its twin
       (Convert to Library: the same drawing at the other weight);
