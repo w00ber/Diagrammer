@@ -510,7 +510,7 @@ def server(lib, monkeypatch):
 
 TOOL_NAMES = [
     "search_components", "list_categories", "describe_component",
-    "new_diagram", "list_modes", "add_component", "attach_component",
+    "new_diagram", "list_modes", "list_wire_styles", "add_component", "attach_component",
     "add_node", "connect", "add_text", "move", "stretch_component", "remove", "undo",
     "get_diagram", "render", "save_diagram", "export_diagram", "open_diagram",
 ]
