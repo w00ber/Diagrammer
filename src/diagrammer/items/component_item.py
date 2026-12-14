@@ -37,6 +37,38 @@ DIRECTIONAL_LEAD_IDS = ("leads-left", "leads-right", "leads-top", "leads-bottom"
 # Groups the canvas never paints: they carry positions, not artwork.
 DEFAULT_HIDDEN_LAYERS = ("ports", "labels", "stretch", "snap", "decorative")
 
+#: On a lead group, ``data-stack="over"`` keeps it painting above the
+#: artwork, as written. For a lead that is meant to be seen crossing the
+#: body (a coax centre pin in front of its white end face).
+LEAD_STACK_ATTR = "data-stack"
+
+
+def leads_beneath_artwork(root) -> None:
+    """Move the top-level lead groups to just before ``artwork``, in place.
+
+    SVG paints in document order and the house layout puts ``leads`` after
+    ``artwork``, so a lead's butt end painted over the half of the outline
+    stroke it ends on. That is invisible while both are black, and visible
+    the moment the lead is another colour (an override, or the colour of the
+    wire on it): the lead bit into the part's linework. Painting the leads
+    first leaves the outline exactly as drawn. ``upright`` lettering stays
+    after both. A lead group marked ``data-stack="over"`` keeps its place.
+    """
+    def _tag(elem) -> str:
+        return elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+
+    kids = list(root)
+    art = next((i for i, k in enumerate(kids)
+                if _tag(k) == "g" and k.get("id") == "artwork"), None)
+    if art is None:
+        return
+    leads = [k for k in kids[art + 1:]
+             if _tag(k) == "g" and k.get("id") in LEAD_LAYER_IDS
+             and k.get(LEAD_STACK_ATTR) != "over"]
+    for i, lead in enumerate(leads):
+        root.remove(lead)
+        root.insert(art + i, lead)
+
 
 def prepare_svg_bytes_from_root(
     root,
@@ -96,6 +128,8 @@ def prepare_svg_bytes_from_root(
     # Apply per-instance style overrides
     if has_overrides:
         ComponentItem._apply_style_overrides(root, style_overrides)
+
+    leads_beneath_artwork(root)
 
     return ET.tostring(root, encoding="unicode").encode("utf-8")
 
@@ -181,6 +215,11 @@ class ComponentItem(QGraphicsItem):
         # Cache for dynamic lead shortening: maps port_name -> shorten_amount
         self._cached_lead_shortening: dict[str, float] = {}
         self._lead_renderer: QSvgRenderer | None = None  # rebuilt when shortening changes
+        # Lead element path -> "#rrggbb" of the wire on that lead's port:
+        # a lead draws in its wire's colour (see _compute_lead_colors).
+        # Derived from the scene, never saved; style_overrides stays the
+        # user's own.
+        self._auto_lead_colors: dict[str, str] = {}
 
         # Create port child items at native viewBox positions
         self._ports: list[PortItem] = []
@@ -263,11 +302,29 @@ class ComponentItem(QGraphicsItem):
         self._style_overrides.clear(element_path)
         self._invalidate_renderers()
 
+    def _render_overrides(self):
+        """The style overrides the renderers apply: the user's own, plus
+        each connected lead in its wire's colour. A colour the user set on
+        a lead themselves (Properties, or a wiring fix) wins."""
+        if not self._auto_lead_colors:
+            return self._style_overrides
+        from diagrammer.models.svg_style_override import (
+            ComponentStyleOverrides,
+            SvgElementStyleOverride,
+        )
+        merged = ComponentStyleOverrides.from_dict(self._style_overrides.to_dict())
+        for path, color in self._auto_lead_colors.items():
+            ovr = merged.get(path) or SvgElementStyleOverride()
+            if ovr.stroke_color is None:
+                ovr.stroke_color = color
+                merged.set(path, ovr)
+        return merged
+
     def _invalidate_renderers(self) -> None:
         """Force all cached renderers to be rebuilt with current style overrides."""
         self._renderer = svg_renderer(
             self._prepare_svg_bytes(self._def.svg_path,
-                                    style_overrides=self._style_overrides,
+                                    style_overrides=self._render_overrides(),
                                     flip_h=self._flip_h, flip_v=self._flip_v,
                                     rotation=self._rotation_angle)
         )
@@ -1144,79 +1201,118 @@ class ComponentItem(QGraphicsItem):
                      2 * HALO_EXTRA) / 2 + 1
         return QRectF(-margin, -margin, self._width + 2 * margin, self._height + 2 * margin)
 
-    def _compute_lead_shortening(self) -> dict[str, float]:
+    def _wires_by_port(self) -> list[tuple]:
+        """``(wire, port)`` for every wire end on one of this part's ports."""
+        scene = self.scene()
+        if scene is None:
+            return []
+        from diagrammer.items.connection_item import ConnectionItem
+        out = []
+        for item in scene.items():
+            if not isinstance(item, ConnectionItem):
+                continue
+            for port in self._ports:
+                if item.source_port is port or item.target_port is port:
+                    out.append((item, port))
+        return out
+
+    def _compute_lead_colors(self, ends=None) -> dict[str, str]:
+        """Lead element path -> colour of the wire on that lead's port.
+
+        A lead continues its wire, so it is drawn in the wire's colour; the
+        width is left alone on purpose, so a 2 px part on a 3 px wire still
+        shows that it came from the other library. With two wires on one
+        port the uppermost one decides; a lead shared by two ports (a
+        through line) takes the first port's.
+        """
+        if ends is None:
+            ends = self._wires_by_port()
+        best: dict[str, tuple] = {}
+        for wire, port in ends:
+            cur = best.get(port.port_name)
+            if cur is None or wire.zValue() > cur[0]:
+                best[port.port_name] = (wire.zValue(), wire.line_color.name())
+        colors: dict[str, str] = {}
+        for pdef in self._def.ports:
+            hit = best.get(pdef.name)
+            if hit is None:
+                continue
+            for path in getattr(pdef, "lead_paths", ()) or ():
+                colors.setdefault(path, hit[1])
+        return colors
+
+    def _compute_lead_shortening(self, ends=None) -> dict[str, float]:
         """Compute per-port lead shortening based on actual connected wires.
 
         Only shortens a lead when a wire connects perpendicular to it.
         Inline (collinear) connections leave the lead at full length.
         """
-        scene = self.scene()
-        if scene is None:
-            return {}
+        if ends is None:
+            ends = self._wires_by_port()
 
         shortening: dict[str, float] = {}
         from diagrammer.items.connection_item import ConnectionItem
 
-        for item in scene.items():
-            if not isinstance(item, ConnectionItem):
+        for item, port in ends:
+            is_source = item.source_port is port
+            is_target = item.target_port is port
+
+            # Get the wire's ROUTE direction at this port (before approach
+            # segments are added, to avoid circular dependency).
+            # Use key_points: [source_port, *waypoints, target_port]
+            kps = item._key_points()
+            if len(kps) < 2:
                 continue
 
-            for port in self._ports:
-                is_source = item.source_port is port
-                is_target = item.target_port is port
-                if not is_source and not is_target:
-                    continue
+            if is_source:
+                seg_dx = kps[1].x() - kps[0].x()
+                seg_dy = kps[1].y() - kps[0].y()
+            else:
+                seg_dx = kps[-1].x() - kps[-2].x()
+                seg_dy = kps[-1].y() - kps[-2].y()
 
-                # Get the wire's ROUTE direction at this port (before approach
-                # segments are added, to avoid circular dependency).
-                # Use key_points: [source_port, *waypoints, target_port]
-                kps = item._key_points()
-                if len(kps) < 2:
-                    continue
+            seg_len = (seg_dx ** 2 + seg_dy ** 2) ** 0.5
+            if seg_len < 1e-6:
+                # Zero-length wire end has no direction: leave the
+                # lead whole (ConnectionItem._add_lead_approach adds
+                # no stub to fill a gap either).
+                continue
+            seg_nx = seg_dx / seg_len
+            seg_ny = seg_dy / seg_len
 
-                if is_source:
-                    seg_dx = kps[1].x() - kps[0].x()
-                    seg_dy = kps[1].y() - kps[0].y()
-                else:
-                    seg_dx = kps[-1].x() - kps[-2].x()
-                    seg_dy = kps[-1].y() - kps[-2].y()
+            # Get the lead's approach direction (in scene coords)
+            adx, ady = ConnectionItem._get_scene_approach(port)
+            if abs(adx) + abs(ady) == 0:
+                continue
 
-                seg_len = (seg_dx ** 2 + seg_dy ** 2) ** 0.5
-                if seg_len < 1e-6:
-                    # Zero-length wire end has no direction: leave the
-                    # lead whole (ConnectionItem._add_lead_approach adds
-                    # no stub to fill a gap either).
-                    continue
-                seg_nx = seg_dx / seg_len
-                seg_ny = seg_dy / seg_len
+            # Dot product: if aligned (collinear), don't shorten
+            dot = abs(adx * seg_nx + ady * seg_ny)
+            if dot > 0.5:
+                continue  # wire is inline with lead — no shortening
 
-                # Get the lead's approach direction (in scene coords)
-                adx, ady = ConnectionItem._get_scene_approach(port)
-                if abs(adx) + abs(ady) == 0:
-                    continue
-
-                # Dot product: if aligned (collinear), don't shorten
-                dot = abs(adx * seg_nx + ady * seg_ny)
-                if dot > 0.5:
-                    continue  # wire is inline with lead — no shortening
-
-                # Wire is perpendicular — shorten by 2*radius so
-                # build_rounded_path can apply the full corner radius.
-                # The wire's own radius, not the app default: a wire
-                # styled with square corners (the vacuum pipes) draws no
-                # arc, and a lead cut back for one leaves a gap.
-                radius = item.corner_radius
-                if radius > 0:
-                    shortening[port.port_name] = radius * 2.0
+            # Wire is perpendicular — shorten by 2*radius so
+            # build_rounded_path can apply the full corner radius.
+            # The wire's own radius, not the app default: a wire
+            # styled with square corners (the vacuum pipes) draws no
+            # arc, and a lead cut back for one leaves a gap.
+            radius = item.corner_radius
+            if radius > 0:
+                shortening[port.port_name] = radius * 2.0
 
         return shortening
 
     def refresh_lead_shortening(self) -> None:
-        """Recompute lead shortening based on current connections.
+        """Recompute lead shortening and lead colours from the current
+        connections.
 
         Call this from update_connections(), NOT from paint().
         """
-        shortening = self._compute_lead_shortening()
+        ends = self._wires_by_port()
+        colors = self._compute_lead_colors(ends)
+        if colors != self._auto_lead_colors:
+            self._auto_lead_colors = colors
+            self._invalidate_renderers()  # also forgets the shortened one
+        shortening = self._compute_lead_shortening(ends)
         if shortening != self._cached_lead_shortening:
             self._cached_lead_shortening = shortening
             if shortening:
@@ -1225,7 +1321,7 @@ class ComponentItem(QGraphicsItem):
                     self._def.svg_path,
                     lead_shortening=shortening,
                     port_positions=port_positions,
-                    style_overrides=self._style_overrides,
+                    style_overrides=self._render_overrides(),
                     flip_h=self._flip_h, flip_v=self._flip_v,
                     rotation=self._rotation_angle,
                 ))
@@ -1269,7 +1365,8 @@ class ComponentItem(QGraphicsItem):
         beyond the break line by the stretch amount — producing pure vector output.
         The result is cached and only rebuilt when the stretch amount changes.
         """
-        cache_key = (self._stretch_dx, self._stretch_dy, hash(self._style_overrides),
+        overrides = self._render_overrides()
+        cache_key = (self._stretch_dx, self._stretch_dy, hash(overrides),
                      self._flip_h, self._flip_v, self._rotation_angle,
                      polarity_inverted())
         if (hasattr(self, '_stretched_cache_key')
@@ -1286,7 +1383,7 @@ class ComponentItem(QGraphicsItem):
         tree = parse_svg(cdef.svg_path)
         root = tree.getroot()
         # Before the strip, shift and tiling below move siblings (#49).
-        if not self._style_overrides.is_empty():
+        if not overrides.is_empty():
             self._stamp_element_paths(root)
 
         # Update the viewBox to the stretched size
@@ -1402,8 +1499,10 @@ class ComponentItem(QGraphicsItem):
         self._inline_css_url_refs(root)
 
         # Apply per-instance style overrides
-        if not self._style_overrides.is_empty():
-            self._apply_style_overrides(root, self._style_overrides)
+        if not overrides.is_empty():
+            self._apply_style_overrides(root, overrides)
+
+        leads_beneath_artwork(root)
 
         svg_bytes = ET.tostring(root, encoding="unicode").encode("utf-8")
         renderer = svg_renderer(svg_bytes)
