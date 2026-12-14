@@ -55,6 +55,7 @@ def snapshot(scene) -> Snapshot:
     wires: dict[str, Wire] = {}
     twins: dict[str, Twin] = {}
     library = getattr(scene, "library", None)
+    profile = getattr(scene, "profile", None)
     for item in scene.items():
         if isinstance(item, ComponentItem) and library is not None:
             twin = part_twin(library, item.library_key)
@@ -62,16 +63,57 @@ def snapshot(scene) -> Snapshot:
                 twins[item.instance_id] = twin
         if not isinstance(item, ConnectionItem):
             continue
+        a, b = _end(item.source_port), _end(item.target_port)
+        sw, sc, sname = _style_values(item, a, b, profile)
         wires[item.instance_id] = Wire(
             id=item.instance_id,
-            a=_end(item.source_port),
-            b=_end(item.target_port),
+            a=a,
+            b=b,
             width=float(item.line_width),
             color=item.line_color.name(),
             deliberate=bool(getattr(item, "style_deliberate", False)),
             kinds_ok=bool(getattr(item, "kinds_ok", False)),
+            style_width=sw,
+            style_color=sc,
+            style_name=sname,
         )
     return Snapshot(wires, twins)
+
+
+def _style_values(conn, a: End, b: End, profile
+                  ) -> tuple[float | None, str | None, str]:
+    """``(width, colour, name)`` that *conn*'s wire style itself sets,
+    ``None`` for what it leaves to the leads. A width scale is applied to
+    the leads at the wire's own ends when they agree."""
+    from diagrammer.modes.wire_styles import resolve
+    try:
+        st = resolve(getattr(conn, "wire_style", None), profile)
+    except Exception:  # a broken user manifest must not stop the check
+        st = None
+    if st is None:
+        return None, None, ""
+    width = st.width
+    if width is None and st.width_scale not in (None, 1.0):
+        from diagrammer.wirecheck.model import WIDTH_TOL
+        leads = [e.lead.width for e in (a, b)
+                 if e.lead is not None and e.lead.width is not None]
+        if leads and all(abs(w - leads[0]) <= WIDTH_TOL for w in leads):
+            width = leads[0] * st.width_scale
+    color = st.color.lower() if st.color else None
+    return (float(width) if width is not None else None), color, st.name
+
+
+def wanted_style(scene, conn) -> tuple[float | None, str | None]:
+    """What *conn* should look like: what its wire style sets, else what
+    its leads agree on (:func:`expected_style`); ``None`` per attribute
+    where neither says. What Regularize Wiring measures a hand edit
+    against."""
+    lead_w, lead_c = expected_style(scene, conn)
+    sw, sc, _n = _style_values(conn, _end(conn.source_port),
+                               _end(conn.target_port),
+                               getattr(scene, "profile", None))
+    return (sw if sw is not None else lead_w,
+            sc if sc is not None else lead_c)
 
 
 def part_twin(library, key: str) -> Twin | None:

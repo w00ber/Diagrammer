@@ -65,9 +65,18 @@ class Wire:
     #: rejected a suggestion). Never flagged, never changed by a fix.
     deliberate: bool = False
     #: The user kept a port-kind mismatch on this wire's net on purpose
-    #: (modes phase 3). Separate from ``deliberate``, which a wire style
-    #: with its own width sets: that must not hide a flange mismatch.
+    #: (modes phase 3). Separate from ``deliberate``, which hides width
+    #: and colour findings: that must not hide a flange mismatch.
     kinds_ok: bool = False
+    #: What the wire's style itself sets (modes phase 2): an absolute width
+    #: (or a multiple of the leads'), a colour. Where set, the wire is
+    #: measured against its style instead of its leads for that attribute:
+    #: a Cold water wire is blue on purpose, and 3 pt because Slides says
+    #: so. None where the style leaves it to the leads (the shipped
+    #: Circuits styles), so those wires are checked exactly as before.
+    style_width: float | None = None
+    style_color: str | None = None
+    style_name: str = ""
 
     def ends(self) -> tuple[End, End]:
         return self.a, self.b

@@ -19,7 +19,7 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits**, **Cryo wiring** or **Vacuum** — and, where the mode has more than one, a
+**Circuits**, **Cryo wiring**, **Vacuum** or **Plumbing** — and, where the mode has more than one, a
 **presentation**: where it will be shown, such as **Paper** (2 pt lines) or
 **Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
 
@@ -57,6 +57,20 @@ wall where the ports are (one every 20 pt, and the middle of each dome).
 Chambers, the load lock and the gas volume stretch both ways in 40 pt steps;
 the middle ports stay in the middle.
 
+**Plumbing** draws household piping as a plan or schematic with the
+PLUMBING library: valves (gate, globe, ball, check, pressure-reducing,
+mixing, hose bib, backflow preventer), fittings (union, cap, cleanout, vent
+through the roof), fixtures in plan view (lavatory, kitchen sink, toilet,
+tub, shower, dishwasher, washing machine, floor drain) and equipment (water
+heaters, meters, softener, filter, expansion tank, pumps), at Paper (2 pt
+pipes) or Slides (3 pt). Fixtures take their supplies at the top, hot on the
+left of cold, and drain at the bottom. A pipe drawn from a hot port starts
+as **Hot water** (red), from a cold port as **Cold water** (blue), from a
+drain as **Waste**, from a vent as **Vent** (dashed) and from a gas port as
+**Gas** (dash-dot); between valves, or from a tee, it starts as plain
+**Pipe**, so pick the line from the **Wire Style** menu. Hot water run into a
+cold inlet is drawn but flagged.
+
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
 can add your own in `~/.diagrammer/modes/`.
@@ -75,7 +89,7 @@ can add your own in `~/.diagrammer/modes/`.
 ### Tips
 
 - **Grid alignment**: Design SVG ports at multiples of the grid spacing (default 20pt) for clean snapping
-- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt and JOETEK_2pt, 3 pt in SLIDES_3pt and JOETEK_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
+- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, JOETEK_2pt and PLUMBING_2pt, 3 pt in SLIDES_3pt, JOETEK_3pt and PLUMBING_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
 - **Butt caps**: Use `stroke-linecap: butt` on leads so they end flush at the port; see the component spec
 - **Corner rounding**: The corner radius (Settings > Line Styles) controls how smoothly wires turn. Components with a `leads` layer get automatic lead shortening for seamless rounded corners.
 - **Zoom for precision**: Use Z (zoom window) to zoom into detailed areas
@@ -413,7 +427,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Show Junctions | Toggle junction dot visibility |
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
-| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum; in a diagram of that mode this changes its presentation |
+| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing; in a diagram of that mode this changes its presentation |
 
 ### Regularize Wiring (Shift+W)
 
@@ -443,7 +457,8 @@ With the mode off, wires keep the default color and nothing is reported.
 ### Swap to Twin
 
 Most `PAPER_2pt` parts have a **twin** in `SLIDES_3pt`, and every
-`JOETEK_2pt` part one in `JOETEK_3pt`: the same drawing at the other line
+`JOETEK_2pt` part one in `JOETEK_3pt` (and every `PLUMBING_2pt` part one in
+`PLUMBING_3pt`): the same drawing at the other line
 weight, with the same ports in the same places. Right-click a
 placed part and choose **Swap to SLIDES_3pt Twin** (or **PAPER_2pt**) to
 replace it. It keeps its position, rotation, flip, stretch, layer and groups,

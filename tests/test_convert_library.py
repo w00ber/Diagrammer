@@ -594,7 +594,9 @@ def test_convert_menu_converts_and_rechecks(isolate_component_overlay,
         assert set(acts) == {paper,
                              "Circuits \u00b7 Slides (SLIDES_3pt, 3 pt)",
                              "Vacuum \u00b7 Paper (JOETEK_2pt, 2 pt)",
-                             "Vacuum \u00b7 Slides (JOETEK_3pt, 3 pt)"}
+                             "Vacuum \u00b7 Slides (JOETEK_3pt, 3 pt)",
+                             "Plumbing \u00b7 Paper (PLUMBING_2pt, 2 pt)",
+                             "Plumbing \u00b7 Slides (PLUMBING_3pt, 3 pt)"}
         acts[paper].trigger()
         keys = sorted(i.library_key for i in scene.items()
                       if hasattr(i, "library_key"))

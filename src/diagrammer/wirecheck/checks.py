@@ -14,13 +14,18 @@ junctions; a wire between two parts is a net of its own):
 
 Deliberate wires are neither flagged nor changed.
 
+**Styled wires** (modes phase 2): where a wire's style itself sets a width
+or colour (Plumbing's Cold water: blue, 3 pt on Slides), the wire is
+measured against its style for that attribute, not against its leads, and
+a mismatch is a ``wire-<attr>`` finding fixed by taking the style's value.
+The shipped Circuits styles set neither, so their wires follow the leads.
+
 **Port kinds** (modes phase 3): when two ends of a net carry port kinds
 that do not mate (a KF25 flange piped to a CF 2.75 one), the net gets one
 ``port-kinds-differ`` warning. Each end is read in its own part's mode
 (:mod:`diagrammer.modes.port_kinds`). It is never refused and never fixed
 by changing a wire: the one fix offered is to keep it (``kinds_ok``), for
-when the adapter is implied. A deliberate wire does not hide it, since a
-wire style with its own width makes a wire deliberate.
+when the adapter is implied. A deliberate wire does not hide it.
 
 Where the fault is in a part rather than a wire, two more kinds of fix are
 offered ahead of the wire fixes, in this order (issue #47 stage 4):
@@ -83,6 +88,7 @@ _ATTRS = {
     "width": dict(
         lead=lambda lead: lead.width,
         wire=lambda w: w.width,
+        style=lambda w: w.style_width,
         same=lambda a, b: abs(a - b) <= WIDTH_TOL,
         fmt=_fmt_w,
         word="width",
@@ -90,6 +96,7 @@ _ATTRS = {
     "color": dict(
         lead=lambda lead: lead.color,
         wire=lambda w: w.color,
+        style=lambda w: w.style_color,
         same=colors_match,
         fmt=lambda c: c,
         word="colour",
@@ -223,6 +230,36 @@ def _check_attr(net: list[Wire], attr: str,
     live = [w for w in net if not w.deliberate]
     if not live:
         return []
+    fmt, word = spec["fmt"], spec["word"]
+    # A wire whose style sets this attribute is measured against its style
+    # (a Cold water wire is blue on purpose); the rest against the leads.
+    out: list[Finding] = []
+    for w in live:
+        want = spec["style"](w)
+        if want is not None and not spec["same"](spec["wire"](w), want):
+            name = f" ({w.style_name})" if w.style_name else ""
+            out.append(Finding(
+                check_id=f"wire-{attr}",
+                message=(f"wire is {fmt(spec['wire'](w))}; its style{name} "
+                         f"is {fmt(want)}"),
+                wire_ids=(w.id,),
+                fixes=(Fix(f"Use {fmt(want)}", {w.id: {attr: want}},
+                           target=want),),
+                data={"expected": want, "actual": spec["wire"](w)},
+            ))
+    rest = [w for w in net if spec["style"](w) is None]
+    live = [w for w in live if spec["style"](w) is None]
+    if not live:
+        return out
+    return out + _check_leads(net, rest, live, attr, snap)
+
+
+def _check_leads(net: list[Wire], rest: list[Wire], live: list[Wire],
+                 attr: str, snap: Snapshot | None) -> list[Finding]:
+    """:func:`_check_attr` for the wires measured against their leads:
+    *rest* of *net* (every lead on the net still counts), *live* of them
+    not deliberate."""
+    spec = _ATTRS[attr]
     leads = []          # (value, end label)
     for w in net:
         for e in w.ends():
@@ -247,7 +284,7 @@ def _check_attr(net: list[Wire], attr: str,
             data={"expected": want, "actual": spec["wire"](w)},
         ) for w in live if not spec["same"](spec["wire"](w), want)]
 
-    ids = tuple(w.id for w in net)
+    ids = tuple(w.id for w in rest)
     if len(values) > 1:
         sides = ", ".join(f"{label} {fmt(v)}" for v, label in leads)
         suffix = "" if attr == "width" else "-color"
@@ -264,7 +301,7 @@ def _check_attr(net: list[Wire], attr: str,
             data={"leads": leads},
         )]
 
-    present = _distinct([spec["wire"](w) for w in net], spec["same"])
+    present = _distinct([spec["wire"](w) for w in rest], spec["same"])
     if len(present) > 1:
         return [Finding(
             check_id=f"net-mixed-{attr}",

@@ -239,6 +239,21 @@ class HelpWindow(QWidget):
         if not self._syncing and row >= 0:
             self._scroll_to_chapter(row)
 
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().showEvent(event)
+        self._finish_layout()
+
+    def _finish_layout(self) -> None:
+        """Lay the whole document out now and size the scroll bar to it.
+
+        QTextBrowser lays a long document out lazily and only later grows
+        the scroll bar's range, so for a moment after opening, its maximum
+        is short of the real end and heading positions are estimates: the
+        sidebar then names the wrong chapter at "the bottom". Announcing
+        the full size makes the scroll bar catch up at once."""
+        layout = self._browser.document().documentLayout()
+        layout.documentSizeChanged.emit(layout.documentSize())
+
     def _heading_top(self, i: int) -> float:
         layout = self._browser.document().documentLayout()
         return layout.blockBoundingRect(self._chapter_blocks[i]).top()

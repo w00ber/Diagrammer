@@ -112,8 +112,12 @@ def styled_values(scene, conn, key: str | None, style) -> dict:
         width = base_w * (style.width_scale or 1.0)
     color = QColor(style.color or lead_c
                    or QColor(app_settings.default_line_color).name())
-    deliberate = ((lead_w is not None and abs(width - lead_w) > WIDTH_TOL)
-                  or (lead_c is not None
+    # What the style sets is what the wiring check expects of this wire
+    # (wirecheck: style_width / style_color); only what it leaves to the
+    # leads can make it differ from them.
+    deliberate = ((style.width is None and style.width_scale in (None, 1.0)
+                   and lead_w is not None and abs(width - lead_w) > WIDTH_TOL)
+                  or (style.color is None and lead_c is not None
                       and not colors_match(color.name(), lead_c)))
     return {
         "line_width": float(width),
