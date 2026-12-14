@@ -685,7 +685,10 @@ def test_marker_layers_are_moved_behind_the_drawing() -> None:
     whichever order the exporter happened to emit decides whether you can see
     the endpoint — which is the thing you opened the inspector to look at."""
     order = _layer_order(render_component_bytes(PORTS_LAST))
-    assert [i for i, _o, _d in order] == ["ports", "artwork", "leads"]
+    # Leads then artwork: the inspector paints a part the way the canvas
+    # does, and the canvas puts leads beneath the outline
+    # (component_item.leads_beneath_artwork).
+    assert [i for i, _o, _d in order] == ["ports", "leads", "artwork"]
     assert order[0][1] == "0.45", "and faded, so artwork under it still reads"
 
 
@@ -694,7 +697,8 @@ def test_demotion_preserves_the_relative_order_of_everything_else() -> None:
         '<g id="ports">',
         '<g id="upright"><path data-anchor="5,5" d="M0,0H4"/></g>\n  <g id="ports">')
     order = [i for i, _o, _d in _layer_order(render_component_bytes(text))]
-    assert order == ["ports", "artwork", "leads", "upright"]
+    # leads ahead of artwork is the canvas's own reordering, not demotion's
+    assert order == ["ports", "leads", "artwork", "upright"]
 
 
 def test_the_lead_end_is_visible_under_its_port_marker(_ensure_qapp) -> None:
