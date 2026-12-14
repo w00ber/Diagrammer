@@ -149,8 +149,32 @@ def test_double_click_on_a_table_cell_hands_over_its_part(win):
         QPointF(vp.mapToGlobal(pos)), Qt.MouseButton.LeftButton,
         Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
     QApplication.processEvents()
+    # Not yet: the button is still down and this view holds the grab.
+    assert got == []
+
+    QApplication.sendEvent(vp, QMouseEvent(
+        QEvent.Type.MouseButtonRelease, QPointF(pos),
+        QPointF(vp.mapToGlobal(pos)), Qt.MouseButton.LeftButton,
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    QApplication.processEvents()
 
     assert got == [cell.comp_def]
+
+
+def test_ghost_follows_the_pointer_without_move_events(win):
+    """Moves can be swallowed by a grab left elsewhere; the ghost tracks
+    the pointer position itself."""
+    from unittest import mock
+
+    view = win._view
+    win._place_from_library_table(_part(win))
+    p = view._placement
+    vp = view.viewport()
+    for local in (QPoint(150, 150), QPoint(400, 300)):
+        with mock.patch("PySide6.QtGui.QCursor.pos",
+                        return_value=vp.mapToGlobal(local)):
+            p._track_pointer()
+        assert p.ghost.pos() == p.ghost_pos(p.drop_point(QPointF(local)))
 
 
 def test_click_places_the_part_where_the_ghost_was(win):

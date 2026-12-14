@@ -134,6 +134,7 @@ class LibraryTableView(QGraphicsView):
         # Set by the main window: called with the ComponentDef of a
         # double-clicked cell, to carry it back to a diagram for placing.
         self._place_handler = None
+        self._pending_place = None
 
     def set_place_handler(self, handler) -> None:
         """Have a double-clicked part handed to *handler* for placement."""
@@ -146,11 +147,11 @@ class LibraryTableView(QGraphicsView):
             comp_def = self._comp_def_at(event.position().toPoint())
             if comp_def is not None:
                 event.accept()
-                # Deferred: the handler switches tabs, which hides this view
-                # while Qt is still delivering its double-click.
-                from PySide6.QtCore import QTimer
-                handler = self._place_handler
-                QTimer.singleShot(0, self, lambda: handler(comp_def))
+                # Handed over on the release, not now: the button is still
+                # down, so this view holds the mouse grab. Switching tabs
+                # with the grab held leaves it on a hidden widget, and the
+                # canvas sees no moves until the next click.
+                self._pending_place = comp_def
                 return
         super().mouseDoubleClickEvent(event)
 
@@ -300,6 +301,15 @@ class LibraryTableView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: ANN001
+        comp_def, self._pending_place = self._pending_place, None
+        if (comp_def is not None and self._place_handler is not None
+                and event.button() == Qt.MouseButton.LeftButton):
+            event.accept()
+            # After the release has finished and the grab is gone.
+            from PySide6.QtCore import QTimer
+            handler = self._place_handler
+            QTimer.singleShot(0, self, lambda: handler(comp_def))
+            return
         if event.button() == Qt.MouseButton.MiddleButton and self._panning:
             self._panning = False
             self.setCursor(Qt.CursorShape.ArrowCursor)
