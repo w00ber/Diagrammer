@@ -522,8 +522,9 @@ class DocumentTabsMixin:
         self._open_library_table(category)
 
     def _place_from_library_table(self, comp_def) -> None:
-        """A part double-clicked in a table: back to the last diagram with
-        the part under the cursor, waiting for a click to place it."""
+        """A part double-clicked in a library table or the library panel:
+        on the last diagram (switching back to it from a table), the part
+        waits under the cursor for a click to place it."""
         doc = self._return_to_last_diagram()
         doc.view.begin_library_placement(comp_def)
 
