@@ -52,9 +52,25 @@ def test_kinds_are_parsed():
     assert m.port_kind(None) is None and m.port_kind("nope") is None
 
 
-def test_shipped_modes_declare_no_kinds_yet():
-    # The first real use is the vacuum mode (phase 4).
-    assert all(not m.port_kinds for m in builtin_modes())
+def test_only_vacuum_declares_kinds():
+    # Phase 4: the vacuum mode is the first to declare kinds.
+    assert [m.id for m in builtin_modes() if m.port_kinds] == ["vacuum"]
+
+
+def test_vacuum_kinds_mate_generic_with_sized():
+    from diagrammer.modes.port_kinds import compatible
+    lib = "JOETEK_2pt"
+    assert compatible((lib, "vac"), (lib, "kf25"))
+    assert compatible((lib, "cf275"), (lib, "vac"))      # either side lists it
+    assert not compatible((lib, "kf25"), (lib, "cf275"))  # adapter implied
+    assert not compatible((lib, "vac"), (lib, "gas"))
+    assert compatible((lib, "gas"), (lib, "vcr4"))
+
+
+def test_vacuum_kinds_pick_wire_styles():
+    from diagrammer.modes.port_kinds import style_key_for
+    assert style_key_for("JOETEK_3pt", "vac") == "vacuum/pumping"
+    assert style_key_for("JOETEK_3pt", "gas") == "vacuum/gas"
 
 
 @pytest.mark.parametrize("bad", [

@@ -2139,7 +2139,10 @@ class DiagramView(QGraphicsView):
             return
         library = getattr(self._diagram_scene, "library", None)
         twin = twin_key(library, item.library_key) if library else None
-        other = next(o for o in WEIGHT_LIBRARIES if o != lib)
+        from diagrammer.modes import twin_partners
+        other = next((o for o in twin_partners(lib) if o != lib), None)
+        if other is None:
+            return
         if menu.actions():
             menu.addSeparator()
         if twin is None:

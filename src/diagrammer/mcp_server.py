@@ -51,6 +51,7 @@ def _library_guide() -> str:
                if root.is_dir() else {})
     weights, shared = [], []
     for mode in builtin_modes():
+        libs = []
         for pres in mode.presentations:
             for lib in pres.libraries:
                 name = on_disk.get(lib.name.casefold(), lib.name)
@@ -58,10 +59,12 @@ def _library_guide() -> str:
                 if mode.shared:
                     shared.append(f"{name}/{purpose}")
                 else:
-                    weights.append(f"{name}{purpose}")
-    text = ("Libraries are line-weight sets. Pick ONE per diagram: "
-            + ", ".join(weights) + ". Say which with new_diagram(mode, "
-            "presentation); list_modes names them.")
+                    libs.append(f"{name}{purpose}")
+        if libs:
+            weights.append(f"{mode.name}: " + ", ".join(libs))
+    text = ("Libraries are line-weight sets, grouped by mode. Pick ONE per "
+            "diagram: " + "; ".join(weights) + ". Say which with "
+            "new_diagram(mode, presentation); list_modes names them.")
     if shared:
         text += (" Shared, for use with any of them: " + "; ".join(shared)
                  + ". Use those parts rather than drawing them with text.")
@@ -113,6 +116,13 @@ Conventions:
   size). Wire a port only to one whose kind mates (list_modes ->
   port_kinds); a mismatch is drawn anyway but comes back as "warnings"
   (from connect, attach_component and get_diagram): report it to the user.
+- Vacuum (JOETEK): pumps take their inlet at the top; valves run
+  left-right with the actuator up (rotate 90 for a vertical line); vessels
+  (chambers, load lock, gas volume) have no leads, their ports sit on the
+  wall (top/bottom at the domes, left1..N / right1..N down the sides, top1..N
+  on the load lock's flat top). Wires take the pumping or gas line style
+  from the port kinds. Name a vessel with add_text inside it. Vessels
+  stretch both ways in 40 px steps; the dome and mid-wall ports stay centred.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and

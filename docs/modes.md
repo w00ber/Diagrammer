@@ -12,13 +12,14 @@ changing anything the user sees. **Phase 1** (issue #48) adds the
 library panel offers that presentation's libraries, and the wiring checks
 measure against it. **Phase 2** adds named **wire styles** (below). **Phase 3** adds
 **port kinds**: what attaches at a port, which style a wire from it starts
-with, and which kinds mate.
+with, and which kinds mate. **Phase 4** adds the first new mode, **Vacuum**,
+with the JOETEK library (below).
 
 ## Where manifests live
 
 | Location | Who | Notes |
 | -------- | --- | ----- |
-| `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `cryo_wiring`, `flair`, `flowchart`, `open` |
+| `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `cryo_wiring`, `vacuum`, `flair`, `flowchart`, `open` |
 | `~/.diagrammer/modes/*.yaml` | the user | Same `id` as a shipped one replaces it whole; a broken file is logged and skipped |
 
 The loader is `diagrammer.modes` (no Qt, and it falls back to a small built-in
@@ -187,7 +188,49 @@ library's mode does not declare (a typo would silently turn it off), and the
 twin check reports `twin-port-kinds` when twins disagree on a port's kind.
 A library no manifest declares is not checked.
 
-No shipped mode declares kinds yet; the first is the vacuum mode (phase 4).
+The vacuum mode (phase 4) is the first to declare kinds.
+
+## The vacuum mode (phase 4)
+
+`vacuum.yaml` declares one twin set, the **JOETEK** library: Joe's own
+symbols from a 2005 e-gun gas manifold, redrawn by `tools/gen_joetek.py`
+(pumps, valves, vessels, gas cylinders and MFC, gauges).
+
+| Presentation | Library | Pipe (lead) | Outline | Gate bar |
+| ------------ | ------- | ----------- | ------- | -------- |
+| Paper | `JOETEK_2pt` | 2 | 1.5 | 3.5 |
+| Slides | `JOETEK_3pt` | 3 | 2 | 5 (Joe's original weights) |
+
+Unlike Circuits, the outline is lighter than the pipe, as in the original
+drawing. **Vessels have no leads**: their ports sit on the wall, on the
+viewBox edge, so a pipe runs straight into it. A wire between two vessels
+therefore has no lead to take its width from, so every vacuum wire style
+sets its `width` per presentation (2 / 3). Pipes turn with an 8 pt radius,
+and the gas line is dark gray (`#555555`) until the user saves their own:
+there is no common drawing standard for colouring gas lines.
+
+**Vessels stretch** both ways in 40 pt steps. The break lines run through
+the middle and each dome is two halves meeting at the apex, so a stretch
+opens a flat run there and the domes keep their shape. The apex ports and
+the mid-wall ports carry `data-stretch="center"` and stay in the middle;
+the 40 pt step (`data-step` on the break line) keeps them on the grid.
+
+**Port kinds.** The shipped parts use two generic kinds: `vac` on pumping
+ports (pumps, chambers, load lock, gauges), whose wires start as *Pumping
+line*, and `gas` on gas fittings (cylinders, MFC), whose wires start as *Gas
+line*. Valves and the gas volume carry none, so they join either side and a
+wire from them takes the far end's style. `vac` and `gas` do not mate, so a
+gas line run straight into a pumping port is reported. The sized kinds
+(`kf16`, `kf25`, `kf40`, `cf133`, `cf275`, `cf450`, `iso100`; `vcr4`,
+`swg4`) are declared for parts that know their hardware: each mates with the
+generic kind of its side, and two different sizes warn (an adapter is
+implied). No shipped part uses a sized kind yet.
+
+**Two twin sets.** With Vacuum, `twin_libraries()` holds four libraries.
+A part swaps only inside its own set (`modes.twin_partners`): Swap to Twin,
+Convert Diagram to Library, the panel switch on convert and `svglint
+--twins` all pair PAPER_2pt with SLIDES_3pt and JOETEK_2pt with JOETEK_3pt,
+never across.
 
 ## Fields
 
@@ -260,6 +303,7 @@ new mode is generated as real files by a `tools/gen_*.py` script, never
 scaled at render time.
 
 Cryo wiring is a mode of its own with one presentation, so it has no twins.
+Each twin-set mode is its own set: parts are never paired across modes.
 
 ## Adding a library or a mode
 

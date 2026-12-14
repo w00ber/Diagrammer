@@ -1,0 +1,132 @@
+# Vacuum: high and ultra-high vacuum systems, pumping lines and gas manifolds.
+#
+# The library is JOETEK, Joe's own symbol set from his 2005 e-gun gas
+# manifold, redrawn by tools/gen_joetek.py. Its two presentations are twins
+# (same geometry, same ports), differing only in weight. Unlike Circuits, the
+# outline is lighter than the pipe, as in Joe's drawing:
+#
+#   Paper   pipe 2, outline 1.5, gate bar 3.5
+#   Slides  pipe 3, outline 2,   gate bar 5    (Joe's original weights)
+#
+# Vessels (chambers, load lock, gas volume) have no leads: their ports sit
+# on the outline. So every style below names its width per presentation,
+# or a wire run between two vessels would take the app's default width.
+#
+# Field reference: docs/modes.md.
+id: vacuum
+name: Vacuum
+version: 1
+order: 30
+leads: optional
+
+# Pipes turn with an 8 pt radius (Joe, 2026-12-14). The gas line is the
+# pumping line in dark gray until the user defines their own: there is no
+# common drawing standard for colouring gas lines.
+wire_styles:
+  pumping:
+    name: Pumping line
+    default: true
+    corner_radius: 8
+  gas:
+    name: Gas line
+    color: "#555555"
+    corner_radius: 8
+  dashed:
+    name: Dashed
+    dash: [3, 2]
+    corner_radius: 8
+  dotted:
+    name: Dotted
+    dash: [0, 2.5]
+    corner_radius: 8
+
+# What attaches at a port (data-kind on the port circle). The shipped parts
+# use the generic two: vac on pumping ports (pumps, chambers, load lock,
+# gauges), gas on gas fittings (cylinders, MFC). Valves and the gas volume
+# carry no kind and join anything. The sized flanges and fittings are for
+# parts that know their hardware: each mates with the generic kind of its
+# side, and two different sizes warn (an adapter is implied).
+port_kinds:
+  vac:
+    name: Vacuum flange
+    wire_style: pumping
+    mates: [kf16, kf25, kf40, cf133, cf275, cf450, iso100]
+  gas:
+    name: Gas fitting
+    wire_style: gas
+    mates: [vcr4, swg4]
+  kf16:
+    name: KF16
+    wire_style: pumping
+  kf25:
+    name: KF25
+    wire_style: pumping
+  kf40:
+    name: KF40
+    wire_style: pumping
+  cf133:
+    name: 'CF 1.33"'
+    wire_style: pumping
+  cf275:
+    name: 'CF 2.75"'
+    wire_style: pumping
+  cf450:
+    name: 'CF 4.5"'
+    wire_style: pumping
+  iso100:
+    name: ISO-K 100
+    wire_style: pumping
+  vcr4:
+    name: '1/4" VCR'
+    wire_style: gas
+  swg4:
+    name: '1/4" Swagelok'
+    wire_style: gas
+
+presentations:
+  paper:
+    name: Paper
+    purpose: papers
+    libraries:
+      JOETEK_2pt:
+        display_name: JOETEK Paper (2 pt)
+        grid: 20
+        lead_width: 2
+        corner_radius: null
+        linecap: butt
+        linejoin: miter
+    labels:
+      size: 10
+      font: null
+    wire_styles:
+      pumping:
+        width: 2
+      gas:
+        width: 2
+      dashed:
+        width: 2
+      dotted:
+        width: 2
+  slides:
+    name: Slides
+    purpose: talks
+    libraries:
+      JOETEK_3pt:
+        display_name: JOETEK Slides (3 pt)
+        grid: 20
+        lead_width: 3
+        corner_radius: null
+        linecap: butt
+        linejoin: miter
+    labels:
+      size: 14
+      font: null
+    wire_styles:
+      pumping:
+        width: 3
+      gas:
+        width: 3
+      dashed:
+        width: 3
+      dotted:
+        width: 3

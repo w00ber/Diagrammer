@@ -23,7 +23,7 @@ JJ = P + "quantum/JJ1"         # ports "top" (points up), "bottom" (down)
 GND = P + "gnds/GND1"          # port "top" (points up)
 TERM = P + "terminals/terminal_open"  # port at its centre: no direction
 COAX = P + "µwave/coax and twp/COAX1_MED"  # 40 wide, gap stretch along dx
-TOTAL_PARTS = 249   # shipped tree, decorative parts included
+TOTAL_PARTS = 299   # shipped tree, decorative parts included (JOETEK: 44)
 
 
 @pytest.fixture(scope="module")
@@ -513,6 +513,7 @@ TOOL_NAMES = [
     "new_diagram", "list_modes", "list_wire_styles", "add_component", "attach_component",
     "add_node", "connect", "add_text", "move", "stretch_component", "remove", "undo",
     "get_diagram", "render", "save_diagram", "export_diagram", "open_diagram",
+    "list_wire_styles",
 ]
 
 

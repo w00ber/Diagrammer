@@ -988,11 +988,11 @@ class SettingsDialog(QDialog):
         lib_layout.addWidget(self._auto_add_compounds_cb)
 
         # Convert Diagram to Library also switches the panel's weight library
-        from diagrammer.wirecheck.scene import WEIGHT_LIBRARIES
+        from diagrammer.modes import twin_sets
         self._sync_convert_cb = QCheckBox(
             "Open-mode diagrams: switch the library panel to the target "
             "library on Convert Diagram to Library ("
-            + " \u21c4 ".join(WEIGHT_LIBRARIES) + ")")
+            + ", ".join(" \u21c4 ".join(g) for g in twin_sets()) + ")")
         self._sync_convert_cb.setToolTip(
             "A diagram in a mode shows its presentation's library, so "
             "converting it changes the panel anyway. For a diagram in the "

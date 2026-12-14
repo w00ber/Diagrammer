@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Add optional label slots to the PAPER_2pt / SLIDES_3pt twins (issue #56).
+"""Add optional label slots to the twin libraries (issue #56): Circuits'
+PAPER_2pt / SLIDES_3pt and Vacuum's JOETEK_2pt / JOETEK_3pt.
 
 Labels must exist in *both* libraries with the same slot names, or Convert
 to Library drops them on the switch. So slots are generated per twin pair
@@ -119,6 +120,21 @@ TABLE: list[tuple] = [
     (r"^SPLITTER", "", None),
     (r"^SP[\dD]T", "SW", None),
     (r"^blank_box", "DUT", None, "inside"),
+    # vacuum (JOETEK, tools/gen_joetek.py)
+    (r"^turbo_pump", "TP", None),
+    (r"^scroll_pump", "SP", None),
+    (r"^cryo_pump", "CP", None),
+    (r"^ion_pump", "IP", None),
+    (r"^gate_valve", "GV", None),
+    (r"^valve", "V", None),
+    (r"^chamber", "main chamber", None, "inside"),
+    (r"^load_lock", "load lock", None, "inside"),
+    (r"^gas_volume", "", None, "inside"),
+    (r"^cylinder$", "gas", None, "inside"),
+    (r"^cylinder_", "", None),             # lettering is baked in
+    (r"^MFC", "", "10 sccm"),               # lettering is baked in
+    (r"^gauge$", "G", None, "inside"),
+    (r"^gauge_", "", None),                 # lettering is baked in
 ]
 
 _GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)
