@@ -260,6 +260,8 @@ Unconnected ports become the new component's ports. Stretched and styled compone
 
 When moving a component, the port nearest to your grab point snaps to the grid.
 
+A component is picked by its drawing, not its bounding box: click on (or within a few pixels of) its lines, or inside a closed body such as an amplifier triangle. The part the pointer is over shows a faint blue halo, so you can see what a click will pick before you click. When two parts crowd each other, the one whose lines are nearest the pointer wins, and a small part drawn inside a larger enclosure stays clickable. A rubber-band rectangle still selects any part whose box it touches.
+
 ### Transforms
 
 | Key | Action |

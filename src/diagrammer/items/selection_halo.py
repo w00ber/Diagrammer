@@ -33,6 +33,8 @@ import xml.etree.ElementTree as ET
 #: wire and a selected part look like the same kind of thing.
 HALO_RGB = (0, 120, 215)
 HALO_ALPHA = 90 / 255
+#: The hover preview (the part a click would pick) is the same halo, fainter.
+HOVER_ALPHA = 40 / 255
 #: Width added to every stroke, in the symbol's own units (= scene points for
 #: a part drawn at 1:1). Wires use 8; a part reads as selected with less,
 #: because the halo surrounds a whole shape rather than one line.
@@ -81,8 +83,19 @@ def _hidden(elem: ET.Element) -> bool:
             or "display:none" in (elem.get("style") or "").replace(" ", ""))
 
 
+#: Leaves that enclose an area whatever their path data says.
+_CLOSED_TAGS = {"rect", "circle", "ellipse", "polygon"}
+
+
+def _encloses(elem: ET.Element, tag: str) -> bool:
+    """Whether *elem* outlines a closed body (a box, a disc, a triangle)."""
+    if tag in _CLOSED_TAGS:
+        return True
+    return tag == "path" and bool(re.search(r"[zZ]", elem.get("d") or ""))
+
+
 def halo_svg_bytes(data: bytes, extra: float = HALO_EXTRA,
-                   pad: float | None = None) -> bytes:
+                   pad: float | None = None, fill_closed: bool = False) -> bytes:
     """Return *data* redrawn as its own halo, in opaque halo blue.
 
     Every visible leaf keeps its geometry. A stroked element gets a stroke
@@ -95,6 +108,10 @@ def halo_svg_bytes(data: bytes, extra: float = HALO_EXTRA,
     The viewBox grows by ``pad`` (default ``extra``) on every side, so a
     lead that ends exactly on the symbol's edge keeps its halo past the end.
     Draw the result into the item's rect grown by the same amount.
+
+    With ``fill_closed`` every visible closed outline (rect, circle, ellipse,
+    polygon, a path with a ``Z``) is filled as well, so the result covers a
+    body's inside too. Hit-testing uses that; the halo itself does not.
     """
     pad = extra if pad is None else pad
     root = ET.fromstring(data)
@@ -165,6 +182,8 @@ def halo_svg_bytes(data: bytes, extra: float = HALO_EXTRA,
                 child.set("display", "none")
                 continue
             width = _number(eff.get("stroke-width"), 1.0) if stroked else 0.0
+            if fill_closed and _encloses(child, tag):
+                filled = True
             child.set("fill", blue if filled else "none")
             child.set("stroke", blue)
             child.set("stroke-width", f"{width + extra:g}")

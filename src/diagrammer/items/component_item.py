@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF, QTransform
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 
@@ -212,6 +212,11 @@ class ComponentItem(QGraphicsItem):
         self._renderer = svg_renderer(_svg_bytes)
         from diagrammer.items.selection_halo import SvgHalo
         self._halo = SvgHalo()
+        # Artwork hit mask (items/hit_mask.py), rebuilt when the drawing or
+        # its size changes.
+        self._hit_mask = None
+        self._hit_mask_source: bytes | None = None
+        self._hit_mask_key: tuple | None = None
         # Cache for dynamic lead shortening: maps port_name -> shorten_amount
         self._cached_lead_shortening: dict[str, float] = {}
         self._lead_renderer: QSvgRenderer | None = None  # rebuilt when shortening changes
@@ -1275,6 +1280,67 @@ class ComponentItem(QGraphicsItem):
         margin = max(margin, self._lead_end_extent() + 1)
         return QRectF(-margin, -margin, self._width + 2 * margin, self._height + 2 * margin)
 
+    # -- Hit-testing: the artwork, not the box (see items/hit_mask.py) --
+
+    def shape(self) -> QPainterPath:
+        """The artwork's box, for rectangle queries such as the rubber band.
+
+        Point queries (clicks, hover) go through :meth:`contains` instead.
+        """
+        path = QPainterPath()
+        path.addRect(QRectF(0, 0, self._width, self._height))
+        return path
+
+    def _current_hit_mask(self):
+        """The ink/body mask for the drawing as currently painted, cached."""
+        from diagrammer.items.hit_mask import HitMask
+        renderer = self._active_renderer()
+        source = getattr(renderer, "_dgm_source", None)
+        if source is None or self._width <= 0 or self._height <= 0:
+            return None
+        key = (self._width, self._height)
+        if source is not self._hit_mask_source or key != self._hit_mask_key:
+            self._hit_mask = HitMask(source, self._width, self._height)
+            self._hit_mask_source = source
+            self._hit_mask_key = key
+        return self._hit_mask
+
+    def hit_rank(self, local: QPointF, tolerance: float) -> tuple | None:
+        """How strongly a click at *local* means this part; lower wins.
+
+        ``None`` when it does not mean this part at all. *tolerance* is
+        the ink pick distance in points. See ``hit_mask.best_component_at``.
+        """
+        from diagrammer.items import hit_mask as hm
+        if self.isSelected() and (self._point_in_h_handle(local) is not None
+                                  or self._point_in_v_handle(local) is not None):
+            return (hm.TIER_HANDLE, 0.0, 0.0)
+        area = self._width * self._height
+        mask = self._current_hit_mask()
+        if mask is None:
+            inside = QRectF(0, 0, self._width, self._height).contains(local)
+            return (hm.TIER_BODY, 0.0, area) if inside else None
+        d = mask.ink_distance(local.x(), local.y(), tolerance)
+        if d is not None:
+            return (hm.TIER_INK, d, area)
+        if mask.in_body(local.x(), local.y()):
+            return (hm.TIER_BODY, 0.0, area)
+        return None
+
+    def contains(self, point: QPointF) -> bool:
+        """True where a click means this part, and no neighbour more.
+
+        Qt answers clicks, hover and ``scene.items(point)`` through this,
+        so ranking here keeps all three in agreement.
+        """
+        from diagrammer.items.hit_mask import best_component_at, pick_tolerance
+        scene = self.scene()
+        if self.hit_rank(point, pick_tolerance(scene)) is None:
+            return False
+        if scene is None:
+            return True
+        return best_component_at(scene, self.mapToScene(point)) is self
+
     def _wires_by_port(self) -> list[tuple]:
         """``(wire, port)`` for every wire end on one of this part's ports."""
         scene = self.scene()
@@ -1407,25 +1473,33 @@ class ComponentItem(QGraphicsItem):
         """Return the cached lead renderer (computed by refresh_lead_shortening)."""
         return self._lead_renderer if self._lead_renderer else self._renderer
 
-    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
+    def _active_renderer(self) -> QSvgRenderer:
+        """The renderer ``paint`` draws with: stretched, lead-shortened or plain."""
         cdef = self._def
-        target_rect = QRectF(0, 0, self._width, self._height)
-
         if cdef.decorative:
             # Decorative: just scale the SVG to fit the current size
-            renderer = self._renderer
-        elif ((cdef.stretch_v_pos is not None or cdef.stretch_v_repeat is not None) and self._stretch_dx != 0.0) or \
-             ((cdef.stretch_h_pos is not None or cdef.stretch_h_repeat is not None) and self._stretch_dy != 0.0):
-            renderer = self._get_stretched_renderer()
-        else:
-            # Use dynamically shortened leads based on actual connections
-            renderer = self._get_lead_renderer()
+            return self._renderer
+        if ((cdef.stretch_v_pos is not None or cdef.stretch_v_repeat is not None) and self._stretch_dx != 0.0) or \
+           ((cdef.stretch_h_pos is not None or cdef.stretch_h_repeat is not None) and self._stretch_dy != 0.0):
+            return self._get_stretched_renderer()
+        # Use dynamically shortened leads based on actual connections
+        return self._get_lead_renderer()
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
+        target_rect = QRectF(0, 0, self._width, self._height)
+        renderer = self._active_renderer()
 
         # Selection is a halo that follows the artwork, drawn beneath it like
         # a wire's (suppressed for grouped items — the view draws the group box).
         selected = self.isSelected() and not self._group_id
         if selected or getattr(self, "_part_editor_open", False):
             self._halo.paint(painter, renderer, target_rect)
+        elif self._hovered and widget is not None and not self._group_id:
+            # Hover preview: a faint halo on the part a click here would
+            # pick. Only on screen (``widget`` is None when the scene is
+            # rendered for an export).
+            from diagrammer.items.selection_halo import HOVER_ALPHA
+            self._halo.paint(painter, renderer, target_rect, alpha=HOVER_ALPHA)
 
         renderer.render(painter, target_rect)
         self._paint_lead_end_markers(painter)
@@ -2207,11 +2281,13 @@ class ComponentItem(QGraphicsItem):
     def hoverEnterEvent(self, event) -> None:
         self._hovered = True
         self._update_port_visibility()
+        self.update()
         super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event) -> None:
         self._hovered = False
         self._update_port_visibility()
+        self.update()
         self._stretch_h_handle_hovered = False
         self._stretch_v_handle_hovered = False
         super().hoverLeaveEvent(event)
