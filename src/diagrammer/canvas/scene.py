@@ -1601,6 +1601,50 @@ class DiagramScene(QGraphicsScene):
         for item in self.items():
             if isinstance(item, ComponentItem):
                 item.refresh_lead_shortening()
+        self.tuck_wires_under_parts(conns)
+
+    def tuck_wires_under_parts(self, conns=None) -> int:
+        """Stack each wire just beneath the parts it ends on.
+
+        A wire that ends on a part with no lead (or on a lead's tip at the
+        outline) used to paint over the part's outline whenever it was drawn
+        after the part, which is nearly always; in any colour but the
+        outline's it bit into the linework. Within a layer a wire is now
+        never above a part it is attached to. Everything else keeps its
+        order: the wire moves to the slot just under its lowest such part.
+        A part on another layer is left to the layer order. Returns how many
+        wires moved.
+        """
+        from diagrammer.items.component_item import ComponentItem
+        from diagrammer.items.connection_item import ConnectionItem
+        if conns is None:
+            conns = [i for i in self.items() if isinstance(i, ConnectionItem)]
+        moved = 0
+        for conn in conns:
+            layer = getattr(conn, "_layer_index", 0)
+            parts = [p.component for p in (conn.source_port, conn.target_port)
+                     if isinstance(getattr(p, "component", None), ComponentItem)
+                     and getattr(p.component, "_layer_index", 0) == layer
+                     and p.component.scene() is self]
+            if not parts:
+                continue
+            floor = min(p.zValue() for p in parts)
+            if conn.zValue() < floor:
+                continue
+            type_base = _type_base_z(conn)
+            bottom = self._layer_band_base(layer) + type_base
+            below = bottom
+            for other in self.items():
+                if other is conn or getattr(other, "_layer_index", 0) != layer:
+                    continue
+                if _type_base_z(other) != type_base:
+                    continue
+                z = other.zValue()
+                if below < z < floor:
+                    below = z
+            conn.setZValue((below + floor) / 2.0)
+            moved += 1
+        return moved
 
     def refresh_polarity(self) -> None:
         """Rebuild what has colour baked in after a polarity change.

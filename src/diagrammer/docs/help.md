@@ -491,6 +491,13 @@ it back to the library's lead. Overrides are saved with the diagram and
 travel with copy, paste and duplicate. New wires and the wiring checks see
 the lead as overridden, so a wire on it is expected to match it.
 
+You rarely need a colour override: **a lead is drawn in the colour of the
+wire attached to it**, so recolouring a wire recolours the leads it joins.
+Only the colour follows; the width stays the library's, so a 2 pt part on a
+3 pt wire still stands out as coming from the other library. A colour set
+here wins over the wire's. Leads and wires are drawn beneath the part's
+outline, so a coloured wire or lead never paints over the part's linework.
+
 ### Check Wiring…
 
 Regularize Wiring only sees a wire as it is drawn. **Routing → Check
@@ -500,6 +507,8 @@ canvas listing every wire whose width or color differs from its leads,
 grouped by kind:
 
 - **Wire width / colour differs from its lead** — the fix takes the lead's.
+  A lead takes its wire's colour, so colour is only reported for a lead
+  given a colour by override, or a part whose lead is not a separate stem.
   Making the lead match the wire instead (a swap, or a lead override) is
   offered after it.
 - **Leads at the ends differ** — a 2 pt lead wired to a 3 pt one. Swapping a
@@ -739,7 +748,7 @@ See [svg-component-spec.md](svg-component-spec.md) for the full specification on
 
 Key layers in a component SVG:
 - `artwork` — the visual body
-- `leads` — connection stems (dynamically shortened for rounded corners)
+- `leads` — connection stems (dynamically shortened for rounded corners; painted beneath `artwork` and in the attached wire's colour)
 - `ports` — connection points
 - `labels` — optional per-part label slots (see *Component Labels*)
 - `stretch` — break lines for stretchable components
