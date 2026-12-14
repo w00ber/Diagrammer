@@ -42,6 +42,12 @@ class PortDef:
     # kind, which the part's mode maps to a wire style and to the kinds it
     # mates with (modes phase 3, diagrammer.modes.port_kinds).
     kind: str | None = None
+    # How the port moves when the part is stretched (``data-stretch`` on the
+    # port circle): ``follow`` (default) shifts it by the whole stretch when
+    # it lies past the break line; ``center``, on a port lying on a gap
+    # break line, by half, so it stays in the middle of the stretched body
+    # (the apex of a chamber's dome). Other axes follow as usual.
+    stretch: str = "follow"
 
 
 #: Growth directions a label slot may declare (``data-dir``), as unit
@@ -109,6 +115,11 @@ class ComponentDef:
     stretch_v_repeat: tuple[float, float] | None = None  # (x1, x2) repeat region
     min_width: float = 0.0
     min_height: float = 0.0
+    # Gap stretch in whole multiples of this (``data-step`` on the
+    # ``stretch:v`` / ``stretch:h`` line); 0 = any amount. A step of twice
+    # the grid keeps ``data-stretch="center"`` ports on the grid.
+    stretch_v_step: float = 0.0
+    stretch_h_step: float = 0.0
     decorative: bool = False  # freely resizable, no ports/leads
     snap_point: tuple[float, float] | None = None  # optional snap anchor (from <g id="snap">)
     category: str = ""
@@ -304,6 +315,8 @@ class ComponentDef:
             stretch_v_repeat=stretch_v_repeat,
             min_width=min_width,
             min_height=min_height,
+            stretch_v_step=_stretch_step(root, "stretch:v"),
+            stretch_h_step=_stretch_step(root, "stretch:h"),
             decorative=decorative,
             snap_point=snap_point,
             category=category,
@@ -379,7 +392,9 @@ def _parse_ports(root: ET.Element) -> list[PortDef]:
             continue
 
         kind = (elem.get("data-kind") or "").strip() or None
-        ports.append(PortDef(name=port_name, x=x, y=y, kind=kind))
+        mode = (elem.get("data-stretch") or "follow").strip().lower()
+        ports.append(PortDef(name=port_name, x=x, y=y, kind=kind,
+                             stretch="center" if mode == "center" else "follow"))
 
     return ports
 
@@ -459,6 +474,20 @@ def _parse_metadata(root: ET.Element) -> tuple[bool, bool, float, float]:
                     return stretch_h, stretch_v, min_width, min_height
 
     return stretch_h, stretch_v, min_width, min_height
+
+
+def _stretch_step(root: ET.Element, line_id: str) -> float:
+    """``data-step`` on the gap-stretch line *line_id*; 0 when absent."""
+    group = _find_group_by_id(root, "stretch")
+    if group is None:
+        return 0.0
+    for elem in group:
+        if elem.get("id", "") == line_id:
+            try:
+                return max(0.0, float(elem.get("data-step", "0")))
+            except ValueError:
+                return 0.0
+    return 0.0
 
 
 def _parse_stretch_layer(root: ET.Element) -> tuple[

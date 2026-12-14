@@ -19,23 +19,26 @@ version: 1
 order: 30
 leads: optional
 
-# Pipes have square corners in Joe's drawing, hence corner_radius 0.
+# Pipes turn with an 8 pt radius (Joe, 2026-12-14). The gas line is the
+# pumping line in dark gray until the user defines their own: there is no
+# common drawing standard for colouring gas lines.
 wire_styles:
   pumping:
     name: Pumping line
     default: true
-    corner_radius: 0
+    corner_radius: 8
   gas:
     name: Gas line
-    corner_radius: 0
+    color: "#555555"
+    corner_radius: 8
   dashed:
     name: Dashed
     dash: [3, 2]
-    corner_radius: 0
+    corner_radius: 8
   dotted:
     name: Dotted
     dash: [0, 2.5]
-    corner_radius: 0
+    corner_radius: 8
 
 # What attaches at a port (data-kind on the port circle). The shipped parts
 # use the generic two: vac on pumping ports (pumps, chambers, load lock,

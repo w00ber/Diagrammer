@@ -121,7 +121,8 @@ Conventions:
   (chambers, load lock, gas volume) have no leads, their ports sit on the
   wall (top/bottom at the domes, left1..N / right1..N down the sides, top1..N
   on the load lock's flat top). Wires take the pumping or gas line style
-  from the port kinds. Name a vessel with add_text inside it.
+  from the port kinds. Name a vessel with add_text inside it. Vessels
+  stretch both ways in 40 px steps; the dome and mid-wall ports stay centred.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and

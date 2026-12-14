@@ -205,8 +205,15 @@ Unlike Circuits, the outline is lighter than the pipe, as in the original
 drawing. **Vessels have no leads**: their ports sit on the wall, on the
 viewBox edge, so a pipe runs straight into it. A wire between two vessels
 therefore has no lead to take its width from, so every vacuum wire style
-sets its `width` per presentation (2 / 3). Pipes have square corners
-(`corner_radius: 0`).
+sets its `width` per presentation (2 / 3). Pipes turn with an 8 pt radius,
+and the gas line is dark gray (`#555555`) until the user saves their own:
+there is no common drawing standard for colouring gas lines.
+
+**Vessels stretch** both ways in 40 pt steps. The break lines run through
+the middle and each dome is two halves meeting at the apex, so a stretch
+opens a flat run there and the domes keep their shape. The apex ports and
+the mid-wall ports carry `data-stretch="center"` and stay in the middle;
+the 40 pt step (`data-step` on the break line) keeps them on the grid.
 
 **Port kinds.** The shipped parts use two generic kinds: `vac` on pumping
 ports (pumps, chambers, load lock, gauges), whose wires start as *Pumping

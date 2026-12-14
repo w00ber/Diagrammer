@@ -397,6 +397,14 @@ Defines a tile region between two break lines. When stretched, the content betwe
 ```
 
 - The stretch amount snaps to integer multiples of the tile width (break2 - break1)
+
+**Stretch steps and centred ports (optional).** `data-step="40"` on a
+gap-stretch line (`stretch:v` or `stretch:h`) makes that axis stretch only in
+whole multiples of 40. A port circle with `data-stretch="center"` that lies
+*on* a gap break line moves by half the stretch along that axis, so it stays
+in the middle of the stretched body (the apex of a domed vessel); along the
+other axis it follows as usual. A step of twice the grid keeps such a port on
+the grid. The JOETEK vessels use both.
 - **Design tip:** Make the tile width an integer multiple of the grid spacing (20pt) so ports still align to the grid after stretching
 - Elements beyond the second break line shift by the total growth amount
 - **Tile content must be in a `<g id="tile">` group** within the artwork layer. Only this group is cloned and repeated. If no tile group is found, the entire artwork is cloned with clipPath clipping (less reliable).
@@ -731,6 +739,10 @@ files. Their conventions differ from the circuit libraries on purpose:
   edge (outline inset by half its stroke so it is not clipped): domed ends
   take one port at the apex, flat ends and side walls one every 20 pt.
   Their wires take their width from the vacuum wire styles instead.
+- **Vessels stretch** both ways in 40 pt steps, with break lines through
+  the middle; each dome is two halves meeting at the apex, so it gains a
+  flat run and keeps its shape, and the apex and mid-wall ports are
+  `data-stretch="center"`.
 - **Lettering** (gas cylinders, gauges) is outlined text in `upright`; the
   MFC's lettering is in `artwork`, so a vertical MFC reads along its length.
 - **Port kinds**: `vac` on pumping ports, `gas` on gas fittings, none on

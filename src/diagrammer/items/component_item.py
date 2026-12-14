@@ -318,6 +318,8 @@ class ComponentItem(QGraphicsItem):
                     n = max(0, round(dx / tile_w))
                     dx = n * tile_w
             elif cdef.stretch_v_pos is not None:
+                if cdef.stretch_v_step > 0:
+                    dx = round(dx / cdef.stretch_v_step) * cdef.stretch_v_step
                 if cdef.min_width > 0:
                     min_dx = cdef.min_width - cdef.width
                     dx = max(dx, min_dx)
@@ -329,6 +331,8 @@ class ComponentItem(QGraphicsItem):
                     n = max(0, round(dy / tile_h))
                     dy = n * tile_h
             elif cdef.stretch_h_pos is not None:
+                if cdef.stretch_h_step > 0:
+                    dy = round(dy / cdef.stretch_h_step) * cdef.stretch_h_step
                 if cdef.min_height > 0:
                     min_dy = cdef.min_height - cdef.height
                     dy = max(dy, min_dy)
@@ -361,21 +365,30 @@ class ComponentItem(QGraphicsItem):
         """Reposition port items to account for the current stretch amounts.
 
         Ports on the far side of a break line are shifted by the stretch delta.
-        For repeat mode, the far side is past the second break line.
+        For repeat mode, the far side is past the second break line. A
+        ``center`` port lying on a gap break line moves by half the delta
+        along that axis, so it stays in the middle of the stretched body.
         """
         cdef = self._def
         for port, port_def in zip(self._ports, cdef.ports):
             px = port_def.x
             py = port_def.y
+            center = port_def.stretch == "center"
 
             # Horizontal stretch
-            if cdef.stretch_v_pos is not None and px > cdef.stretch_v_pos:
+            if (center and cdef.stretch_v_pos is not None
+                    and abs(px - cdef.stretch_v_pos) < 0.5):
+                px += self._stretch_dx / 2
+            elif cdef.stretch_v_pos is not None and px > cdef.stretch_v_pos:
                 px += self._stretch_dx
             elif cdef.stretch_v_repeat is not None and px > cdef.stretch_v_repeat[1]:
                 px += self._stretch_dx
 
             # Vertical stretch
-            if cdef.stretch_h_pos is not None and py > cdef.stretch_h_pos:
+            if (center and cdef.stretch_h_pos is not None
+                    and abs(py - cdef.stretch_h_pos) < 0.5):
+                py += self._stretch_dy / 2
+            elif cdef.stretch_h_pos is not None and py > cdef.stretch_h_pos:
                 py += self._stretch_dy
             elif cdef.stretch_h_repeat is not None and py > cdef.stretch_h_repeat[1]:
                 py += self._stretch_dy

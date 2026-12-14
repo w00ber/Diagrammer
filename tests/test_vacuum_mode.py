@@ -38,7 +38,9 @@ def test_kinds_pick_the_wire_style_and_width(d):
     assert wires[w3].wire_style == "vacuum/gas"
     # The presentation's width, also between lead-less vessel ports.
     assert {wires[w].line_width for w in (w1, w2, w3)} == {2.0}
-    assert all(wires[w].corner_radius == 0 for w in (w1, w2, w3))
+    assert all(wires[w].corner_radius == 8 for w in (w1, w2, w3))
+    # The gas line is dark gray until the user restyles it.
+    assert wires[w3].line_color.name() == "#555555"
     assert d.warnings() == []
 
 
@@ -60,11 +62,26 @@ def test_square_corner_wire_leaves_the_lead_whole(d):
     d.add(J2 + "pumps/turbo_pump", at=(80, 0), anchor="inlet", id="TP")
     w = d.connect("V", "right", "TP", "inlet")
     tp = d._items["TP"]
-    assert d._items[w].corner_radius == 0
-    tp.refresh_lead_shortening()
+    assert tp._compute_lead_shortening() == {"inlet": 16}   # 8 pt corners
+    d._items[w].corner_radius = 0
     assert tp._compute_lead_shortening() == {}
-    d._items[w].corner_radius = 8
-    assert tp._compute_lead_shortening() == {"inlet": 16}
+
+
+@pytest.mark.parametrize("by, expect", [((40, 40), (40, 40)),
+                                        ((50, 10), (40, 0)),
+                                        ((70, 90), (80, 80))])
+def test_vessels_stretch_in_steps_with_centre_ports(d, by, expect):
+    d.add(J2 + "vessels/chamber", at=(0, 0), anchor="top", id="MC",
+          stretch=by)
+    mc = d._items["MC"]
+    assert (mc._stretch_dx, mc._stretch_dy) == expect
+    dx, dy = expect
+    pos = {p.port_name: (p.pos().x(), p.pos().y()) for p in mc._ports}
+    assert pos["top"] == (60 + dx / 2, 0)          # stays mid-dome
+    assert pos["bottom"] == (60 + dx / 2, 120 + dy)
+    assert pos["left3"] == (0, 60 + dy / 2)        # mid-wall rides the middle
+    assert pos["right3"] == (120 + dx, 60 + dy / 2)
+    assert pos["left1"] == (0, 20) and pos["right5"] == (120 + dx, 100 + dy)
 
 
 def test_twins_swap_inside_their_own_set(lib):

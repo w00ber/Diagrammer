@@ -47,12 +47,15 @@ Every diagram is drawn in a **mode** — what you are drawing, such as
 
 **Vacuum** draws pumping systems and gas manifolds with the JOETEK library
 (pumps, valves, gate valves, chambers, load lock, gas cylinders, MFC,
-gauges), at Paper (2 pt pipes) or Slides (3 pt pipes). Pipes have square
-corners. A pipe drawn from a pump, chamber or gauge starts as a **Pumping
-line**, one from a gas cylinder or MFC as a **Gas line**; running a gas line
+gauges), at Paper (2 pt pipes) or Slides (3 pt pipes). Pipes turn with
+rounded corners (8 pt radius). A pipe drawn from a pump, chamber or gauge starts as a **Pumping
+line**, one from a gas cylinder or MFC as a **Gas line** (dark gray; save
+your own look with **Save Style…**); running a gas line
 straight into a pumping port is drawn but flagged, since it needs a valve or
 an adapter. Chambers have no lead stubs: attach a pipe anywhere along the
 wall where the ports are (one every 20 pt, and the middle of each dome).
+Chambers, the load lock and the gas volume stretch both ways in 40 pt steps;
+the middle ports stay in the middle.
 
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
