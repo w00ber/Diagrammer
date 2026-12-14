@@ -98,6 +98,66 @@ def styled_values(scene, conn, key: str | None, style) -> dict:
     }
 
 
+#: Tolerance for comparing a wire's look with its style's.
+_TOL = 1e-3
+
+
+def matches_style(scene, conn, style) -> bool:
+    """Whether *conn* looks exactly as *style* would make it."""
+    want = styled_values(scene, conn, conn.wire_style, style)
+    return (abs(conn.line_width - want["line_width"]) <= _TOL
+            and QColor(conn.line_color).name() == want["line_color"].name()
+            and abs(conn.corner_radius - want["corner_radius"]) <= _TOL
+            and conn.routing_mode == want["routing_mode"]
+            and tuple(conn.dash) == want["dash"])
+
+
+def style_state(scene, conn) -> tuple[object | None, bool]:
+    """``(style, modified)``: the style *conn* carries (None when it has
+    none, or one this machine does not know), and whether the wire has
+    been changed since (the panel shows "Dashed*")."""
+    from diagrammer.modes.wire_styles import resolve
+    style = resolve(conn.wire_style, getattr(scene, "profile", None))
+    if style is None:
+        return None, False
+    return style, not matches_style(scene, conn, style)
+
+
+def style_from_wire(scene, conn, base, name: str):
+    """A :class:`WireStyle` capturing *conn*'s look, for Save Style….
+
+    Fields stay unset where the wire is what a style would give it anyway
+    (its leads' width, the default colour and radius), so the saved style
+    still follows the leads on other wires. A width off the leads is kept
+    as a multiple of them, so it carries across presentations."""
+    import dataclasses
+
+    from diagrammer.commands.connect_command import wire_width_for
+    from diagrammer.panels.settings_dialog import app_settings
+    from diagrammer.wirecheck.scene import expected_style
+
+    lead_w, lead_c = expected_style(scene, conn)
+    lead_w = lead_w or wire_width_for(conn.source_port, conn.target_port)
+    width = width_scale = None
+    if lead_w:
+        if abs(conn.line_width - lead_w) > _TOL:
+            width_scale = round(conn.line_width / lead_w, 4)
+    elif abs(conn.line_width - app_settings.default_line_width) > _TOL:
+        width = conn.line_width
+    color = QColor(conn.line_color).name()
+    default_c = (lead_c or QColor(app_settings.default_line_color).name()).lower()
+    radius = conn.corner_radius
+    routing = conn.routing_mode
+    scene_routing = getattr(scene, "default_routing_mode", None)
+    return dataclasses.replace(
+        base, id=base.id, name=name, width=width, width_scale=width_scale,
+        color=None if color.lower() == default_c else color.lower(),
+        corner_radius=(None if abs(radius - app_settings.default_corner_radius)
+                       <= _TOL else radius),
+        routing=routing if (base.routing or routing != scene_routing) else None,
+        dash=tuple(conn.dash))
+
+
 class ApplyWireStyleCommand(QUndoCommand):
     """Give wires a style preset (or several presets: one per wire)."""
 
@@ -136,6 +196,25 @@ def apply_wire_style(scene, conns, key: str) -> bool:
     return True
 
 
+def restyle_wires(scene, key: str, before, after, extra=(),
+                  text: str = "Save Wire Style") -> bool:
+    """After the style *key* changed from *before* to *after* (the user's
+    saved styles), re-style the wires of *scene* that still matched
+    *before*, and the wires in *extra*, as one undo step."""
+    if after is None:
+        return False
+    conns = [c for c in tagged_wires(scene, key)
+             if before is not None and matches_style(scene, c, before)]
+    conns += [c for c in extra if c not in conns]
+    if not conns:
+        return False
+    cmd = ApplyWireStyleCommand(scene, [(c, key, after) for c in conns], text)
+    if cmd.is_noop():
+        return False
+    scene.undo_stack.push(cmd)
+    return True
+
+
 def tagged_wires(scene, key: str) -> list:
     from diagrammer.items.connection_item import ConnectionItem
     return [i for i in scene.items()
@@ -156,12 +235,12 @@ def edit_document_styles(scene, profile, text: str = "Edit Wire Styles"
         | {k for k, _f in profile.wire_styles}
     assignments = []
     for key in sorted(keys):
-        if resolve(key, old) == resolve(key, profile):
+        before, style = resolve(key, old), resolve(key, profile)
+        if before == style or style is None:
             continue
-        style = resolve(key, profile)
-        if style is None:
-            continue
-        assignments += [(c, key, style) for c in tagged_wires(scene, key)]
+        # Wires changed by hand since they took the style keep their look.
+        assignments += [(c, key, style) for c in tagged_wires(scene, key)
+                        if before is None or matches_style(scene, c, before)]
     stack = scene.undo_stack
     stack.beginMacro(text)
     try:

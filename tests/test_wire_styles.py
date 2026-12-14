@@ -211,7 +211,7 @@ def test_editing_a_document_style_restyles_its_wires(d):
     from diagrammer.panels.settings_dialog import app_settings
     tagged = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
     custom = _conn(d, d.connect("A", "top", "B", "bottom", style="dashed"))
-    custom.wire_style = None                       # hand-edited earlier
+    custom.corner_radius = 9.0                     # hand-edited earlier
     prof = d.scene.profile
     st = resolve("circuits/dashed", prof)
     new = with_style_edit(prof, "circuits/dashed",
@@ -260,16 +260,147 @@ def test_summary_and_style_list(d):
 # The properties panel
 # --------------------------------------------------------------------------
 
-def test_a_hand_edit_makes_the_wire_custom(d):
+def test_a_hand_edit_marks_the_style_modified(d):
+    from diagrammer.commands.wire_style_command import (
+        apply_wire_style,
+        style_state,
+    )
     from diagrammer.panels.properties_panel import PropertiesPanel
     w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
+    assert style_state(d.scene, w)[1] is False
     panel = PropertiesPanel()
     panel._scene = d.scene
     panel._push_style(w, "line_width", w.line_width, 3.0)
-    assert w.wire_style is None and w.line_width == 3.0
-    d.undo_stack.undo()                            # one step
-    assert w.wire_style == "circuits/dashed" and w.line_width == 2.0
+    assert w.wire_style == "circuits/dashed" and w.line_width == 3.0
+    assert style_state(d.scene, w)[1] is True
+    # Picking the style again drops the change.
+    assert apply_wire_style(d.scene, [w], "circuits/dashed")
+    assert w.line_width == 2.0 and style_state(d.scene, w)[1] is False
     panel.deleteLater()
+
+
+def _panel_for(d, w):
+    from PySide6.QtWidgets import QApplication
+
+    from diagrammer.panels.properties_panel import PropertiesPanel
+    d.scene.clearSelection()
+    w.setSelected(True)
+    panel = PropertiesPanel()
+    panel.show()
+    panel.update_for_selection(d.scene)
+    QApplication.processEvents()
+    return panel
+
+
+def test_the_panel_shows_a_modified_style_with_a_star(d):
+    w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
+    panel = _panel_for(d, w)
+    ui = panel._style_ui
+    assert ui["combo"].currentText() == "Dashed"
+    assert not ui["note"].isVisible()
+    panel._push_wire_style(w, "line_color", __import__(
+        "PySide6.QtGui", fromlist=["QColor"]).QColor("#990000"))
+    assert ui["combo"].currentText() == "Dashed*"
+    assert ui["note"].isVisible() and "Not saved" in ui["note"].text()
+    # The Regularize note about the leads stays out of it.
+    assert not panel._wire_note.isVisible()
+    panel.hide()
+    panel.deleteLater()
+
+
+def _answer(monkeypatch, name="", yes=True):
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+    monkeypatch.setattr(QInputDialog, "getText",
+                        staticmethod(lambda *a, **k: (name, True)))
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(
+        lambda *a, **k: QMessageBox.StandardButton.Yes if yes
+        else QMessageBox.StandardButton.No))
+
+
+def test_save_style_as_a_new_one(d, monkeypatch, isolate_app_settings):
+    from PySide6.QtGui import QColor
+
+    from diagrammer.commands.wire_style_command import style_state
+    w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
+    panel = _panel_for(d, w)
+    panel._push_wire_style(w, "line_color", QColor("#990000"))
+    panel._push_wire_style(w, "line_width", 3.0)
+    _answer(monkeypatch, "Red bias")
+    panel._save_style(w)
+    assert w.wire_style == "circuits/red_bias"
+    assert style_state(d.scene, w) [1] is False
+    st = resolve("circuits/red_bias", d.scene.profile)
+    assert (st.color, st.width_scale, st.dash) == ("#990000", 1.5, (3, 2))
+    # Saved in the settings, offered to every diagram.
+    assert "circuits/red_bias" in isolate_app_settings.user_wire_styles
+    assert "circuits/red_bias" in [k for k, _s in styles_for("circuits", SLIDES)]
+    # The shipped Dashed is untouched.
+    assert resolve("circuits/dashed", d.scene.profile).color is None
+    panel.hide()
+    panel.deleteLater()
+
+
+def test_saving_under_its_own_name_updates_the_style_and_its_wires(
+        d, monkeypatch):
+    from PySide6.QtGui import QColor
+    w = _conn(d, d.connect("A", "bottom", "B", "top", style="dashed"))
+    other = _conn(d, d.connect("A", "top", "B", "bottom", style="dashed"))
+    panel = _panel_for(d, w)
+    panel._push_wire_style(w, "line_color", QColor("#0000aa"))
+    _answer(monkeypatch, "Dashed")
+    panel._save_style(w)
+    assert resolve("circuits/dashed", d.scene.profile).color == "#0000aa"
+    assert other.line_color.name() == "#0000aa"       # it followed
+    d.undo_stack.undo()                               # the re-style
+    assert other.line_color.name() != "#0000aa"
+    panel.hide()
+    panel.deleteLater()
+
+
+def test_delete_style_and_reset_to_factory(d, monkeypatch, isolate_app_settings):
+    from diagrammer.panels.settings_dialog import SettingsDialog
+    w = _conn(d, d.connect("A", "bottom", "B", "top", style="dotted"))
+    panel = _panel_for(d, w)
+    assert panel._style_ui["delete"].isEnabled()
+    _answer(monkeypatch)
+    panel._delete_style(w)
+    assert "circuits/dotted" not in dict(styles_for("circuits", PAPER))
+    assert w.dash == (0, 2.5)                         # keeps its look
+    assert isolate_app_settings.user_wire_styles == {"circuits/dotted": None}
+    dlg = SettingsDialog(isolate_app_settings)
+    assert dlg._wire_styles_reset.isEnabled()
+    dlg._reset_wire_styles()
+    assert isolate_app_settings.user_wire_styles == {}
+    assert "circuits/dotted" in dict(styles_for("circuits", PAPER))
+    dlg.deleteLater()
+    panel.hide()
+    panel.deleteLater()
+
+
+def test_the_default_style_cannot_be_deleted(d):
+    w = _conn(d, d.connect("A", "bottom", "B", "top"))
+    panel = _panel_for(d, w)
+    assert not panel._style_ui["delete"].isEnabled()
+    panel.hide()
+    panel.deleteLater()
+
+
+def test_right_click_wire_style_menu(d):
+    from PySide6.QtWidgets import QMenu
+
+    from diagrammer.canvas.view import DiagramView
+    w = _conn(d, d.connect("A", "bottom", "B", "top"))
+    view = DiagramView(d.scene)
+    menu = QMenu()
+    view._add_wire_style_menu(menu, w)
+    (sub,) = [m for m in menu.findChildren(QMenu) if m.title() == "Wire Style"]
+    names = [a.text() for a in sub.actions()]
+    assert names[:2] == ["Solid", "Dashed"]
+    assert sub.actions()[0].isChecked()
+    sub.actions()[4].trigger()                         # Dotted
+    assert w.wire_style == "circuits/dotted" and w.dash == (0, 2.5)
+    menu.deleteLater()
+    view.deleteLater()
 
 
 def test_the_panel_offers_the_wires_mode(d):

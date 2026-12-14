@@ -114,7 +114,11 @@ draws the wire solid).
 **Resolving a key**, most specific last: the mode's style; the
 presentation's override of it (`presentations.<p>.wire_styles.<id>`), for
 the document's presentation or, for another mode's wire, the matching one;
-the document's own edit (Routing ▸ Wire Styles…), saved in its profile:
+the user's saved styles (Properties ▸ Save Style… / Delete Style…, kept in
+`~/.diagrammer/settings.json` as `user_wire_styles`: `{key: {fields}}`
+changes or adds a style, `{key: null}` deletes a shipped one; Settings ▸
+Line Styles resets them); the document's own edit (Routing ▸ Wire
+Styles…), saved in its profile:
 
 ```json
 "profile": {"mode": "circuits", "presentation": "paper",
@@ -140,9 +144,13 @@ the wire `style_deliberate`, so the wiring checks do not flag it.
 
 **New wires** are tagged with the context mode's `default` style (else its
 first) and take whatever it sets. **Editing** a style for the document
-re-applies it to every wire carrying its key, with the profile change, as
-one undo step. A hand edit of width, colour, corners or pattern drops the
-key ("Custom"), so the wire keeps its look from then on.
+re-applies it to every wire carrying its key that still matched the old
+version, with the profile change, as one undo step; Save Style… does the
+same for the user's styles. A hand edit of width, colour, corners or
+pattern keeps the key, and the wire is then **modified**
+(`wire_style_command.style_state`): the panel shows "Dashed\*" and offers
+Save Style…, and later style edits leave the wire alone. A key this
+machine cannot resolve shows as Custom.
 
 **Dashes** are visible dash/gap lengths in wire widths, drawn round-capped:
 Qt measures a pattern in pen widths and a round cap adds half a width at

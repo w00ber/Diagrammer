@@ -2158,6 +2158,54 @@ class DiagramView(QGraphicsView):
 
         act.triggered.connect(swap)
 
+    def _add_wire_style_menu(self, menu, conn) -> None:
+        """Right-click a wire ▸ Wire Style ▸ <style>: for the wire, or for
+        every selected wire when it is one of them (modes phase 2)."""
+        from PySide6.QtGui import QActionGroup
+
+        from diagrammer.commands.wire_style_command import (
+            style_state,
+            styles_offered,
+        )
+        scene = self._diagram_scene
+        targets = [conn]
+        if conn.isSelected():
+            targets = [i for i in scene.selectedItems()
+                       if isinstance(i, ConnectionItem)] or [conn]
+        try:
+            offered = styles_offered(scene, conn)
+            _st, modified = style_state(scene, conn)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("wire styles unavailable")
+            return
+        if not offered:
+            return
+        sub = menu.addMenu("Wire Style")
+        grp = QActionGroup(sub)
+        modes = {k.split("/")[0] for k, _s in offered}
+        for key, st in offered:
+            label = st.name if len(modes) < 2 else f"{st.name} ({key.split('/')[0]})"
+            if key == conn.wire_style and modified:
+                label += "*"
+            act = sub.addAction(label)
+            act.setCheckable(True)
+            act.setChecked(key == conn.wire_style)
+            grp.addAction(act)
+            act.triggered.connect(
+                lambda _c=False, k=key, ts=list(targets):
+                self._apply_wire_style_from_menu(ts, k))
+
+    def _apply_wire_style_from_menu(self, conns, key) -> None:
+        from PySide6.QtCore import QTimer
+
+        from diagrammer.commands.wire_style_command import apply_wire_style
+        if apply_wire_style(self._diagram_scene, conns, key):
+            win = self.window()
+            refresh = getattr(win, "_properties_panel_refresh", None)
+            if refresh is not None:
+                QTimer.singleShot(0, win, refresh)
+
     def contextMenuEvent(self, event) -> None:
         from PySide6.QtWidgets import QMenu
         from diagrammer.items.shape_item import LineItem, ShapeItem
@@ -2294,6 +2342,7 @@ class DiagramView(QGraphicsView):
                 add_arrow_act.triggered.connect(
                     lambda _c=False, cn=item, p=QPointF(scene_pos):
                     cn.add_arrow_at(p))
+            self._add_wire_style_menu(menu, item)
             adopt_act = menu.addAction("Use as Default Style")
             adopt_act.triggered.connect(lambda: self._adopt_connection_style(item))
         elif isinstance(item, (ShapeItem, LineItem)):

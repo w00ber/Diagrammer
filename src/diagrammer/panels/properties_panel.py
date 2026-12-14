@@ -67,31 +67,19 @@ class PropertiesPanel(QDockWidget):
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
         )
 
-    #: Hand-editing one of these on a wire makes it "Custom": it drops its
-    #: wire-style key, so a later document edit of that style leaves it be.
-    _STYLE_LOOK_PROPS = ("line_width", "line_color", "corner_radius", "dash")
-
     def _push_style(self, item, prop: str, old_val, new_val) -> None:
         """Push an undoable style change onto the scene's undo stack."""
         if old_val == new_val:
             return
         from diagrammer.commands.style_command import ChangeStyleCommand
         if self._scene and hasattr(self._scene, 'undo_stack'):
-            stack = self._scene.undo_stack
-            key = getattr(item, 'wire_style', None)
-            if key and prop in self._STYLE_LOOK_PROPS:
-                stack.beginMacro(f"Change {prop}")
-                try:
-                    stack.push(ChangeStyleCommand(item, prop, old_val, new_val))
-                    stack.push(ChangeStyleCommand(item, 'wire_style', key, None))
-                finally:
-                    stack.endMacro()
-                return
-            stack.push(ChangeStyleCommand(item, prop, old_val, new_val))
+            self._scene.undo_stack.push(
+                ChangeStyleCommand(item, prop, old_val, new_val))
         else:
             # Fallback: direct mutation
             setattr(item, prop, new_val)
             item.update()
+        self._refresh_style_state()
 
     def update_for_selection(self, scene) -> None:
         from diagrammer.items.annotation_item import AnnotationItem
@@ -147,6 +135,7 @@ class PropertiesPanel(QDockWidget):
         # removeRow deleted them; never touch the C++-dead wrappers.
         self._wire_note = None
         self._wire_match_btn = None
+        self._style_ui = {}
 
     def _live_refresh(self) -> None:
         """Periodically update read-only fields to reflect transforms."""
@@ -173,7 +162,9 @@ class PropertiesPanel(QDockWidget):
 
     def _build_connection_form(self, item) -> None:
         self._form.addRow(QLabel("<b>Connection</b>"))
-        self._add_wire_style_rows([item])
+        group = self._add_wire_style_rows([item])
+
+        self._add_line_row(group, [item])
 
         width_spin = QDoubleSpinBox()
         width_spin.setRange(0.5, 20.0)
@@ -183,7 +174,7 @@ class PropertiesPanel(QDockWidget):
         width_spin.valueChanged.connect(
             lambda v, it=item: self._push_wire_style(it, 'line_width', v)
         )
-        self._form.addRow("Width:", width_spin)
+        group.addRow("Width:", width_spin)
 
         radius_spin = QDoubleSpinBox()
         radius_spin.setRange(0.0, 50.0)
@@ -193,26 +184,13 @@ class PropertiesPanel(QDockWidget):
         radius_spin.valueChanged.connect(
             lambda v, it=item: self._push_style(it, 'corner_radius', it.corner_radius, v)
         )
-        self._form.addRow("Corner radius:", radius_spin)
+        group.addRow("Corner radius:", radius_spin)
 
         color_btn = self._make_color_button(
             item.line_color,
             lambda c, it=item: self._push_wire_style(it, 'line_color', c),
         )
-        self._form.addRow("Color:", color_btn)
-
-        # Regularize Wiring (#47): say when this wire differs from its leads.
-        self._wire_note = QLabel()
-        self._wire_note.setWordWrap(True)
-        self._wire_note.setStyleSheet("color: #b8860b;")
-        self._wire_match_btn = QPushButton("Match Leads")
-        self._wire_match_btn.setToolTip(
-            "Give this wire the width and colour of the leads it connects")
-        self._wire_match_btn.clicked.connect(
-            lambda checked=False, it=item, w=width_spin: self._match_leads(it, w))
-        self._form.addRow(self._wire_note)
-        self._form.addRow("", self._wire_match_btn)
-        self._refresh_wire_note(item)
+        group.addRow("Color:", color_btn)
 
         # Routing mode
         from diagrammer.items.connection_item import ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT
@@ -222,7 +200,44 @@ class PropertiesPanel(QDockWidget):
         mode_combo.currentTextChanged.connect(
             lambda v, it=item: self._push_style(it, 'routing_mode', it.routing_mode, v)
         )
-        self._form.addRow("Routing:", mode_combo)
+        group.addRow("Routing:", mode_combo)
+
+        # Regularize Wiring (#47): say when this wire differs from its
+        # leads. A wire with a style says it with "Name*" instead.
+        self._wire_note = QLabel()
+        self._wire_note.setWordWrap(True)
+        self._wire_note.setStyleSheet("color: #b8860b;")
+        self._wire_match_btn = QPushButton("Match Leads")
+        self._wire_match_btn.setToolTip(
+            "Give this wire the width and colour of the leads it connects")
+        self._wire_match_btn.clicked.connect(
+            lambda checked=False, it=item, w=width_spin: self._match_leads(it, w))
+        group.addRow(self._wire_note)
+        group.addRow("", self._wire_match_btn)
+        self._refresh_wire_note(item)
+
+        # "* Style modified. Not saved", Save Style…, Delete Style…
+        ui = self._style_ui
+        ui["note"] = QLabel("* Style modified. Not saved.")
+        ui["note"].setStyleSheet("color: #b8860b;")
+        ui["save"] = QPushButton("Save Style…")
+        ui["save"].setToolTip(
+            "Save this wire's look as a wire style (keep the name to update "
+            "the style, or give a new one). Saved styles are offered in "
+            "every diagram; Settings ▸ Line Styles resets them.")
+        ui["save"].clicked.connect(
+            lambda _c=False, it=item: self._save_style(it))
+        ui["delete"] = QPushButton("Delete Style…")
+        ui["delete"].setToolTip("Remove this style from the list. Wires that "
+                                "use it keep how they look.")
+        ui["delete"].clicked.connect(
+            lambda _c=False, it=item: self._delete_style(it))
+        buttons = QHBoxLayout()
+        buttons.addWidget(ui["save"])
+        buttons.addWidget(ui["delete"])
+        group.addRow(ui["note"])
+        group.addRow(buttons)
+        self._refresh_style_state()
 
         # Direction arrows (placed with Ctrl+Alt+click on the wire)
         arrows = item.arrows
@@ -246,59 +261,124 @@ class PropertiesPanel(QDockWidget):
 
     # -- Wire styles (modes phase 2) --
 
-    def _add_wire_style_rows(self, conns: list) -> None:
-        """"Style" (the presets the wires' mode offers) and "Line" (the
-        pattern alone). A style applies all it sets; a pattern, like any
-        hand edit of the look, makes the wire Custom."""
+    def _add_wire_style_rows(self, conns: list) -> QFormLayout:
+        """The "Style" picker, and an outlined, indented box under it for
+        the settings that belong to the style; returns the box's form, for
+        the caller's rows. A wire changed since it took its style shows
+        "Name*"; picking the style again drops the changes."""
+        from PySide6.QtWidgets import QGroupBox
+        self._style_ui = {"conns": list(conns)}
+        combo = QComboBox()
+        combo.setToolTip(
+            "The wire styles of the mode this wire starts in. A * means the "
+            "wire was changed since; pick the style again to undo that.")
+        combo.activated.connect(
+            lambda i, cb=combo, cs=list(conns): self._apply_wire_style(
+                cs, cb.itemData(i)))
+        self._style_ui["combo"] = combo
+        self._form.addRow("Style:", combo)
+
+        box = QGroupBox()
+        form = QFormLayout(box)
+        form.setContentsMargins(14, 8, 8, 8)
+        row = QHBoxLayout()
+        row.setContentsMargins(12, 0, 0, 0)        # indent under "Style"
+        row.addWidget(box)
+        self._form.addRow(row)
+        return form
+
+    def _offered_styles(self, conns: list) -> list:
         from diagrammer.commands.wire_style_command import styles_offered
-        from diagrammer.modes.wire_styles import DASH_PATTERNS, pattern_name
-        if self._scene is None:
-            return
+        offered: list = []
         try:
-            offered: list = []
             for c in conns:
                 for key, st in styles_offered(self._scene, c):
                     if all(k != key for k, _s in offered):
                         offered.append((key, st))
         except Exception:  # a broken user manifest: no picker, no crash
             logger.exception("wire styles unavailable")
-            offered = []
-        keys = {c.wire_style for c in conns}
-        modes = {k.split("/")[0] for k, _s in offered}
+        return offered
 
-        style_combo = QComboBox()
-        style_combo.setToolTip(
-            "The wire styles of the mode this wire starts in. Edit them "
-            "for this document under Routing ▸ Wire Styles…")
+    def _refresh_style_state(self) -> None:
+        """Bring the Style picker and the modified note up to date with
+        the wires (after any edit, without rebuilding the form)."""
+        ui = getattr(self, "_style_ui", None)
+        if not ui or self._scene is None or "combo" not in ui:
+            return
+        from diagrammer.commands.wire_style_command import style_state
+        conns = ui["conns"]
+        combo = ui["combo"]
+        offered = self._offered_styles(conns)
+        modes = {k.split("/")[0] for k, _s in offered}
+        keys = {c.wire_style for c in conns}
+        current = next(iter(keys)) if len(keys) == 1 else None
+        modified = False
+        known = False
+        try:
+            for c in conns:
+                st, mod = style_state(self._scene, c)
+                known = known or st is not None
+                modified = modified or mod
+        except Exception:
+            logger.exception("wire style state unavailable")
+        combo.blockSignals(True)
+        combo.clear()
         for key, st in offered:
             label = st.name if len(modes) < 2 else f"{st.name} ({key.split('/')[0]})"
-            style_combo.addItem(label, key)
-        current = next(iter(keys)) if len(keys) == 1 else None
-        idx = style_combo.findData(current) if current else -1
+            if key == current and modified:
+                label += "*"
+            combo.addItem(label, key)
+        idx = combo.findData(current) if current else -1
         if idx < 0:
-            style_combo.addItem("Custom" if len(keys) == 1 else "Mixed", None)
-            idx = style_combo.count() - 1
-        style_combo.setCurrentIndex(idx)
-        style_combo.activated.connect(
-            lambda i, cb=style_combo, cs=list(conns): self._apply_wire_style(
-                cs, cb.itemData(i)))
-        self._form.addRow("Style:", style_combo)
+            combo.addItem("Custom" if len(keys) == 1 else "Mixed", None)
+            idx = combo.count() - 1
+        combo.setCurrentIndex(idx)
+        combo.blockSignals(False)
+        line = ui.get("line")
+        if line is not None:
+            from diagrammer.modes.wire_styles import pattern_name
+            dashes = {tuple(c.dash) for c in conns}
+            name = pattern_name(next(iter(dashes))) if len(dashes) == 1 else None
+            line.blockSignals(True)
+            extra = line.findData("custom")
+            if extra >= 0:
+                line.removeItem(extra)
+            if name is None:
+                line.addItem("Custom" if len(dashes) == 1 else "Mixed", "custom")
+                line.setCurrentIndex(line.count() - 1)
+            else:
+                line.setCurrentText(name)
+            line.blockSignals(False)
+        if "note" in ui:
+            single = len(conns) == 1
+            ui["note"].setVisible(single and modified)
+            ui["save"].setVisible(single)
+            ui["delete"].setVisible(single)
+            st = None
+            if single and known:
+                st, _m = style_state(self._scene, conns[0])
+            ui["delete"].setEnabled(st is not None and not st.default)
+            ui["delete"].setToolTip(
+                "The mode's default style can't be deleted."
+                if st is not None and st.default else
+                "Remove this style from the list. Wires that use it keep "
+                "how they look.")
+        if len(conns) == 1:
+            self._refresh_wire_note(conns[0])
 
+    def _add_line_row(self, form: QFormLayout, conns: list) -> None:
+        """"Line": the pattern alone (a hand edit, so the style gets a *)."""
+        from diagrammer.modes.wire_styles import DASH_PATTERNS
         line_combo = QComboBox()
         for name, dash in DASH_PATTERNS:
             line_combo.addItem(name, dash)
-        dashes = {tuple(c.dash) for c in conns}
-        name = pattern_name(next(iter(dashes))) if len(dashes) == 1 else None
-        if name is None:
-            line_combo.addItem("Custom" if len(dashes) == 1 else "Mixed", None)
-            line_combo.setCurrentIndex(line_combo.count() - 1)
-        else:
-            line_combo.setCurrentText(name)
         line_combo.setToolTip("Line pattern. Dashes are drawn with round caps.")
         line_combo.activated.connect(
             lambda i, cb=line_combo, cs=list(conns): self._set_wire_dash(
                 cs, cb.itemData(i)))
-        self._form.addRow("Line:", line_combo)
+        self._style_ui["line"] = line_combo
+        form.addRow("Line:", line_combo)
+        self._refresh_style_state()
 
     def _apply_wire_style(self, conns: list, key) -> None:
         if not key or self._scene is None:
@@ -308,7 +388,7 @@ class PropertiesPanel(QDockWidget):
             self._refresh_later()
 
     def _set_wire_dash(self, conns: list, dash) -> None:
-        if dash is None or self._scene is None:
+        if dash is None or dash == "custom" or self._scene is None:
             return
         dash = tuple(dash)
         todo = [c for c in conns if tuple(c.dash) != dash]
@@ -321,6 +401,88 @@ class PropertiesPanel(QDockWidget):
                 self._push_style(c, 'dash', c.dash, dash)
         finally:
             stack.endMacro()
+        self._refresh_later()
+
+    def _save_style(self, conn) -> None:
+        """Save Style…: this wire's look as a named style of its mode."""
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+        from diagrammer.commands.wire_style_command import (
+            context_mode_for,
+            restyle_wires,
+            style_from_wire,
+            style_state,
+        )
+        from diagrammer.modes import WireStyle
+        from diagrammer.modes.wire_styles import (
+            new_style_id,
+            resolve,
+            save_user_style,
+            saved_styles,
+            set_user_styles,
+            split_key,
+            style_key,
+        )
+        from diagrammer.panels.settings_dialog import app_settings
+        scene = self._scene
+        profile = getattr(scene, "profile", None)
+        style, _mod = style_state(scene, conn)
+        parts = split_key(conn.wire_style) if style is not None else None
+        mode_id = parts[0] if parts else context_mode_for(
+            scene, conn.source_port, conn.target_port)
+        name, ok = QInputDialog.getText(
+            self, "Save Wire Style", "Style name:",
+            text=style.name if style is not None else "")
+        name = name.strip()
+        if not ok or not name:
+            return
+        same = [(k, s) for k, s in saved_styles(mode_id, profile)
+                if s.name.casefold() == name.casefold()]
+        if same:
+            key = same[0][0]
+            if key != conn.wire_style and QMessageBox.question(
+                    self, "Save Wire Style",
+                    f"There is already a style called \u201c{same[0][1].name}"
+                    "\u201d. Replace it with this wire's look?"
+            ) != QMessageBox.StandardButton.Yes:
+                return
+        else:
+            key = style_key(mode_id, new_style_id(mode_id, name, profile))
+        before = resolve(key, profile)
+        base = before or WireStyle(id=split_key(key)[1], name=name)
+        new = style_from_wire(scene, conn, base, name)
+        user = save_user_style(key, new, profile)
+        app_settings.user_wire_styles = user
+        set_user_styles(user)
+        app_settings.save()
+        restyle_wires(scene, key, before, resolve(key, profile), extra=[conn])
+        self._refresh_later()
+
+    def _delete_style(self, conn) -> None:
+        """Delete Style…: drop the wire's style from its mode's list."""
+        from PySide6.QtWidgets import QMessageBox
+
+        from diagrammer.commands.wire_style_command import style_state
+        from diagrammer.modes.wire_styles import (
+            delete_user_style,
+            set_user_styles,
+        )
+        from diagrammer.panels.settings_dialog import app_settings
+        style, _mod = style_state(self._scene, conn)
+        if style is None or style.default:
+            return
+        if QMessageBox.question(
+                self, "Delete Wire Style",
+                f"Delete the wire style \u201c{style.name}\u201d? Wires that "
+                "use it keep how they look. Settings \u25b8 Line Styles can "
+                "bring back shipped styles."
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        user = delete_user_style(conn.wire_style,
+                                 getattr(self._scene, "profile", None))
+        app_settings.user_wire_styles = user
+        set_user_styles(user)
+        app_settings.save()
         self._refresh_later()
 
     def _refresh_later(self) -> None:
@@ -381,6 +543,13 @@ class PropertiesPanel(QDockWidget):
         from diagrammer.panels.settings_dialog import app_settings
         text = ""
         disagree = ""
+        styled = False
+        if self._scene is not None:
+            from diagrammer.commands.wire_style_command import style_state
+            try:
+                styled = style_state(self._scene, item)[0] is not None
+            except Exception:
+                styled = False
         if app_settings.regularize_wiring and self._scene is not None:
             from diagrammer.wirecheck import WIDTH_TOL, colors_match
             from diagrammer.wirecheck.scene import lead_values
@@ -398,7 +567,7 @@ class PropertiesPanel(QDockWidget):
             if want_c is not None and not colors_match(item.line_color.name(),
                                                        want_c):
                 parts.append(want_c)
-            if parts:
+            if parts and not styled:   # a styled wire shows "Name*"
                 text = (f"\u26a0 The leads here are {' / '.join(parts)}. "
                         + ("Kept as set on purpose, so the wiring check "
                            "will not flag it."
@@ -999,7 +1168,8 @@ class PropertiesPanel(QDockWidget):
         conns = [i for i in items if isinstance(i, ConnectionItem)]
         if conns:
             self._form.addRow(QLabel(f"{len(conns)} connection(s)"))
-            self._add_wire_style_rows(conns)
+            group = self._add_wire_style_rows(conns)
+            self._add_line_row(group, conns)
 
             width_spin = QDoubleSpinBox()
             width_spin.setRange(0.5, 20.0)
@@ -1014,7 +1184,7 @@ class PropertiesPanel(QDockWidget):
                 if self._scene and hasattr(self._scene, 'undo_stack'):
                     self._scene.undo_stack.endMacro()
             width_spin.valueChanged.connect(set_all_width)
-            self._form.addRow("Width:", width_spin)
+            group.addRow("Width:", width_spin)
 
             radius_spin = QDoubleSpinBox()
             radius_spin.setRange(0.0, 50.0)
@@ -1029,13 +1199,13 @@ class PropertiesPanel(QDockWidget):
                 if self._scene and hasattr(self._scene, 'undo_stack'):
                     self._scene.undo_stack.endMacro()
             radius_spin.valueChanged.connect(set_all_radius)
-            self._form.addRow("Corner radius:", radius_spin)
+            group.addRow("Corner radius:", radius_spin)
 
             color_btn = self._make_color_button(
                 conns[0].line_color,
                 lambda c: self._set_all_color(conns, c),
             )
-            self._form.addRow("Color:", color_btn)
+            group.addRow("Color:", color_btn)
 
         # Annotations
         annots = [i for i in items if isinstance(i, AnnotationItem)]
