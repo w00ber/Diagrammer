@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 120 100">
+  <!-- Amplifier with its "G" as a label (labels layer), so the letter stays
+       readable under rotation/flip. Replaces the baked-in G of AMPG1a and the
+       separate vertical AMPGrot1a. Slots from tools/gen_labels.py. -->
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #000;
+        stroke-linecap: butt;
+        stroke-linejoin: round;
+        stroke-width: 2px;
+      }
+
+      .st1 {
+        fill: #c66;
+      }
+    </style>
+  </defs>
+  <g id="ports">
+    <circle id="port:2" class="st1" cx="120" cy="50" r="3"/>
+    <circle id="port:1" class="st1" cy="50" r="3"/>
+  </g>
+  <g id="artwork">
+    <polygon class="st0" points="103.3 50 17.8 4.5 17.8 95.5 103.3 50"/>
+  </g>
+  <g id="leads">
+    <line class="st0" y1="50" x2="17.8" y2="50"/>
+    <line class="st0" x1="101.9" y1="50" x2="120" y2="50"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="45.8" y="50" data-dir="center" font-size="32">G</text>
+    <text id="label:value" x="60" y="100.4" data-dir="down" font-size="10">20 dB</text>
+  </g>
+</svg>

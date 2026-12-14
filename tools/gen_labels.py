@@ -72,11 +72,17 @@ LABEL_FONT: dict[str, str | None] = {lib: s.font for lib, s in _LABELS.items()}
 PORT_SIZES: dict[str, tuple[float, float]] = {
     lib: s.port_sizes for lib, s in _LABELS.items() if s.port_sizes}
 
+#: Size of the "G" on an "amp" placement: the letter fills the triangle as
+#: the baked-in G of AMPG1a did. Same in both twins (same geometry).
+AMP_SIZE = 32.0
+
 #: (file-name pattern, name default, value default or None for no value slot
 #: [, placement]). "inside" centres ``name`` in the body, for empty boxes.
 #: "port" is the port pentagon (a box with its point at the bottom): ``name``
 #: is centred on the pentagon's centroid, ``value`` sits outside beside it,
-#: level with the name; sizes from ``PORT_SIZES``.
+#: level with the name; sizes from ``PORT_SIZES``. "amp" is a right-pointing
+#: amplifier triangle: ``name`` (its G) is centred on the triangle's centroid
+#: at ``AMP_SIZE``, ``value`` keeps its normal place below.
 #: First match wins. Patterns match the file stem, case-sensitively.
 #: A part matching nothing gets no slots.
 TABLE: list[tuple] = [
@@ -99,6 +105,7 @@ TABLE: list[tuple] = [
     (r"^terminal_", "IN", None),
     # µwave
     (r"^AMPG_(HEMT|TWPA)", "", "G = 20 dB"),  # lettering is baked in
+    (r"^AMPG1$", "G", "20 dB", "amp"),       # the G is a label, not lettering
     (r"^AMP", "AMP", "G = 20 dB"),
     (r"^JPA", "", None),                    # lettering is baked in
     (r"^90degHYBRID", "90° hybrid", None),
@@ -263,6 +270,14 @@ def slots_for(path: Path) -> str | None:
             slots.append(("value", vx, cy, side, value))
             if lib:
                 sizes["value"] = PORT_SIZES[lib][1]
+    elif placement == "amp":
+        # Centroid of a right-pointing triangle: a third of the way from its
+        # vertical back edge to the tip, level with the tip.
+        from PySide6.QtSvg import QSvgRenderer
+        art = QSvgRenderer(str(path)).boundsOnElement("artwork")
+        slots[0] = ("name", art.left() + art.width() / 3, art.center().y(),
+                    "center", name)
+        sizes["name"] = AMP_SIZE
     # A stretchable part's labels ride the middle of the stretched body.
     attrs = ' data-stretch="center"' if stretches else ""
     if lib and LABEL_FONT.get(lib):
