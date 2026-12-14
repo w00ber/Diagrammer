@@ -47,6 +47,9 @@ class LibraryPanel(QDockWidget):
     """Dock widget showing the component library with search, grouped views, and reorderable categories."""
 
     table_view_requested = Signal(str)  # emits category path
+    # A category header's table button: open that table, or close it if it
+    # is the tab in front. MainWindow decides which, knowing the tabs.
+    table_toggle_requested = Signal(str)
     # The user picked a mode, presentation or borrowed library in the
     # panel's profile menu: the DocumentProfile the active document should
     # have. MainWindow applies it (as an undo step, converting parts when
@@ -136,9 +139,15 @@ class LibraryPanel(QDockWidget):
             "QPushButton { border: 1px solid #999; border-radius: 3px; "
             "padding: 2px 8px; font-size: 11px; }"
             "QPushButton:hover { background: #e0e0e0; }"
+            "QPushButton:checked { background: #cfe0f3; }"
         )
-        table_all_btn.clicked.connect(lambda: self.open_library_table("__all__"))
+        table_all_btn.setCheckable(True)
+        table_all_btn.setToolTip("Show every library as a table; "
+                                 "click again to go back to the diagram")
+        table_all_btn.clicked.connect(
+            lambda: self.toggle_library_table("__all__"))
         toggle_row.addWidget(table_all_btn)
+        self._table_all_btn = table_all_btn
 
         self._view_group.idClicked.connect(
             lambda idx: self._set_view_mode("tree" if idx == 0 else "grid")
@@ -460,6 +469,23 @@ class LibraryPanel(QDockWidget):
     def open_library_table(self, category: str) -> None:
         """Request the main window to open a library table tab for *category*."""
         self.table_view_requested.emit(category)
+
+    def toggle_library_table(self, category: str) -> None:
+        """Ask the main window to show or hide *category*'s table tab."""
+        self.table_toggle_requested.emit(category)
+
+    def set_shown_table(self, category: str | None) -> None:
+        """Light the table button of the category whose table is the tab in
+        front (None: a diagram is in front, so none is lit)."""
+        self._shown_table = category
+        all_btn = getattr(self, "_table_all_btn", None)
+        if all_btn is not None:
+            all_btn.setChecked(category == "__all__")
+        grid = getattr(self, "_grid", None)
+        if grid is None:
+            return
+        for section in grid.findChildren(_CategorySection):
+            section.set_table_shown(section._category == category)
 
 
 # =========================================================================
@@ -900,10 +926,14 @@ class _CategorySection(QWidget):
         # Table view button
         table_btn = QToolButton()
         table_btn.setText("\u2637")  # trigram for heaven (grid-like icon)
-        table_btn.setToolTip("View as Table")
+        table_btn.setToolTip("View as Table (click again to hide it)")
         table_btn.setFixedSize(18, 18)
-        table_btn.clicked.connect(lambda: panel.open_library_table(category))
+        table_btn.setCheckable(True)
+        table_btn.setChecked(getattr(panel, "_shown_table", None) == category)
+        # clicked, not toggled: set_table_shown must not echo back.
+        table_btn.clicked.connect(lambda: panel.toggle_library_table(category))
         header_layout.addWidget(table_btn)
+        self._table_btn = table_btn
 
         # Reorder buttons
         up_btn = QToolButton()
@@ -940,10 +970,16 @@ class _CategorySection(QWidget):
                           else ("#f0f0f0", "#000000", "#cccccc"))
         self._header.setStyleSheet(f"background: {bg}; border-radius: 3px;")
         self._label.setStyleSheet(f"color: {fg}; background: transparent;")
+        lit = "#4a6a8a" if dark else "#cfe0f3"
         for btn in self._header_buttons:
             btn.setStyleSheet(
                 f"QToolButton {{ border: 1px solid {border}; color: {fg};"
-                f" font-size: 10px; }}")
+                f" font-size: 10px; }}"
+                f" QToolButton:checked {{ background: {lit}; }}")
+
+    def set_table_shown(self, shown: bool) -> None:
+        """Show the table button pressed while this category's table is up."""
+        self._table_btn.setChecked(shown)
 
     def _toggle_collapse(self) -> None:
         self._collapsed = not self._collapsed

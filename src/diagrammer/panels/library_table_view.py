@@ -131,6 +131,28 @@ class LibraryTableView(QGraphicsView):
         # Set by the main window so the component context menu can toggle
         # favorites; None leaves the menu read-only-but-openable.
         self._library_panel = None
+        # Set by the main window: called with the ComponentDef of a
+        # double-clicked cell, to carry it back to a diagram for placing.
+        self._place_handler = None
+
+    def set_place_handler(self, handler) -> None:
+        """Have a double-clicked part handed to *handler* for placement."""
+        self._place_handler = handler
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: ANN001
+        if (event.button() == Qt.MouseButton.LeftButton
+                and not self._zoom_window_mode
+                and self._place_handler is not None):
+            comp_def = self._comp_def_at(event.position().toPoint())
+            if comp_def is not None:
+                event.accept()
+                # Deferred: the handler switches tabs, which hides this view
+                # while Qt is still delivering its double-click.
+                from PySide6.QtCore import QTimer
+                handler = self._place_handler
+                QTimer.singleShot(0, self, lambda: handler(comp_def))
+                return
+        super().mouseDoubleClickEvent(event)
 
     def set_library_panel(self, panel) -> None:
         """Give the view the library panel its context menu acts through."""
@@ -332,48 +354,6 @@ class LibraryTableView(QGraphicsView):
             event.accept()
             return
         super().keyPressEvent(event)
-
-    def mousePressEvent(self, event) -> None:  # noqa: ANN001
-        if self._zoom_window_mode and event.button() == Qt.MouseButton.LeftButton:
-            self._zoom_rect_start = self.mapToScene(event.position().toPoint())
-            pen = QPen(QColor(0, 120, 212), 1.0, Qt.PenStyle.DashLine)
-            self._zoom_rect_item = QGraphicsRectItem()
-            self._zoom_rect_item.setPen(pen)
-            self._zoom_rect_item.setBrush(QColor(0, 120, 212, 30))
-            self.scene().addItem(self._zoom_rect_item)
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event) -> None:  # noqa: ANN001
-        if self._zoom_window_mode and self._zoom_rect_item and self._zoom_rect_start:
-            current = self.mapToScene(event.position().toPoint())
-            rect = QRectF(self._zoom_rect_start, current).normalized()
-            self._zoom_rect_item.setRect(rect)
-            event.accept()
-            return
-        super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event) -> None:  # noqa: ANN001
-        if self._zoom_window_mode and event.button() == Qt.MouseButton.LeftButton:
-            if self._zoom_rect_item and self._zoom_rect_start:
-                rect = self._zoom_rect_item.rect()
-                self.scene().removeItem(self._zoom_rect_item)
-                self._zoom_rect_item = None
-                click_pos = self._zoom_rect_start
-                self._zoom_rect_start = None
-                if rect.width() > 5 and rect.height() > 5:
-                    self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
-                    self._clamp_zoom()
-                else:
-                    # Single click: zoom in (shift+click = zoom out)
-                    if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                        self.zoom_centered(0.5)
-                    else:
-                        self.zoom_centered(2.0)
-            event.accept()
-            return
-        super().mouseReleaseEvent(event)
 
 
 # ---------------------------------------------------------------------------
