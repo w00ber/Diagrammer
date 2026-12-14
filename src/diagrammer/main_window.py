@@ -281,6 +281,106 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                     notice.dismiss()
         app_settings.save()
 
+    def _regularize_now(self) -> None:
+        """Routing ▸ Regularize Now…: show what every recommended wiring fix
+        would change, and apply them all as one undo step if confirmed."""
+        from PySide6.QtWidgets import QMessageBox
+
+        from diagrammer.wirecheck.scene import regularize_now, regularize_plan
+        scene = self._scene
+        plan = regularize_plan(scene)
+        if plan.empty:
+            text = "Every wire already matches its leads and style."
+            if plan.unresolved:
+                n = len(plan.unresolved)
+                text = (f"Nothing can be regularized automatically. {n} "
+                        f"finding{'s need' if n != 1 else ' needs'} a "
+                        "decision; Routing ▸ Check Wiring… lists "
+                        f"{'them' if n != 1 else 'it'}.")
+            QMessageBox.information(self, "Regularize Now", text)
+            return
+
+        restore = self._highlight_for_preview(plan)
+        try:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle("Regularize Now")
+            nw, np_ = len(plan.wire_ids), len(plan.part_ids)
+            what = " and ".join(s for s in (
+                f"{nw} wire{'s' if nw != 1 else ''}" if nw else "",
+                f"{np_} part{'s' if np_ != 1 else ''}" if np_ else "") if s)
+            box.setText(f"Regularize {what}? The selection on the canvas "
+                        "shows what will change.")
+            info = []
+            shown = list(plan.lines[:8])
+            info.append("\n".join(shown))
+            if len(plan.lines) > len(shown):
+                info.append(f"…and {len(plan.lines) - len(shown)} more "
+                            "(Show Details).")
+            if plan.kept:
+                info.append(f"{plan.kept} finding{'s' if plan.kept != 1 else ''}"
+                            " on wires kept on purpose will be left alone.")
+            if plan.unresolved:
+                n = len(plan.unresolved)
+                info.append(f"{n} finding{'s need' if n != 1 else ' needs'} a "
+                            "decision and will be left for Check Wiring.")
+            info.append("This is one undo step.")
+            box.setInformativeText("\n\n".join(info))
+            if len(plan.lines) > len(shown):
+                box.setDetailedText("\n".join(plan.lines))
+            apply_btn = box.addButton("Regularize",
+                                      QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.setDefaultButton(apply_btn)
+            box.exec()
+            confirmed = box.clickedButton() is apply_btn
+        finally:
+            restore(keep_view=False)
+        if confirmed:
+            n = regularize_now(scene, plan)
+            self.statusBar().showMessage(
+                f"Regularized {n} item{'s' if n != 1 else ''}", 5000)
+
+    def _highlight_for_preview(self, plan):
+        """Select what *plan* changes and bring it into view. Returns a
+        callable that puts the selection (and, unless ``keep_view``, the
+        view) back as it was."""
+        from PySide6.QtCore import QRectF
+
+        from diagrammer.items.component_item import ComponentItem
+        from diagrammer.items.connection_item import ConnectionItem
+        scene, view = self._scene, self._view
+        before = list(scene.selectedItems())
+        transform = view.transform()
+        h, v = view.horizontalScrollBar().value(), view.verticalScrollBar().value()
+        scene.clearSelection()
+        rect = QRectF()
+        for item in scene.items():
+            hit = ((isinstance(item, ConnectionItem)
+                    and item.instance_id in plan.wire_ids)
+                   or (isinstance(item, ComponentItem)
+                       and item.instance_id in plan.part_ids))
+            if hit:
+                item.setSelected(True)
+                rect = rect.united(item.sceneBoundingRect())
+        visible = view.mapToScene(view.viewport().rect()).boundingRect()
+        if not rect.isNull() and not visible.contains(rect):
+            whole = visible.united(rect)
+            m = max(whole.width(), whole.height()) * 0.05
+            view.fitInView(whole.adjusted(-m, -m, m, m),
+                           Qt.AspectRatioMode.KeepAspectRatio)
+
+        def restore(keep_view: bool = False) -> None:
+            scene.clearSelection()
+            for item in before:
+                if item.scene() is scene:
+                    item.setSelected(True)
+            if not keep_view:
+                view.setTransform(transform)
+                view.horizontalScrollBar().setValue(h)
+                view.verticalScrollBar().setValue(v)
+        return restore
+
     def _show_wiring_check(self) -> None:
         """Routing ▸ Check Wiring…: open the panel on the active diagram."""
         panel = self._wiring_panel

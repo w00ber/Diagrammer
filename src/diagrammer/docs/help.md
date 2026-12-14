@@ -454,6 +454,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Discrete Angle Routing | Route with configurable angle steps (default 15°) |
 | Show Junctions | Toggle junction dot visibility |
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
+| Regularize Now… | Highlight every wire (and part) that doesn't match, then fix them all in one undo step after you confirm |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
 | Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing, `ELECTRICAL_2pt` / `ELECTRICAL_3pt` for House electrical; in a diagram of that mode this changes its presentation |
 
@@ -553,6 +554,31 @@ applies the same fix to every finding of that kind, also as one undo step.
 is saved with the diagram, so they are not flagged again. Tick **Show
 rejected** to list those too, greyed; **Restore** clears the mark. The list
 follows the diagram in front and updates as you edit, including on undo.
+
+### Regularize Now…
+
+Regularize Wiring styles new wires only; a wire you resized by hand stays as
+you left it. **Routing → Regularize Now…** fixes every existing wire at once:
+it applies the fix Check Wiring would recommend for each finding, all as
+**one undo step**.
+
+Before anything changes, every wire and part that would change is selected
+on the canvas (the view widens to include them if needed) and a dialog lists
+what each becomes, e.g. *Wire CAP1:bottom – IND1:top: width 6 pt → 2 pt*.
+**Regularize** applies it; **Cancel** puts your selection and view back.
+
+What it leaves alone:
+
+- wires marked as **kept on purpose** (a rejected finding, or a width
+  already chosen for disagreeing leads);
+- findings with no recommended fix, such as leads that disagree when the
+  diagram has no clear library, or junction runs with no lead to follow:
+  those are decisions, so the dialog counts them and Check Wiring lists them;
+- port kinds that don't mate.
+
+Where the diagram's library settles it, the recommended fix can be a swap to
+a part's twin or a lead override rather than a wire change, exactly as Check
+Wiring preselects it; the dialog names those parts.
 
 ### Wire properties
 

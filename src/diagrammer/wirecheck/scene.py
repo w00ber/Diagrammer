@@ -6,6 +6,8 @@ checks themselves never see them.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from diagrammer.modes import twin_partners
 from diagrammer.svglint.twins import TWIN_LIBRARIES
 from diagrammer.wirecheck.model import End, Snapshot, Twin, Wire
@@ -587,3 +589,118 @@ def hidden_after_convert(categories, hidden: set[str],
     elif all(c in hidden for c in target):
         out.difference_update(target)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Regularize Now (Routing ▸ Regularize Now…)
+# ---------------------------------------------------------------------------
+
+#: Findings Regularize Now never acts on: a port-kind warning's only fix is
+#: to keep it, which is a judgement, not a regularization.
+_NOT_REGULARIZED = {"port-kinds-differ"}
+
+
+@dataclass(frozen=True)
+class RegularizePlan:
+    """What Regularize Now would do to a diagram, before it does it.
+
+    ``fix`` is every change folded into one :class:`Fix` (one undo step);
+    ``lines`` say what changes, one per wire or part; ``wire_ids`` and
+    ``part_ids`` are what the preview highlights. ``unresolved`` are the
+    findings with no recommended fix (leads that disagree with no answer in
+    the diagram's library, wires joined at junctions with no lead to follow):
+    a decision, left to Check Wiring. ``kept`` counts the findings hidden
+    because their wires are marked as kept on purpose, which are left alone.
+    """
+
+    fix: object
+    lines: tuple[str, ...]
+    wire_ids: frozenset
+    part_ids: frozenset
+    unresolved: tuple = ()
+    kept: int = 0
+
+    @property
+    def empty(self) -> bool:
+        return not (self.fix.changes or self.fix.swaps or self.fix.leads)
+
+
+def regularize_plan(scene) -> RegularizePlan:
+    """Every fix Check Wiring would recommend, folded into one.
+
+    Per finding, the fix :func:`recommended_fix` puts first among those
+    :func:`~diagrammer.wirecheck.verified` passes — the same choice the
+    Check Wiring panel preselects — so Regularize Now is exactly "accept
+    every recommendation". Deliberate wires are never flagged, so never
+    changed. The picks are combined with :func:`~diagrammer.wirecheck.combine`,
+    which re-verifies each against the diagram as the earlier ones leave it.
+    """
+    from diagrammer.wirecheck.checks import check, combine, rejected, verified
+    snap = snapshot(scene)
+    picks, unresolved = [], []
+    for f in check(snap):
+        if f.check_id in _NOT_REGULARIZED:
+            continue
+        good = [fx for fx in f.fixes if verified(snap, f, fx)]
+        best = recommended_fix(scene, f, good) if good else None
+        if best is None:
+            unresolved.append(f)
+        else:
+            picks.append((f, best))
+    fix, _taken = combine(snap, picks, "Regularize wiring now")
+    lines, wires, parts = _describe_plan(scene, snap, fix)
+    kept = sum(1 for f in rejected(snap) if f.check_id not in _NOT_REGULARIZED)
+    return RegularizePlan(fix, tuple(lines), frozenset(wires),
+                          frozenset(parts), tuple(unresolved), kept)
+
+
+def _describe_plan(scene, snap, fix):
+    """``(lines, wire ids, part ids)`` for *fix*: one line per changed wire,
+    swapped part and overridden lead."""
+    from diagrammer.items.component_item import ComponentItem
+    from diagrammer.wirecheck.checks import _ATTRS
+    names = {i.instance_id: i.component_def.name for i in scene.items()
+             if isinstance(i, ComponentItem)}
+    lines: list[str] = []
+    parts: set[str] = set()
+    for ref, key in sorted(fix.swaps.items()):
+        parts.add(ref)
+        lines.append(f"Swap {names.get(ref, ref)} to {key.split('/', 1)[0]}")
+    for (ref, port), attrs in sorted(fix.leads.items()):
+        if ref in fix.swaps:
+            continue            # the swap already says it
+        parts.add(ref)
+        what = ", ".join(f"{_ATTRS[a]['word']} {_ATTRS[a]['fmt'](v)}"
+                         for a, v in attrs.items() if a in _ATTRS)
+        lines.append(f"{names.get(ref, ref)}:{port} lead → {what}")
+    wires: set[str] = set()
+    for wid, attrs in sorted(fix.changes.items()):
+        w = snap.wires.get(wid)
+        if w is None:
+            continue
+        what = []
+        for a, v in attrs.items():
+            if a not in _ATTRS:
+                continue
+            spec = _ATTRS[a]
+            what.append(f"{spec['word']} {spec['fmt'](spec['wire'](w))} → "
+                        f"{spec['fmt'](v)}")
+        if attrs.get("deliberate"):
+            what.append("kept on purpose")
+        if not what:
+            continue
+        wires.add(wid)
+        ends = " – ".join(e.label or e.ref for e in w.ends()
+                          if e.kind == "part") or "junction wire"
+        lines.append(f"Wire {ends}: {', '.join(what)}")
+    return lines, wires, parts
+
+
+def regularize_now(scene, plan: RegularizePlan | None = None) -> int:
+    """Apply *plan* (computed now when None) as one undo step. Returns how
+    many wires and parts it changed; nothing is pushed when that is 0."""
+    plan = plan if plan is not None else regularize_plan(scene)
+    if plan.empty:
+        return 0
+    apply_fix(scene, plan.fix, "Regularize wiring now")
+    return len(plan.wire_ids) + len(plan.part_ids)

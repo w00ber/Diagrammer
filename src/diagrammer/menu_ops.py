@@ -479,6 +479,16 @@ class MenuMixin:
         self._regularize_act.toggled.connect(self._set_regularize_wiring)
         routing_menu.addAction(self._regularize_act)
 
+        # The mode above only styles new wires; this fixes the ones already
+        # drawn, after showing what would change (Check Wiring's
+        # recommendations, all at once, one undo step).
+        self._regularize_now_act = QAction("Regularize &Now…", self)
+        self._regularize_now_act.setStatusTip(
+            "Highlight every wire and part that doesn't match its leads or "
+            "style, then fix them all in one undo step")
+        self._regularize_now_act.triggered.connect(self._regularize_now)
+        routing_menu.addAction(self._regularize_now_act)
+
         # The auditor for wires that already exist (#47 stage 3).
         self._check_wiring_act = check_wiring_act = QAction(
             "&Check Wiring…", self)
