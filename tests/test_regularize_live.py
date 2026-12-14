@@ -208,6 +208,12 @@ def test_hand_set_width_warns_and_marks_deliberate(d, panel):
 
     panel._push_wire_style(wire, "line_width", 4.0)
     assert wire.line_width == 4.0 and wire.style_deliberate
+    # A wire with a style says so with "Solid*" (modes phase 2), not with
+    # the leads warning; an unstyled wire still gets the warning.
+    assert panel._style_ui["combo"].currentText().endswith("*")
+    assert not panel._wire_note.text()
+    wire.wire_style = None
+    panel._refresh_wire_note(wire)
     assert "2 pt" in panel._wire_note.text()
     assert "on purpose" in panel._wire_note.text()
 
