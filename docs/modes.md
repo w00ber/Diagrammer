@@ -10,8 +10,9 @@ Phase 0 of the modes design moved those facts into the manifests without
 changing anything the user sees. **Phase 1** (issue #48) adds the
 **document profile**: every `.dgm` records its mode and presentation, the
 library panel offers that presentation's libraries, and the wiring checks
-measure against it. **Phase 2** adds named **wire styles** (below). Port
-kinds come in a later phase.
+measure against it. **Phase 2** adds named **wire styles** (below). **Phase 3** adds
+**port kinds**: what attaches at a port, which style a wire from it starts
+with, and which kinds mate.
 
 ## Where manifests live
 
@@ -151,8 +152,42 @@ each end, so each dash is drawn one width shorter and each gap one longer
 wires keep their round caps. The compound SVG export writes the same
 `stroke-dasharray`.
 
-**Port kinds.** A port circle may carry `data-kind="kf25"`; it is parsed into
-`PortDef.kind` and not used until phase 3.
+## Port kinds (phase 3)
+
+A port circle may carry `data-kind="kf25"` (parsed into `PortDef.kind`):
+what attaches there. The part's **own** mode, the manifest declaring its
+library, says what the id means under `port_kinds` (fields below). The code
+is `diagrammer.modes.port_kinds` (no Qt).
+
+**A new wire's style**, when nobody named one: the source port's kind's
+`wire_style`, else the target's, else the context mode's default (as in
+phase 2). The style is looked up in the kind's own mode (`vacuum/pumping`),
+and a style the user deleted falls back to the default. A style named
+explicitly (the MCP `connect(style=)`) wins over the kind.
+
+**Mating.** Two kinds join without an adapter when they are the same id, or
+either side lists the other in `mates`. Each end is read in its own part's
+mode, never the document's: documents mix modes freely. A kind on a part
+whose library no manifest declares, or one its mode does not declare,
+mates with the identical id only and starts no style.
+
+**A mismatch is a warning, never a refusal.** The wire is drawn. The
+wiring checks report the net (wires joined through junctions) as
+`port-kinds-differ`, "KF25 (PUMP:inlet) meets CF 2.75 (GV1:a)". It shows
+in the on-canvas notice when Regularize Wiring is on, and in Routing ▸
+Check Wiring. Its one fix is **Keep as drawn** (the adapter is implied),
+which sets `kinds_ok` on the net's wires, saved in the `.dgm` as
+`"kinds_ok": true` (optional, ignored by older readers). That mark is
+separate from `style_deliberate`: a wire style with its own width makes a
+wire deliberate, and that must not hide a flange mismatch. *Show rejected*
+brings a kept one back, with Restore.
+
+**Checks on the parts**: svglint warns `port-kind-unknown` for a kind the
+library's mode does not declare (a typo would silently turn it off), and the
+twin check reports `twin-port-kinds` when twins disagree on a port's kind.
+A library no manifest declares is not checked.
+
+No shipped mode declares kinds yet; the first is the vacuum mode (phase 4).
 
 ## Fields
 
@@ -200,10 +235,16 @@ wire_styles:            # optional (phase 2); none: the Open mode's set
     color: "#1f6fb2"    # #rrggbb; quote it (an unquoted # starts a comment)
     corner_radius: 8
     routing: ortho_45   # ortho | ortho_45 | direct; unset keeps the wire's
+
+port_kinds:             # optional (phase 3): what attaches at a port
+  kf25:                 # the id a part writes as data-kind="kf25"; no spaces
+    name: KF25 flange   # shown in warnings and by the MCP server
+    wire_style: pumping # a style id of this mode's set; unset: the default
+    mates: [kf25_clamp] # kinds it joins without an adapter (besides itself)
 ```
 
-Unknown keys are ignored, so a manifest written for a later phase (port
-kinds) still loads in this one. Write manifests in block style
+Unknown keys are ignored, so a manifest written for a later phase still
+loads in an earlier one. Write manifests in block style
 with flow lists only for short scalar lists (`[24, 16]`, `[3, 2]`): that is the subset
 the no-PyYAML fallback reads, and `tests/test_modes.py` checks every shipped
 manifest parses the same both ways.

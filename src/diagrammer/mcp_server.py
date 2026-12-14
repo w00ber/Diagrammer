@@ -109,6 +109,10 @@ Conventions:
   (list_wire_styles: dashed, long_dash, dash_dot, dotted, ...). Use one
   only when the user asks or a convention calls for it (an optional or
   virtual connection, a boundary); never to decorate.
+- Some ports have a kind (describe_component -> "kind": a flange or fitting
+  size). Wire a port only to one whose kind mates (list_modes ->
+  port_kinds); a mismatch is drawn anyway but comes back as "warnings"
+  (from connect, attach_component and get_diagram): report it to the user.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and
@@ -201,7 +205,9 @@ async def list_categories() -> dict:
 @_quiet
 async def describe_component(key: str) -> dict:
     """Size and ports of a component as drawn unrotated: each port's position
-    in the part's own frame and the direction ("points") its lead sticks out."""
+    in the part's own frame and the direction ("points") its lead sticks out.
+    A port may carry a "kind" (what attaches there, e.g. a KF25 flange;
+    list_modes -> port_kinds): wire ports of kinds that mate."""
     return _d().describe(key)
 
 
@@ -232,7 +238,9 @@ async def new_diagram(mode: str | None = None,
 async def list_modes() -> str:
     """The drawing modes (Circuits, Cryo wiring, ...), each with its
     presentations (Paper, Slides) and their libraries and lead widths, and
-    the shared libraries (flair, flowchart) that go with any of them."""
+    the shared libraries (flair, flowchart) that go with any of them. A mode
+    may list port_kinds: what attaches at its parts' ports, the wire style
+    a wire from one starts with, and the other kinds it mates with."""
     return json.dumps(_d().modes())
 
 
@@ -286,7 +294,12 @@ async def attach_component(key: str, port: str, to_id: str, to_port: str,
     cid = _d().attach(key, port, (to_id, to_port), gap=gap, rotation=rotation,
                       flip_h=flip_h, flip_v=flip_v, wire=wire,
                       direction=direction, id=id)
-    return _brief(cid)
+    out = _brief(cid)
+    if wire:
+        warnings = _d().warnings(component=cid)
+        if warnings:
+            out["warnings"] = warnings
+    return out
 
 
 @mcp.tool()
@@ -307,9 +320,17 @@ async def connect(a: str, a_port: str, b: str, b_port: str,
     "ortho_45", or "direct" (straight). style: a wire style (list_wire_styles)
     such as "dashed" (from the mode of the part the wire starts on) or a full
     key like "circuits/dashed"; omit it for the mode's default, solid wire
-    matching the leads."""
-    wid = _d().connect(a, a_port, b, b_port, routing=routing, style=style)
-    return {"id": wid, "from": [a, a_port], "to": [b, b_port]}
+    matching the leads. A port with a kind (describe_component -> kind, e.g.
+    a KF25 flange) may start the wire in its kind's style instead. If the
+    two ends' kinds do not mate, the wire is still drawn and the answer
+    carries "warnings": tell the user (it may need an adapter part)."""
+    d = _d()
+    wid = d.connect(a, a_port, b, b_port, routing=routing, style=style)
+    out = {"id": wid, "from": [a, a_port], "to": [b, b_port]}
+    warnings = d.warnings(wid)
+    if warnings:
+        out["warnings"] = warnings
+    return out
 
 
 @mcp.tool()

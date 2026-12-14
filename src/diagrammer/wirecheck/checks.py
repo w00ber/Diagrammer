@@ -14,6 +14,14 @@ junctions; a wire between two parts is a net of its own):
 
 Deliberate wires are neither flagged nor changed.
 
+**Port kinds** (modes phase 3): when two ends of a net carry port kinds
+that do not mate (a KF25 flange piped to a CF 2.75 one), the net gets one
+``port-kinds-differ`` warning. Each end is read in its own part's mode
+(:mod:`diagrammer.modes.port_kinds`). It is never refused and never fixed
+by changing a wire: the one fix offered is to keep it (``kinds_ok``), for
+when the adapter is implied. A deliberate wire does not hide it, since a
+wire style with its own width makes a wire deliberate.
+
 Where the fault is in a part rather than a wire, two more kinds of fix are
 offered ahead of the wire fixes, in this order (issue #47 stage 4):
 
@@ -270,8 +278,55 @@ def _check_attr(net: list[Wire], attr: str,
     return []
 
 
+def _kind_label(end) -> str:
+    return end.label or f"{end.ref}:{end.port}"
+
+
+def _check_kinds(net: list[Wire]) -> list[Finding]:
+    """One ``port-kinds-differ`` finding when kinds on *net* do not mate."""
+    if all(w.kinds_ok for w in net):
+        return []
+    ends = []
+    seen = set()
+    for w in net:
+        for e in w.ends():
+            if e.kind == "part" and e.port_kind \
+                    and (e.ref, e.port) not in seen:
+                seen.add((e.ref, e.port))
+                ends.append(e)
+    if len(ends) < 2:
+        return []
+    from diagrammer.modes.port_kinds import conflicts, kind_name
+    try:
+        pairs = conflicts([(e.library, e.port_kind) for e in ends])
+    except Exception:       # a broken user manifest must not stop the checks
+        return []
+    if not pairs:
+        return []
+    named = [f"{kind_name(e.library, e.port_kind)} ({_kind_label(e)})"
+             for e in ends]
+    i, j = pairs[0]
+    message = f"{named[i]} meets {named[j]}"
+    if len(pairs) > 1:
+        message += f", and {len(pairs) - 1} more pair" + \
+            ("s" if len(pairs) > 2 else "")
+    message += ": they don't mate without an adapter"
+    ids = tuple(w.id for w in net)
+    return [Finding(
+        check_id="port-kinds-differ",
+        message=message,
+        wire_ids=ids,
+        fixes=(Fix("Keep as drawn (the adapter is implied)",
+                   {wid: {"kinds_ok": True} for wid in ids},
+                   kind="keep"),),
+        data={"kinds": [(e.port_kind, _kind_label(e)) for e in ends],
+              "pairs": pairs},
+    )]
+
+
 def check(snap: Snapshot, *, part_fixes: bool = True) -> list[Finding]:
-    """Every finding, nets in a stable order, width before colour.
+    """Every finding, nets in a stable order, width before colour, port
+    kinds last.
 
     *part_fixes* False leaves out the swap and lead fixes: what a re-check
     compares is the findings' keys, and building those fixes re-checks
@@ -281,6 +336,7 @@ def check(snap: Snapshot, *, part_fixes: bool = True) -> list[Finding]:
     for net in nets(snap):
         for attr in ("width", "color"):
             out.extend(_check_attr(net, attr, snap if part_fixes else None))
+        out.extend(_check_kinds(net))
     return out
 
 
@@ -310,7 +366,7 @@ def rejected(snap: Snapshot) -> list[Finding]:
     """
     from dataclasses import replace
     live = _keys(snap)
-    bare = Snapshot({wid: replace(w, deliberate=False)
+    bare = Snapshot({wid: replace(w, deliberate=False, kinds_ok=False)
                      for wid, w in snap.wires.items()}, snap.twins)
     return [f for f in check(bare) if f.key not in live]
 

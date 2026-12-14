@@ -734,6 +734,53 @@ def check_label_slots(text: str, path: Path,
     return out
 
 
+def check_port_kinds(text: str, path: Path,
+                     profile: LibraryProfile) -> list[Finding]:
+    """A port names a kind (``data-kind``) its library's mode does not
+    declare (modes phase 3).
+
+    The app reads any kind, so nothing breaks: but an undeclared kind starts
+    no particular wire style and mates only with the identical id, so a
+    typo (``kf52``) silently turns the kind off. Only checked in a library a
+    mode manifest declares; a user's own folder has nothing to check
+    against.
+    """
+    if profile.port_kinds is None:
+        return []
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return []  # check_parse already reported it
+    out: list[Finding] = []
+    for elem in root.iter():
+        eid = elem.get("id", "")
+        kind = (elem.get("data-kind") or "").strip()
+        if not eid.startswith("port:") or not kind:
+            continue
+        if kind in profile.port_kinds:
+            continue
+        known = ", ".join(sorted(profile.port_kinds)) or "none"
+        x = float(elem.get("cx", elem.get("x", "0")) or 0)
+        y = float(elem.get("cy", elem.get("y", "0")) or 0)
+        out.append(Finding(
+            check_id="port-kind-unknown",
+            severity="warning",
+            message=f"{eid}: data-kind={kind!r} is not a port kind of "
+                    f"{profile.label}'s mode",
+            detail=("The mode manifest says what a port kind means: the "
+                    "wire style a wire drawn from it starts with, and the "
+                    "kinds it mates with. An undeclared kind does neither, "
+                    "so a typo silently turns it off. Declare it under "
+                    "port_kinds in the mode's manifest (docs/modes.md), or "
+                    f"use a declared one: {known}."),
+            markers=(Marker(kind="point", coords=(x, y), label=eid),),
+            element_id=eid,
+            data={"kind": kind},
+        ))
+    return out
+
+
 #: Run order. ``check_parse`` is first because a file the app cannot load makes
 #: every other result meaningless; the rest are grouped structure, then ports,
 #: then leads, then style, which is also roughly how a reader wants them.
@@ -752,6 +799,7 @@ ALL_CHECKS = (
     check_port_on_edge,
     check_port_grid,
     check_port_names,
+    check_port_kinds,
     check_lead_endpoints,
     check_lead_width,
     check_lead_linecap,

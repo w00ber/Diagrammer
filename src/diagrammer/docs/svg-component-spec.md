@@ -249,6 +249,35 @@ Edge detection tolerance: 2 pt from the viewBox edge.
 
 **Recommendation:** Always define at least one port, even for simple shapes. Ports control snap-to-grid alignment and connection behavior.
 
+#### Port kinds (optional)
+
+A port may say what attaches there with `data-kind` on its circle: a flange,
+a fitting, a connector.
+
+```xml
+<circle id="port:inlet" data-kind="kf25" cx="0" cy="40" r="3"/>
+```
+
+The kind id means nothing on its own. The **mode** the part's library belongs
+to declares it under `port_kinds` in its manifest (`docs/modes.md`): its
+display name, the wire style a wire drawn from such a port starts with (a
+pumping line, a gas line), and the other kinds it mates with without an
+adapter. A kind always mates with itself.
+
+- Use a kind only where it is real information a wire must respect: flange
+  type and size in a vacuum diagram, a fitting in plumbing. Circuit parts do
+  not need one: their leads already decide the wire.
+- A kind is read in the part's own mode, so the same id can mean different
+  things in two modes. Spell ids in lower case without spaces (`kf25`,
+  `cf275`, `npt_half`).
+- An id the library's mode does not declare is a `port-kind-unknown`
+  warning: the app reads it, but it starts no style and mates only with the
+  identical id, so a typo silently turns it off.
+- Twins carry the same kind on each port (`twin-port-kinds`, an error).
+- Wiring two kinds that do not mate is allowed and draws the wire; the
+  wiring checks report it as a warning (`port-kinds-differ`), which the user
+  may keep.
+
 ### `labels` — Optional Labels
 
 > **Status: implemented.** Every PAPER_2pt / SLIDES_3pt twin except the
@@ -665,6 +694,7 @@ a wire attaches to:
   and the swap is refused for that part.
 - **The same port positions**, so a swap moves no wire. Only the line weights
   differ.
+- **The same port kinds** (`data-kind`), if any, on each port.
 
 Each twin is still valid on its own, so the per-file checks cannot catch a
 twin that drifts; checking the pair is a cross-library job:

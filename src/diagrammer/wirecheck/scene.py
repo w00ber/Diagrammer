@@ -16,9 +16,14 @@ def _end(port) -> End:
     cdef = getattr(comp, "component_def", None)
     if cdef is not None:
         from diagrammer.commands.lead_override import can_override
+        from diagrammer.commands.wire_style_command import (
+            part_library,
+            port_kind,
+        )
         return End("part", comp.instance_id, port.port_name,
                    lead_style_at(port), f"{cdef.name}:{port.port_name}",
-                   restylable=can_override(comp, port.port_name))
+                   restylable=can_override(comp, port.port_name),
+                   port_kind=port_kind(port), library=part_library(port))
     return End("node", getattr(comp, "instance_id", str(id(comp))))
 
 
@@ -44,6 +49,7 @@ def snapshot(scene) -> Snapshot:
             width=float(item.line_width),
             color=item.line_color.name(),
             deliberate=bool(getattr(item, "style_deliberate", False)),
+            kinds_ok=bool(getattr(item, "kinds_ok", False)),
         )
     return Snapshot(wires, twins)
 
@@ -155,6 +161,9 @@ def apply_fix(scene, fix, text: str | None = None) -> None:
                     stack.push(ChangeStyleCommand(conn, "style_deliberate",
                                                   conn.style_deliberate,
                                                   bool(value)))
+                elif attr == "kinds_ok":
+                    stack.push(ChangeStyleCommand(conn, "kinds_ok",
+                                                  conn.kinds_ok, bool(value)))
     finally:
         stack.endMacro()
 
@@ -289,8 +298,9 @@ def swap_to_twin(scene, item) -> bool:
 
 
 def disagreements_at(scene, ports) -> list:
-    """``leads-disagree`` findings (width or colour) on the nets touching
-    *ports*, each fix already verified. What the on-canvas notice shows
+    """``leads-disagree`` findings (width or colour) and
+    ``port-kinds-differ`` warnings on the nets touching *ports*, each fix
+    already verified. What the on-canvas notice shows
     after a wire is drawn."""
     from diagrammer.wirecheck.checks import check, verified
     wanted = {c.instance_id for p in ports for c in scene.connections_on_port(p)}
@@ -299,7 +309,9 @@ def disagreements_at(scene, ports) -> list:
     snap = snapshot(scene)
     out = []
     for f in check(snap):
-        if f.check_id.startswith("leads-disagree") and wanted & set(f.wire_ids):
+        if (f.check_id.startswith("leads-disagree")
+                or f.check_id == "port-kinds-differ") \
+                and wanted & set(f.wire_ids):
             good = tuple(fx for fx in f.fixes if verified(snap, f, fx))
             out.append(type(f)(f.check_id, f.message, f.wire_ids, good, f.data))
     return out

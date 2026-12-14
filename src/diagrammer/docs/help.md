@@ -506,6 +506,15 @@ Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, 
 - **Settings → Line Styles → Reset Wire Styles to Factory Defaults…** removes your saved styles and brings deleted ones back.
 - Files from before wire styles open unchanged: their wires are Custom and solid.
 
+### Port kinds
+
+Some parts say what attaches at a port: a KF25 flange, a CF 2.75 flange, a pipe fitting. The part's mode decides what each kind means.
+
+- **A wire drawn from such a port** starts in the style that kind calls for (a pumping line, a gas line) instead of the mode's default. If the start has no kind, the other end's kind counts. You can change the style afterwards as usual.
+- **Kinds that don't mate** (a KF25 flange piped to a CF one) are never refused: the wire is drawn and, with **Regularize Wiring** on, a notice says *Port kinds don't mate*. **Routing → Check Wiring…** lists it too. **Keep as drawn** (or **Reject**) marks it as intended, for when the adapter is implied; that mark is saved with the diagram, and **Show rejected** brings it back.
+- Each end is checked against its own part's mode, so a diagram mixing modes is fine.
+- Circuit parts have no kinds: their leads already decide the wire.
+
 ---
 
 ## Text, Shapes and Images

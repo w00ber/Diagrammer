@@ -40,6 +40,36 @@ def part_library(port) -> str | None:
     return key.split("/", 1)[0]
 
 
+def port_kind(port) -> str | None:
+    """The kind declared at *port* (``data-kind``), or None."""
+    pdef = getattr(port, "port_def", None)
+    return getattr(pdef, "kind", None) if pdef is not None else None
+
+
+def kind_style_key(scene, source_port, target_port=None) -> str | None:
+    """The style a new wire between these ports starts with because of a
+    port kind (modes phase 3): the source port's kind's ``wire_style``,
+    else the target's; None when neither names one that resolves."""
+    from diagrammer.modes.port_kinds import style_key_for
+    profile = getattr(scene, "profile", None)
+    for port in (source_port, target_port):
+        if port is None:
+            continue
+        key = style_key_for(part_library(port), port_kind(port), profile)
+        if key is not None:
+            return key
+    return None
+
+
+def new_wire_style_key(scene, source_port, target_port=None) -> str | None:
+    """The style a new wire is given when nobody named one: a port kind's
+    (:func:`kind_style_key`), else the context mode's default."""
+    from diagrammer.modes.wire_styles import default_key
+    return (kind_style_key(scene, source_port, target_port)
+            or default_key(context_mode_for(scene, source_port, target_port),
+                           getattr(scene, "profile", None)))
+
+
 def context_mode_for(scene, source_port, target_port=None) -> str:
     """Whose wire styles a wire between these ports offers (the start
     part's mode; see :func:`diagrammer.modes.wire_styles.context_mode`)."""

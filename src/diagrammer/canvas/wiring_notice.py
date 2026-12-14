@@ -1,4 +1,5 @@
-"""The on-canvas notice for a wire that joins disagreeing leads (#47).
+"""The on-canvas notice for a wire that joins disagreeing leads (#47), or
+port kinds that do not mate (modes phase 3: a warning, the wire stays).
 
 Regularize Wiring mode never blocks a connection: wiring a 2 px lead to a
 3 px lead still makes the wire, and this notice appears beside it with the
@@ -105,12 +106,15 @@ class WiringNotice(QFrame):
         lay.setSpacing(6)
         finding = findings[0]
         self._finding = finding
-        title = QLabel("<b>Leads don't match</b>")
+        title = QLabel("<b>Port kinds don't mate</b>"
+                       if finding.check_id == "port-kinds-differ"
+                       else "<b>Leads don't match</b>")
         lay.addWidget(title)
         msg = QLabel(_plain(finding.message))
         msg.setWordWrap(True)
         lay.addWidget(msg)
-        hint = swap_hint(self._scene, finding)
+        hint = ("" if finding.check_id == "port-kinds-differ"
+                else swap_hint(self._scene, finding))
         if hint:
             tip = QLabel(f"<i>{hint}</i>")
             tip.setWordWrap(True)

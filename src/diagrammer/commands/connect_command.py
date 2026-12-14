@@ -232,16 +232,16 @@ class CreateConnectionCommand(QUndoCommand):
 
     def _apply_preset(self) -> None:
         """Tag the new wire with its wire style and apply what the style
-        sets. The shipped default styles set nothing, so a new wire looks
+        sets: the one named, else a port kind's, else the mode's default. The shipped default styles set nothing, so a new wire looks
         exactly as before styles; a field a style does set wins over the
         defaults above (it is the user's or the manifest's choice)."""
-        from diagrammer.commands.wire_style_command import context_mode_for
-        from diagrammer.modes.wire_styles import default_key, resolve
+        from diagrammer.commands.wire_style_command import new_wire_style_key
+        from diagrammer.modes.wire_styles import resolve
         profile = getattr(self._scene, "profile", None)
         try:
-            key = self._wire_style or default_key(
-                context_mode_for(self._scene, self._source_port,
-                                 self._target_port), profile)
+            # A port kind's style (phase 3), else the mode's default.
+            key = self._wire_style or new_wire_style_key(
+                self._scene, self._source_port, self._target_port)
             style = resolve(key, profile)
         except Exception:  # a broken user manifest must not stop wiring
             import logging

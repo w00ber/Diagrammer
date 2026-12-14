@@ -250,12 +250,28 @@ class Diagram:
             **_stretch_info(d),
             "ports": [
                 {"name": p.name, "x": _r(p.x), "y": _r(p.y),
-                 "points": _direction_name(p.approach_dx, p.approach_dy)}
+                 "points": _direction_name(p.approach_dx, p.approach_dy),
+                 **self._kind_info(key, p.kind)}
                 for p in d.ports
             ],
         }
         if d.description:
             out["desc"] = d.description
+        return out
+
+    @staticmethod
+    def _kind_info(key: str, kind: str | None) -> dict:
+        """``{"kind": id, "kind_name": ...}`` for a port with a port kind
+        (modes phase 3), else nothing."""
+        if not kind:
+            return {}
+        from diagrammer.modes.port_kinds import lookup
+        _mode, pk = lookup(key.split("/", 1)[0], kind)
+        out = {"kind": kind}
+        if pk is not None:
+            out["kind_name"] = pk.name
+            if pk.wire_style:
+                out["wire_style"] = pk.wire_style
         return out
 
     # ------------------------------------------------------------------
@@ -562,7 +578,36 @@ class Diagram:
                              if lib.lead_width is not None else {})}
                          for lib in p.libraries]}
                     for p in m.presentations]
+            if m.port_kinds:
+                entry["port_kinds"] = [
+                    {"id": k.id, "name": k.name,
+                     **({"wire_style": k.wire_style} if k.wire_style else {}),
+                     **({"mates": list(k.mates)} if k.mates else {})}
+                    for k in m.port_kinds]
             out.append(entry)
+        return out
+
+    def warnings(self, wire: str | None = None, *,
+                 component: str | None = None) -> list[str]:
+        """Port-kind warnings (modes phase 3): nets joining port kinds that
+        do not mate, e.g. a KF25 flange to a CF one. Only *wire*'s net, or
+        the nets on *component*'s ports, when given. Never an error: the
+        wire is drawn either way."""
+        from diagrammer import wirecheck
+        from diagrammer.wirecheck.scene import snapshot
+        want: set | None = None
+        if wire is not None:
+            want = {self._item(wire).instance_id}
+        elif component is not None:
+            item = self._item(component)
+            want = {c.instance_id for p in getattr(item, "ports", [])
+                    for c in self._connections_of(p)}
+        out = []
+        for f in wirecheck.check(snapshot(self.scene), part_fixes=False):
+            if f.check_id != "port-kinds-differ":
+                continue
+            if want is None or want & set(f.wire_ids):
+                out.append(f.message)
         return out
 
     def wire_styles(self, mode: str | None = None) -> list[dict]:
@@ -651,6 +696,8 @@ class Diagram:
                             "points": _direction_name(
                                 *self._port_geometry(iid, p.port_name)[1]),
                             "wires": len(self._connections_of(p)),
+                            **({"kind": p.port_def.kind}
+                               if p.port_def.kind else {}),
                         } for p in item.ports
                     },
                 })
@@ -673,6 +720,9 @@ class Diagram:
                               "at": [_r(v) for v in self._xy(item.pos())]})
         out = {"grid": GRID, "components": comps, "nodes": nodes,
                "wires": wires, "texts": texts}
+        warnings = self.warnings()
+        if warnings:
+            out["warnings"] = warnings
         mode = self._mode_summary()
         if mode is not None:
             out["mode"] = mode
