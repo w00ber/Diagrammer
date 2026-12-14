@@ -781,6 +781,68 @@ def check_port_kinds(text: str, path: Path,
     return out
 
 
+def _stroke_ends(body: str) -> list[tuple[tuple[float, float], str]]:
+    """Both ends of every straight ``<line>``, ``<polyline>`` and M/L/H/V
+    ``<path>`` in ``body``, each with its tag name."""
+    out: list[tuple[tuple[float, float], str]] = []
+    for m in re.finditer(r"<line\b([^>]*)>", body):
+        a = m.group(1)
+        out += [((T.line_attr(a, "x1"), T.line_attr(a, "y1")), "line"),
+                ((T.line_attr(a, "x2"), T.line_attr(a, "y2")), "line")]
+    for m in re.finditer(r'<polyline\b[^>]*\bpoints="([^"]+)"', body):
+        n = [float(v) for v in re.findall(T.NUM, m.group(1))]
+        if len(n) >= 4:
+            out += [((n[0], n[1]), "polyline"), ((n[-2], n[-1]), "polyline")]
+    for m in re.finditer(r'<path\b[^>]*\bd="([^"]+)"', body):
+        ends = T.simple_path_ends(m.group(1))
+        if ends:
+            out += [((ends[0], ends[1]), "path"), ((ends[2], ends[3]), "path")]
+    return out
+
+
+def check_lead_in_artwork(text: str, path: Path,
+                          profile: LibraryProfile) -> list[Finding]:
+    """A straight stroke in ``artwork`` that ends on a port: a lead drawn in
+    the wrong layer.
+
+    It looks exactly like a lead, so the part reads fine on its own. But only
+    the lead layers take the attached wire's colour, are shortened for its
+    corner rounding, and paint beneath the outline, so a coloured wire turns
+    black at this port. When the check was added it flagged only the double
+    circulator (CIRC2_2X) in the shipped tree.
+    """
+    span = T.group_body(text, "artwork")
+    if span is None:
+        return []
+    ports = T.ports_from_text(text)
+    if not ports:
+        return []
+    out: list[Finding] = []
+    seen: set[str] = set()
+    for (ex, ey), tag in _stroke_ends(text[span[0]:span[1]]):
+        for pid, px, py in ports:
+            if pid in seen:
+                continue
+            if abs(ex - px) > T.ENDPOINT_TOL or abs(ey - py) > T.ENDPOINT_TOL:
+                continue
+            seen.add(pid)
+            out.append(Finding(
+                check_id="lead-in-artwork",
+                severity="warning",
+                message=(f"a <{tag}> in artwork ends on {pid} at "
+                         f"({px:g},{py:g}): a lead outside the leads layer"),
+                detail=("Only strokes in \"leads\" (or leads-left/right/top/"
+                        "bottom) take the attached wire's colour, are "
+                        "shortened for its corner rounding, and paint under "
+                        "the outline. This one stays black when a coloured "
+                        "wire is attached. Move it into the leads layer as a "
+                        "<line> or <path> drawn from the port."),
+                markers=_port_markers(ports, pid),
+                data={"port": pid, "x": px, "y": py},
+            ))
+    return out
+
+
 #: Run order. ``check_parse`` is first because a file the app cannot load makes
 #: every other result meaningless; the rest are grouped structure, then ports,
 #: then leads, then style, which is also roughly how a reader wants them.
@@ -801,6 +863,7 @@ ALL_CHECKS = (
     check_port_names,
     check_port_kinds,
     check_lead_endpoints,
+    check_lead_in_artwork,
     check_lead_width,
     check_lead_linecap,
     check_artwork_linecap,
