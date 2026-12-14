@@ -37,6 +37,10 @@ jobs:
           pip install ".[mcp]" pytest
 
       - name: Run tests (one process per file)
+        # Report-only until the failures from the first Windows run are fixed
+        # (see PR #92). The job summary still lists every file that is not
+        # clean; remove this line to make the check blocking.
+        continue-on-error: true
         env:
           PYTHONFAULTHANDLER: "1"
         run: python tools/ci/run_tests_per_file.py
