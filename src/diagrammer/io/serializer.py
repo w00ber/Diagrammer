@@ -527,6 +527,8 @@ class DiagramSerializer:
             if "routing_mode" in cd:
                 conn.routing_mode = cd["routing_mode"]
             restore_wire_pattern(conn, cd)
+            if conn.style_deliberate and _deliberate_by_preset(scene, conn):
+                conn.style_deliberate = False
             if cd.get("closed"):
                 conn.closed = True
             # Direction arrows (2.4+) — tolerant of malformed entries
@@ -748,6 +750,26 @@ def restore_wire_pattern(conn, cd: dict) -> None:
     key = cd.get("wire_style")
     if isinstance(key, str) and key:
         conn.wire_style = key
+
+
+def _deliberate_by_preset(scene, conn) -> bool:
+    """Whether *conn*'s deliberate mark is only the one a styled wire used
+    to be given when drawn (before the wiring check learned to measure a
+    wire against its style): its style sets a width or colour and the wire
+    still has exactly those. Such a mark hid the wire from every check, so
+    it is dropped on load; a wire changed since keeps it."""
+    from diagrammer.modes.wire_styles import resolve
+    from diagrammer.wirecheck import WIDTH_TOL, colors_match
+    try:
+        st = resolve(getattr(conn, "wire_style", None),
+                     getattr(scene, "profile", None))
+    except Exception:
+        return False
+    if st is None or (st.width is None and st.color is None):
+        return False
+    if st.width is not None and abs(conn.line_width - st.width) > WIDTH_TOL:
+        return False
+    return st.color is None or colors_match(conn.line_color.name(), st.color)
 
 
 def _restore_profile(scene, data: dict) -> None:

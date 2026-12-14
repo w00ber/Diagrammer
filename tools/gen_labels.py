@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Add optional label slots to the twin libraries (issue #56): Circuits'
-PAPER_2pt / SLIDES_3pt and Vacuum's JOETEK_2pt / JOETEK_3pt.
+PAPER_2pt / SLIDES_3pt, Vacuum's JOETEK_2pt / JOETEK_3pt and Plumbing's
+PLUMBING_2pt / PLUMBING_3pt.
 
 Labels must exist in *both* libraries with the same slot names, or Convert
 to Library drops them on the switch. So slots are generated per twin pair
@@ -142,6 +143,25 @@ TABLE: list[tuple] = [
     (r"^MFC", "", "10 sccm"),               # lettering is baked in
     (r"^gauge$", "G", None, "inside"),
     (r"^gauge_", "", None),                 # lettering is baked in
+    # plumbing (PLUMBING, tools/gen_plumbing.py); gate_valve takes GV above
+    (r"^(globe|ball)_valve", "V", None),
+    (r"^check_valve", "CV", None),
+    (r"^pressure_reducing_valve", "PRV", None),
+    (r"^mixing_valve", "TMV", None),
+    (r"^hose_bib", "HB", None),
+    (r"^vent_terminal", "VTR", None),
+    (r"^lavatory", "LAV", None),
+    (r"^kitchen_sink", "SINK", None),
+    (r"^toilet", "WC", None),
+    (r"^bathtub", "TUB", None),
+    (r"^shower", "SH", None),
+    (r"^floor_drain", "FD", None),
+    (r"^expansion_tank", "ET", None),
+    (r"^(circulator|sump)_pump", "P", None),
+    (r"^(backflow_preventer|cleanout|dishwasher|washing_machine)", "", None),
+    (r"^(tankless_)?water_heater", "", "50 gal"),   # lettering is baked in
+    (r"^(water|gas)_meter|^water_(softener|filter)", "", None),
+    (r"^(union|cap)$", "", None),
 ]
 
 _GROUP_RE = re.compile(r'\n?[ \t]*<g\s+id="labels"[^>]*>.*?</g>[ \t]*', re.DOTALL)

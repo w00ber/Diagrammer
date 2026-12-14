@@ -38,8 +38,8 @@ from diagrammer.svglint.model import Finding, Marker
 
 #: The libraries that come in twins, and their lead weight: the presentations
 #: of every mode that has more than one (``diagrammer.modes.twin_libraries``).
-#: Today: Circuits (PAPER_2pt, SLIDES_3pt) and Vacuum (JOETEK_2pt,
-#: JOETEK_3pt). Parts are paired only inside one mode's set
+#: Today: Circuits (PAPER_2pt, SLIDES_3pt), Vacuum (JOETEK_2pt,
+#: JOETEK_3pt) and Plumbing (PLUMBING_2pt, PLUMBING_3pt). Parts are paired only inside one mode's set
 #: (``diagrammer.modes.twin_partners``).
 #: CRYO_WIRING_6pt is a mode of its own with one presentation, so it has no
 #: twins and is not checked.

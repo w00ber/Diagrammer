@@ -52,9 +52,10 @@ def test_kinds_are_parsed():
     assert m.port_kind(None) is None and m.port_kind("nope") is None
 
 
-def test_only_vacuum_declares_kinds():
-    # Phase 4: the vacuum mode is the first to declare kinds.
-    assert [m.id for m in builtin_modes() if m.port_kinds] == ["vacuum"]
+def test_only_vacuum_and_plumbing_declare_kinds():
+    # Phase 4: the vacuum mode is the first to declare kinds; phase 5 plumbing.
+    assert [m.id for m in builtin_modes() if m.port_kinds] == ["vacuum",
+                                                               "plumbing"]
 
 
 def test_vacuum_kinds_mate_generic_with_sized():
@@ -266,9 +267,11 @@ def test_a_mismatch_through_a_junction(d):
 
 
 def test_a_deliberate_wire_does_not_hide_it(d):
-    # A style with its own width marks the wire deliberate.
     wid = d.connect("PUMP", "right", "CF_VALVE", "left")
-    assert _conn(d, wid).style_deliberate
+    # A style with its own width no longer marks the wire deliberate (the
+    # check measures it against its style); a kept wire still warns.
+    assert not _conn(d, wid).style_deliberate
+    _conn(d, wid).style_deliberate = True
     assert d.warnings(wid)
 
 
