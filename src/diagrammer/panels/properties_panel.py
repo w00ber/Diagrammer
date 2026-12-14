@@ -305,7 +305,7 @@ class PropertiesPanel(QDockWidget):
             return
         from diagrammer.commands.wire_style_command import apply_wire_style
         if apply_wire_style(self._scene, conns, key):
-            self.update_for_selection(self._scene)
+            self._refresh_later()
 
     def _set_wire_dash(self, conns: list, dash) -> None:
         if dash is None or self._scene is None:
@@ -321,7 +321,16 @@ class PropertiesPanel(QDockWidget):
                 self._push_style(c, 'dash', c.dash, dash)
         finally:
             stack.endMacro()
-        self.update_for_selection(self._scene)
+        self._refresh_later()
+
+    def _refresh_later(self) -> None:
+        """Rebuild the form once control returns to the event loop. Never
+        from inside a combo's own signal: rebuilding deletes the combo
+        mid-emission, and Qt then crashes the app touching it."""
+        def run():
+            if self._scene is not None:
+                self.update_for_selection(self._scene)
+        QTimer.singleShot(0, self, run)
 
     # -- Regularize Wiring (#47) --
 

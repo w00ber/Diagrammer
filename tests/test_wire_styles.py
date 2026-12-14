@@ -310,3 +310,31 @@ def test_the_dialog_edits_this_documents_styles(d):
     dlg._revert_style()
     assert dlg.edited_profile().wire_styles == ()
     dlg.deleteLater()
+
+
+def test_picking_a_style_from_the_popup_does_not_crash(d):
+    """The form is rebuilt after a pick; doing it inside the combo's own
+    signal deleted the combo mid-emission and crashed the app."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QComboBox
+
+    from diagrammer.panels.properties_panel import PropertiesPanel
+    w = _conn(d, d.connect("A", "bottom", "B", "top"))
+    d.scene.clearSelection()
+    w.setSelected(True)
+    panel = PropertiesPanel()
+    panel.show()
+    panel.update_for_selection(d.scene)
+    QApplication.processEvents()
+    for key in ("circuits/dashed", "circuits/dotted"):
+        combo = next(c for c in panel.findChildren(QComboBox)
+                     if c.findData(key) >= 0 and c.isVisible())
+        combo.showPopup()
+        combo.view().setCurrentIndex(combo.model().index(combo.findData(key), 0))
+        QTest.keyClick(combo.view(), Qt.Key.Key_Return)
+        QApplication.processEvents()   # the deferred rebuild
+        QApplication.processEvents()   # its new widgets show
+        assert w.wire_style == key
+    panel.hide()
+    panel.deleteLater()
