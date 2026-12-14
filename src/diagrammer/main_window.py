@@ -435,6 +435,17 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         self._apply_appearance()
         app_settings.save()
 
+    def _set_hover_names(self, on: bool) -> None:
+        """View ▸ Show Part Names on Hover: the Settings checkbox, from the
+        menu or its key. Turning it off also takes down a tip on show."""
+        from PySide6.QtWidgets import QToolTip
+        app_settings.show_hover_names = bool(on)
+        if not on:
+            QToolTip.hideText()
+        self.statusBar().showMessage(
+            "Part names on hover: " + ("on" if on else "off"), 2500)
+        app_settings.save()
+
     def _on_canvas_colors_selected(self, mode: str) -> None:
         """View ▸ Appearance ▸ Default / Custom canvas colours."""
         app_settings.canvas_colors = mode
@@ -476,11 +487,13 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                 act.blockSignals(True)
                 act.setChecked(key == current)
                 act.blockSignals(False)
-        act = getattr(self, "_polarity_act", None)
-        if act is not None:
-            act.blockSignals(True)
-            act.setChecked(bool(app_settings.invert_polarity))
-            act.blockSignals(False)
+        for name, on in (("_polarity_act", app_settings.invert_polarity),
+                         ("_hover_names_act", app_settings.show_hover_names)):
+            act = getattr(self, name, None)
+            if act is not None:
+                act.blockSignals(True)
+                act.setChecked(bool(on))
+                act.blockSignals(False)
 
     def _on_theme_selected(self, mode: str) -> None:
         """Handle Appearance submenu selection: live-switch the theme."""
@@ -1161,6 +1174,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             ("view.fit_all", "Zoom to fit"),
             ("view.zoom_window", "Zoom window"),
             ("view.toggle_grid", "Toggle grid"),
+            ("view.toggle_hover_names", "Toggle part names on hover"),
             ("draw.text", "Add text"),
             ("edit.undo", "Undo"),
             ("edit.settings", "Settings"),

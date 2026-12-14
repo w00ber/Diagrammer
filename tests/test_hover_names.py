@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF
-from PySide6.QtGui import QEnterEvent, QHelpEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QCursor, QEnterEvent, QHelpEvent
 from PySide6.QtWidgets import QApplication, QToolTip
 
 from diagrammer.items.component_item import ComponentItem
@@ -46,31 +46,70 @@ def _place(scene, view) -> ComponentItem:
     return item
 
 
-def _ask_for_tip(view, scene_point: QPointF) -> bool:
+def _point_at(view, scene_point: QPointF) -> QPoint:
+    """Put the pointer over *scene_point*; return its viewport position."""
     vp = view.mapFromScene(scene_point)
-    gp = view.viewport().mapToGlobal(vp)
-    return view.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, vp, gp))
+    QCursor.setPos(view.viewport().mapToGlobal(vp))
+    return vp
 
 
 def test_placed_part_shows_its_name_and_library(scene, view):
     item = _place(scene, view)
-    assert _ask_for_tip(view, item.sceneBoundingRect().center())
+    _point_at(view, item.sceneBoundingRect().center())
+    assert view._show_part_name()
     assert QToolTip.isVisible()
     assert QToolTip.text() == "RES1\nPAPER 2pt / circuits / LCR"
 
 
 def test_no_name_over_empty_canvas(scene, view):
     item = _place(scene, view)
-    far = item.sceneBoundingRect().bottomRight() + QPointF(150, 150)
-    _ask_for_tip(view, far)
+    _point_at(view, item.sceneBoundingRect().bottomRight() + QPointF(150, 150))
+    assert not view._show_part_name()
     assert not QToolTip.isVisible()
 
 
 def test_canvas_names_follow_the_setting(scene, view, isolate_app_settings):
     isolate_app_settings.show_hover_names = False
     item = _place(scene, view)
-    _ask_for_tip(view, item.sceneBoundingRect().center())
+    _point_at(view, item.sceneBoundingRect().center())
+    assert not view._show_part_name()
     assert not QToolTip.isVisible()
+
+
+def _move(view, vp: QPoint):
+    from PySide6.QtGui import QMouseEvent
+    p = QPointF(vp)
+    g = QPointF(view.viewport().mapToGlobal(vp))
+    view.viewportEvent(QMouseEvent(QEvent.Type.MouseMove, p, g,
+                                   Qt.MouseButton.NoButton,
+                                   Qt.MouseButton.NoButton,
+                                   Qt.KeyboardModifier.NoModifier))
+
+
+def test_pointer_rest_starts_the_settings_delay(scene, view, isolate_app_settings):
+    isolate_app_settings.hover_name_delay_ms = 1234
+    item = _place(scene, view)
+    _move(view, _point_at(view, item.sceneBoundingRect().center()))
+    assert view._name_timer.isActive()
+    assert view._name_timer.interval() == 1234
+    view.viewportEvent(QEvent(QEvent.Type.Leave))
+    assert not view._name_timer.isActive()
+
+
+def test_zero_delay_shows_on_the_next_turn(scene, view, isolate_app_settings):
+    isolate_app_settings.hover_name_delay_ms = 0
+    item = _place(scene, view)
+    _move(view, _point_at(view, item.sceneBoundingRect().center()))
+    QApplication.processEvents()
+    assert QToolTip.isVisible()
+    assert QToolTip.text().startswith("RES1")
+
+
+def test_qt_delayed_tooltip_is_swallowed_over_a_part(scene, view):
+    item = _place(scene, view)
+    vp = _point_at(view, item.sceneBoundingRect().center())
+    ev = QHelpEvent(QEvent.Type.ToolTip, vp, view.viewport().mapToGlobal(vp))
+    assert view.viewportEvent(ev) is True
 
 
 # -- Library panel ----------------------------------------------------------
@@ -212,3 +251,52 @@ def test_label_tools_sit_on_a_second_line_under_the_size(scene):
         assert k.x() == s.x()                      # left-aligned with size
         assert k.y() >= s.y() + size.height()      # on the next line
     panel.deleteLater()
+
+
+# -- View menu toggle and its key ---------------------------------------------
+
+@pytest.fixture
+def win(isolate_component_overlay):
+    from diagrammer.main_window import MainWindow
+    w = MainWindow()
+    w.resize(1000, 700)
+    yield w
+    w._scene.undo_stack.clear()
+    w.hide()
+    w.deleteLater()
+
+
+def test_view_menu_toggles_hover_names(win, isolate_app_settings):
+    from diagrammer.panels import settings_dialog as sd
+    act = win._hover_names_act
+    assert act.isCheckable() and act.isChecked()
+    act.trigger()
+    assert isolate_app_settings.show_hover_names is False
+    assert json.loads(sd._SETTINGS_FILE.read_text())["show_hover_names"] is False
+    act.trigger()
+    assert isolate_app_settings.show_hover_names is True
+
+
+def test_hover_names_key_is_t_and_on_the_cheat_sheet(win):
+    from PySide6.QtGui import QKeySequence
+
+    from diagrammer.shortcuts import get_shortcut
+    assert get_shortcut("view.toggle_hover_names").key_sequence == QKeySequence("T")
+    assert win._hover_names_act.shortcut() == QKeySequence("T")
+    ids = [row[0] for row in win._SHORTCUT_HINTS["none"]]
+    assert "view.toggle_hover_names" in ids
+
+
+def test_settings_change_updates_the_menu_check(win, isolate_app_settings):
+    isolate_app_settings.show_hover_names = False
+    win._apply_appearance()
+    assert not win._hover_names_act.isChecked()
+
+
+def test_delay_round_trips_and_is_clamped(isolate_app_settings):
+    from diagrammer.panels import settings_dialog as sd
+    isolate_app_settings.hover_name_delay_ms = 250
+    isolate_app_settings.save()
+    assert sd.AppSettings().hover_name_delay_ms == 250
+    sd._SETTINGS_FILE.write_text(json.dumps({"hover_name_delay_ms": 99999}))
+    assert sd.AppSettings().hover_name_delay_ms == 5000

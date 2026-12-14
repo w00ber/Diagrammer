@@ -174,6 +174,8 @@ class AppSettings:
         # Hovering a part shows its library name: at once in the library
         # panel, after the usual tooltip delay on the canvas.
         self.show_hover_names: bool = True
+        # How long the pointer rests on a placed part before its name shows.
+        self.hover_name_delay_ms: int = 500
         # Font for inline $...$ math (matplotlib mathtext fontset), for
         # annotations and component labels. "auto" follows the text font:
         # a sans text font gives sans math. See annotation_item.
@@ -394,6 +396,7 @@ class AppSettings:
                 "annotation_text_as_outlines": self.annotation_text_as_outlines,
                 "label_orientation": self.label_orientation,
                 "show_hover_names": self.show_hover_names,
+                "hover_name_delay_ms": self.hover_name_delay_ms,
                 "math_fontset": self.math_fontset,
                 "default_shape_stroke_color": self.default_shape_stroke_color.name(),
                 "default_shape_stroke_width": self.default_shape_stroke_width,
@@ -535,6 +538,11 @@ class AppSettings:
                 self.math_fontset = str(data.get("math_fontset", self.math_fontset))
                 self.show_hover_names = bool(
                     data.get("show_hover_names", self.show_hover_names))
+                try:
+                    self.hover_name_delay_ms = max(0, min(5000, int(data.get(
+                        "hover_name_delay_ms", self.hover_name_delay_ms))))
+                except (TypeError, ValueError):
+                    pass
                 self.annotation_text_as_outlines = data.get(
                     "annotation_text_as_outlines",
                     self.annotation_text_as_outlines)
@@ -1065,9 +1073,26 @@ class SettingsDialog(QDialog):
         self._hover_names_cb.setToolTip(
             "In the component library the name appears at once; on the "
             "canvas, a placed part shows its name and library after the "
-            "usual tooltip delay.")
+            "delay below. View menu: Show Part Names on Hover.")
         self._hover_names_cb.setChecked(settings.show_hover_names)
         lib_layout.addWidget(self._hover_names_cb)
+        from PySide6.QtWidgets import QSpinBox
+        delay_row = QHBoxLayout()
+        delay_row.setContentsMargins(24, 0, 0, 0)
+        delay_row.addWidget(QLabel("Delay on the canvas:"))
+        self._hover_delay_spin = QSpinBox()
+        self._hover_delay_spin.setRange(0, 5000)
+        self._hover_delay_spin.setSingleStep(100)
+        self._hover_delay_spin.setSuffix(" ms")
+        self._hover_delay_spin.setValue(settings.hover_name_delay_ms)
+        self._hover_delay_spin.setToolTip(
+            "How long the pointer rests on a placed part before its name "
+            "shows; 0 shows it at once. The library panel is always at once.")
+        self._hover_delay_spin.setEnabled(settings.show_hover_names)
+        self._hover_names_cb.toggled.connect(self._hover_delay_spin.setEnabled)
+        delay_row.addWidget(self._hover_delay_spin)
+        delay_row.addStretch(1)
+        lib_layout.addLayout(delay_row)
 
         self._auto_add_compounds_cb = QCheckBox(
             "Automatically add saved compounds to the library")
@@ -2148,6 +2173,7 @@ class SettingsDialog(QDialog):
         # Auto-add toggle for compounds saved via "Create Component"
         self._settings.auto_add_saved_compounds = self._auto_add_compounds_cb.isChecked()
         self._settings.show_hover_names = self._hover_names_cb.isChecked()
+        self._settings.hover_name_delay_ms = self._hover_delay_spin.value()
         self._settings.sync_library_panel_on_convert = self._sync_convert_cb.isChecked()
         self._settings.library_profiles = self._collect_library_profiles()
         # External "Open With" applications, in menu order

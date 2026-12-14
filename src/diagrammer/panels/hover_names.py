@@ -1,12 +1,14 @@
 """Hover names: a part's library name as a tooltip.
 
 The library panel shows it at once, so the pointer can sweep a grid of
-thumbnails and read each name. The canvas leaves it to Qt's usual delay
+thumbnails and read each name. The canvas waits a moment first
 (see ``DiagramView.viewportEvent``), so tooltips don't flicker over the
-drawing while the pointer is just passing. Both follow Settings ▸
-Libraries ▸ "Show a part's name when the pointer rests on it"
-(``AppSettings.show_hover_names``); with it off the library panel falls
-back to its ordinary, delayed tooltips and the canvas shows none.
+drawing while the pointer is just passing; Settings sets that delay
+(``hover_name_delay_ms``). Both follow Settings ▸ Libraries ▸ "Show a
+part's name when the pointer rests on it" (``show_hover_names``), which
+View ▸ Show Part Names on Hover (T) also toggles; with it off the library
+panel falls back to its ordinary, delayed tooltips and the canvas shows
+none.
 """
 
 from __future__ import annotations
@@ -34,6 +36,12 @@ def canvas_tip(comp_def: ComponentDef) -> str:
 def hover_names_on() -> bool:
     from diagrammer.panels.settings_dialog import app_settings
     return bool(getattr(app_settings, "show_hover_names", True))
+
+
+def hover_name_delay_ms() -> int:
+    """Pause before a placed part's name shows on the canvas."""
+    from diagrammer.panels.settings_dialog import app_settings
+    return max(0, int(getattr(app_settings, "hover_name_delay_ms", 500)))
 
 
 # (widget, pos in widget) -> (tooltip text, rect it holds for) or None

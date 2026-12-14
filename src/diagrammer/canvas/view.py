@@ -713,11 +713,38 @@ class DiagramView(QGraphicsView):
         return super().event(event)
 
     def viewportEvent(self, event) -> bool:
-        """A placed part's tooltip is its library name (Settings toggle)."""
+        """A placed part's tooltip is its library name, after the delay set
+        in Settings (``hover_name_delay_ms``) rather than Qt's own."""
         from PySide6.QtCore import QEvent
-        if event.type() == QEvent.Type.ToolTip and self._show_part_name(event):
+        kind = event.type()
+        if kind in (QEvent.Type.MouseMove, QEvent.Type.HoverMove):
+            self._restart_name_timer()
+        elif kind == QEvent.Type.Leave:
+            self._stop_name_timer()
+        elif kind == QEvent.Type.ToolTip and self._part_name_wanted(event.pos()):
+            # Ours comes from the timer; don't let Qt's delay pop a second.
             return True
         return super().viewportEvent(event)
+
+    def _restart_name_timer(self) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        from diagrammer.panels.hover_names import hover_name_delay_ms, hover_names_on
+        if not hover_names_on() or QApplication.mouseButtons():
+            self._stop_name_timer()
+            return
+        timer = getattr(self, "_name_timer", None)
+        if timer is None:
+            from PySide6.QtCore import QTimer
+            timer = self._name_timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._show_part_name)
+        timer.start(hover_name_delay_ms())
+
+    def _stop_name_timer(self) -> None:
+        timer = getattr(self, "_name_timer", None)
+        if timer is not None:
+            timer.stop()
 
     def _part_under(self, viewport_pos) -> ComponentItem | None:
         """The placed part at *viewport_pos*, counting its ports and labels."""
@@ -726,18 +753,28 @@ class DiagramView(QGraphicsView):
             item = item.parentItem()
         return item
 
-    def _show_part_name(self, event) -> bool:
+    def _part_name_wanted(self, viewport_pos) -> bool:
+        from diagrammer.panels.hover_names import hover_names_on
+        return hover_names_on() and self._part_under(viewport_pos) is not None
+
+    def _show_part_name(self) -> bool:
+        """Show the name of the part under the pointer, if there is one."""
+        from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QApplication, QToolTip
 
         from diagrammer.panels.hover_names import canvas_tip, hover_names_on
         if not hover_names_on() or QApplication.mouseButtons():
             return False
-        part = self._part_under(event.pos())
+        gpos = QCursor.pos()
+        vpos = self.viewport().mapFromGlobal(gpos)
+        if not self.viewport().rect().contains(vpos):
+            return False
+        part = self._part_under(vpos)
         if part is None:
             return False
         # Held while the pointer stays over the part, gone once it leaves.
         rect = self.mapFromScene(part.sceneBoundingRect()).boundingRect()
-        QToolTip.showText(event.globalPos(), canvas_tip(part.component_def),
+        QToolTip.showText(gpos, canvas_tip(part.component_def),
                           self.viewport(), rect)
         return True
 

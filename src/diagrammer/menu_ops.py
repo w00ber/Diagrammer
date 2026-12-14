@@ -329,6 +329,18 @@ class MenuMixin:
         view_menu.addAction(polarity_act)
         self._polarity_act = polarity_act
 
+        # Tooltips naming a part, in the library panel and on the canvas
+        # (panels/hover_names.py). App-wide, like the Settings checkbox.
+        hover_names_act = QAction("Show Part &Names on Hover", self)
+        hover_names_act.setCheckable(True)
+        hover_names_act.setChecked(app_settings.show_hover_names)
+        hover_names_act.setStatusTip(
+            "Name a part in a tooltip when the pointer rests on it")
+        self._register_shortcut(hover_names_act, "view.toggle_hover_names")
+        hover_names_act.toggled.connect(self._set_hover_names)
+        view_menu.addAction(hover_names_act)
+        self._hover_names_act = hover_names_act
+
         # Document-wide: hide every optional component label without
         # forgetting which ones are on. Saved with the diagram.
         hide_labels_act = QAction("Hide Component &Labels", self)
