@@ -321,6 +321,8 @@ def instantiate_compound(
             conn.corner_radius = cd["corner_radius"]
         if "routing_mode" in cd:
             conn.routing_mode = cd["routing_mode"]
+        from diagrammer.io.serializer import restore_wire_pattern
+        restore_wire_pattern(conn, cd)
         if cd.get("closed"):
             conn.closed = True
         # A manifest's wires are stored relative to the compound: port-

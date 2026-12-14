@@ -247,6 +247,12 @@ class AppSettings:
         # measured corner radius, say — would never reach anyone who had
         # opened this dialog once.
         self.library_profiles: dict[str, dict] = {}
+        # The user's saved wire styles (Properties ▸ Save Style…), shared
+        # by every document: {"mode/style": {field: value} | None}, None
+        # meaning a shipped style the user deleted. modes/wire_styles.py.
+        self.user_wire_styles: dict = {}
+        from diagrammer.modes.wire_styles import set_user_styles
+        set_user_styles(self.user_wire_styles)
 
         # External applications offered in the library panel's "Open With"
         # submenu, most-recently-used first. Each entry is a launchable
@@ -369,6 +375,7 @@ class AppSettings:
                 "library_hides_migrated": self.library_hides_migrated,
                 "user_compound_files": self.user_compound_files,
                 "library_profiles": self.library_profiles,
+                "user_wire_styles": self.user_wire_styles,
                 "external_editors": self.external_editors,
                 "prefer_system_latex_for_math": self.prefer_system_latex_for_math,
                 "latex_bin_path": self.latex_bin_path,
@@ -480,6 +487,14 @@ class AppSettings:
                     self.new_document_profile = dict(raw_new)
                 self.library_hides_migrated = bool(data.get(
                     "library_hides_migrated", self.library_hides_migrated))
+                raw_styles = data.get("user_wire_styles", {})
+                if isinstance(raw_styles, dict):
+                    from diagrammer.modes.wire_styles import (
+                        set_user_styles,
+                        user_styles,
+                    )
+                    set_user_styles(raw_styles)
+                    self.user_wire_styles = user_styles()
                 raw_profiles = data.get("library_profiles", {})
                 if isinstance(raw_profiles, dict):
                     self.library_profiles = {
@@ -761,6 +776,21 @@ class SettingsDialog(QDialog):
         line_reset.setAutoDefault(False)
         line_reset.clicked.connect(self._reset_line_defaults)
         line_layout.addWidget(line_reset, alignment=Qt.AlignmentFlag.AlignRight)
+
+        # Wire styles the user saved or deleted (Properties ▸ Save Style…).
+        styles_group = QGroupBox("Wire Styles")
+        styles_box = QVBoxLayout(styles_group)
+        self._wire_styles_note = QLabel()
+        self._wire_styles_note.setWordWrap(True)
+        styles_box.addWidget(self._wire_styles_note)
+        self._wire_styles_reset = QPushButton(
+            "Reset Wire Styles to Factory Defaults…")
+        self._wire_styles_reset.setAutoDefault(False)
+        self._wire_styles_reset.clicked.connect(self._reset_wire_styles)
+        styles_box.addWidget(self._wire_styles_reset,
+                             alignment=Qt.AlignmentFlag.AlignRight)
+        self._refresh_wire_styles_note()
+        line_layout.addWidget(styles_group)
         line_layout.addStretch()
 
         tabs.addTab(_scrollable(line_tab), "Line Styles")
@@ -1417,6 +1447,43 @@ class SettingsDialog(QDialog):
         if c.isValid():
             self._line_color = c
             self._update_color_btn(self._line_color_btn, c)
+
+    def _refresh_wire_styles_note(self) -> None:
+        saved = self._settings.user_wire_styles
+        changed = sum(1 for v in saved.values() if v is not None)
+        deleted = sum(1 for v in saved.values() if v is None)
+        if not saved:
+            text = "Every wire style is as shipped."
+        else:
+            parts = []
+            if changed:
+                parts.append(f"{changed} saved")
+            if deleted:
+                parts.append(f"{deleted} deleted")
+            text = ("You have " + " and ".join(parts) + " wire style"
+                    + ("s" if changed + deleted > 1 else "")
+                    + ". Wires keep how they look when styles are reset.")
+        self._wire_styles_note.setText(text)
+        self._wire_styles_reset.setEnabled(bool(saved))
+
+    def _reset_wire_styles(self) -> None:
+        """Forget every saved or deleted wire style. Takes effect at once,
+        like a library operation, not on OK: there is nothing to undo it
+        against."""
+        from PySide6.QtWidgets import QMessageBox
+
+        from diagrammer.modes.wire_styles import set_user_styles
+        answer = QMessageBox.question(
+            self, "Reset Wire Styles",
+            "Put every wire style back as shipped? Styles you saved are "
+            "removed and deleted ones come back. Wires already drawn keep "
+            "how they look.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._settings.user_wire_styles = {}
+        set_user_styles({})
+        self._settings.save()
+        self._refresh_wire_styles_note()
 
     def _reset_line_defaults(self) -> None:
         self._line_width_spin.setValue(3.0)

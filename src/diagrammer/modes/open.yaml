@@ -6,6 +6,27 @@ version: 1
 order: 100
 show_all_libraries: true
 
+# Wire styles (phase 2; field reference in docs/modes.md). Lengths in dash
+# are visible dash / gap lengths in wire widths, drawn with round caps.
+# A field left out means what a wire gets without a style: the leads'
+# width, the app's default colour and corner radius, the wire's own routing.
+wire_styles:
+  solid:
+    name: Solid
+    default: true
+  dashed:
+    name: Dashed
+    dash: [3, 2]
+  long_dash:
+    name: Long dash
+    dash: [6, 3]
+  dash_dot:
+    name: Dash-dot
+    dash: [6, 2, 1, 2]
+  dotted:
+    name: Dotted
+    dash: [0, 2.5]
+
 presentations:
   default:
     name: Any

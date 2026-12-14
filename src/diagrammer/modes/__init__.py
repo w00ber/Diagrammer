@@ -17,6 +17,8 @@ the same scan-order precedence as the component overlay
 were hardcoded in four places. **Phase 1** adds the document profile
 (:mod:`diagrammer.modes.profile`): a ``.dgm`` records its mode and
 presentation, and the library panel and wiring checks follow it.
+**Phase 2** adds named wire styles (:class:`WireStyle`, a manifest's
+``wire_styles``), resolved by :mod:`diagrammer.modes.wire_styles`.
 
 * ``svglint.profiles.BUILTIN_PROFILES`` — :func:`library_profiles`
 * ``svglint.twins.TWIN_LIBRARIES`` and ``wirecheck.scene.WEIGHT_LIBRARIES``
@@ -93,6 +95,68 @@ class LabelSpec:
     port_sizes: tuple[float, float] | None = None
 
 
+#: Routing values a wire style may name (ConnectionItem's ROUTE_* constants).
+WIRE_ROUTINGS = ("ortho", "ortho_45", "direct")
+
+#: Fields a wire style sets, which a presentation or a document may override.
+WIRE_STYLE_FIELDS = ("name", "width", "width_scale", "color",
+                     "corner_radius", "routing", "dash")
+
+
+@dataclass(frozen=True)
+class WireStyle:
+    """A named wire preset (phase 2): what "Dashed" or "Signal" looks like.
+
+    Every field but ``id`` and ``name`` may be ``None``, which means "what
+    a wire gets without a style": the leads' width, the app's default
+    colour and corner radius, and the routing the wire already has. So a
+    style with nothing set (Circuits' ``solid``) draws exactly as wires did
+    before styles existed.
+
+    ``dash`` is the *visible* dash and gap lengths in multiples of the wire
+    width (``(3, 2)``: a dash three widths long, a gap two), so one pattern
+    reads the same on a 2 pt and a 3 pt wire. Dashed wires are drawn with
+    round caps and each dash shortened by one width, so the visible length
+    is the one written here; ``0`` gives round dots. Empty is solid.
+    """
+
+    id: str
+    name: str
+    #: absolute width in pt; wins over ``width_scale``.
+    width: float | None = None
+    #: times the leads' width (1.5 for a heavier run).
+    width_scale: float | None = None
+    #: ``#rrggbb``.
+    color: str | None = None
+    corner_radius: float | None = None
+    #: one of :data:`WIRE_ROUTINGS`, or ``None`` to keep the wire's own.
+    routing: str | None = None
+    dash: tuple[float, ...] = ()
+    #: the style a new wire in this mode starts with.
+    default: bool = False
+
+    def with_fields(self, fields: Mapping[str, Any], where: str = "style"
+                    ) -> "WireStyle":
+        """This style with *fields* (a manifest or document override)
+        applied. Raises :class:`ManifestError` on a bad value."""
+        if not fields:
+            return self
+        return _wire_style(self.id, {**self.to_data(), **dict(fields)},
+                           where, default=self.default)
+
+    def to_data(self) -> dict:
+        """The fields that are set, as a manifest or .dgm writes them."""
+        out: dict[str, Any] = {"name": self.name}
+        for key in ("width", "width_scale", "color", "corner_radius",
+                    "routing"):
+            val = getattr(self, key)
+            if val is not None:
+                out[key] = val
+        if self.dash:
+            out["dash"] = list(self.dash)
+        return out
+
+
 @dataclass(frozen=True)
 class Presentation:
     id: str
@@ -102,6 +166,8 @@ class Presentation:
     #: what it is for, in a few words ("papers", "talks"). The MCP server's
     #: instructions list libraries with it.
     purpose: str = ""
+    #: per-style field overrides for this presentation, by style id.
+    wire_styles: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -119,6 +185,9 @@ class Mode:
     leads: str = "required"
     #: the Open mode: offer every library. Read from a later phase.
     show_all_libraries: bool = False
+    #: named wire presets (phase 2), in menu order. Empty: the mode uses
+    #: the Open mode's (see :mod:`diagrammer.modes.wire_styles`).
+    wire_styles: tuple[WireStyle, ...] = ()
     #: the manifest file, and whether it shipped or is the user's.
     path: Path | None = None
     origin: str = "builtin"
@@ -310,6 +379,76 @@ def _labels(raw: Any, where: str) -> LabelSpec | None:
     )
 
 
+def _dash(val: Any, where: str) -> tuple[float, ...]:
+    if val is None or val == "" or val == []:
+        return ()
+    if isinstance(val, str):  # "3, 2" from a hand-written file
+        try:
+            val = [float(x) for x in val.replace(",", " ").split()]
+        except ValueError as exc:
+            raise ManifestError(f"{where}: expected numbers, got {val!r}") from exc
+    if not isinstance(val, (list, tuple)):
+        raise ManifestError(f"{where}: expected [dash, gap, ...], got {val!r}")
+    nums = tuple(_num(v, where) for v in val)
+    if any(v < 0 for v in nums) or not any(v > 0 for v in nums):
+        raise ManifestError(f"{where}: lengths must be >= 0 and not all 0")
+    return nums
+
+
+def _wire_style(sid: str, raw: Any, where: str, *,
+                default: bool | None = None) -> WireStyle:
+    raw = _map(raw, where)
+    routing = _str(raw.get("routing"), f"{where}.routing", nullable=True)
+    if routing is not None and routing not in WIRE_ROUTINGS:
+        raise ManifestError(f"{where}.routing: one of "
+                            f"{', '.join(WIRE_ROUTINGS)}, got {routing!r}")
+    color = _str(raw.get("color"), f"{where}.color", nullable=True)
+    if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ManifestError(f"{where}.color: expected #rrggbb, got {color!r}")
+    return WireStyle(
+        id=sid,
+        name=_str(raw.get("name", sid), f"{where}.name"),
+        width=_num(raw.get("width"), f"{where}.width", nullable=True,
+                   positive=True),
+        width_scale=_num(raw.get("width_scale"), f"{where}.width_scale",
+                         nullable=True, positive=True),
+        color=color.lower() if color else None,
+        corner_radius=_num(raw.get("corner_radius"),
+                           f"{where}.corner_radius", nullable=True),
+        routing=routing,
+        dash=_dash(raw.get("dash"), f"{where}.dash"),
+        default=bool(raw.get("default", False)) if default is None else default,
+    )
+
+
+def _wire_styles(raw: Any, where: str) -> tuple[WireStyle, ...]:
+    styles = tuple(_wire_style(str(sid), sraw, f"{where}.{sid}")
+                   for sid, sraw in _map(raw, where).items())
+    for st in styles:
+        if "/" in st.id or not st.id:
+            raise ManifestError(f"{where}.{st.id}: a style id may not be "
+                                "empty or contain '/'")
+    if sum(st.default for st in styles) > 1:
+        raise ManifestError(f"{where}: more than one default style")
+    return styles
+
+
+def _style_overrides(raw: Any, where: str, known: tuple[WireStyle, ...]
+                     ) -> tuple[tuple[str, tuple[tuple[str, Any], ...]], ...]:
+    out = []
+    ids = {st.id: st for st in known}
+    for sid, fields in _map(raw, where).items():
+        fields = _map(fields, f"{where}.{sid}")
+        base = ids.get(str(sid))
+        if base is None:
+            raise ManifestError(f"{where}.{sid}: no such wire style in "
+                                "this mode")
+        base.with_fields(fields, f"{where}.{sid}")  # validate now
+        out.append((str(sid), tuple((str(k), v) for k, v in fields.items()
+                                    if k in WIRE_STYLE_FIELDS)))
+    return tuple(out)
+
+
 def mode_from_data(data: Any, origin: str = "<manifest>", *,
                    path: Path | None = None,
                    source: str = "builtin") -> Mode:
@@ -323,6 +462,8 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
     pres_raw = _map(data.get("presentations"), f"{origin}: presentations")
     if not pres_raw:
         raise ManifestError(f"{origin}: no presentations")
+    wire_styles = _wire_styles(data.get("wire_styles"),
+                               f"{origin}: wire_styles")
     presentations = []
     for pid, praw in pres_raw.items():
         where = f"{origin}: presentations.{pid}"
@@ -336,6 +477,8 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
             libraries=libs,
             labels=_labels(praw.get("labels"), f"{where}.labels"),
             purpose=_str(praw.get("purpose", ""), f"{where}.purpose"),
+            wire_styles=_style_overrides(praw.get("wire_styles"),
+                                         f"{where}.wire_styles", wire_styles),
         ))
     leads = _str(data.get("leads", "required"), f"{origin}: leads")
     if leads not in ("required", "optional", "none"):
@@ -350,6 +493,7 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
         shared=bool(data.get("shared", False)),
         leads=leads,
         show_all_libraries=bool(data.get("show_all_libraries", False)),
+        wire_styles=wire_styles,
         path=path,
         origin=source,
     )
@@ -513,7 +657,7 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
-    "Presentation", "available_modes", "builtin_modes", "label_defaults",
+    "Presentation", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
     "twin_sets", "user_modes_dir",

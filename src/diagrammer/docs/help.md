@@ -491,7 +491,20 @@ follows the diagram in front and updates as you edit, including on undo.
 
 ### Wire properties
 
-Select a wire to edit in the Properties panel: width, color, corner radius, and routing mode (Ortho, Ortho+45°, Direct). When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
+Select a wire to edit in the Properties panel: style, line pattern, width, color, corner radius, and routing mode (Ortho, Ortho+45°, Direct). When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
+
+### Wire styles
+
+Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, **Long dash**, **Dash-dot** and **Dotted**. Pick one under **Style** in the Properties panel (for one wire or a whole selection; one undo step), or right-click a wire and choose **Wire Style**. The settings in the outlined box under **Style** (line pattern, width, corner radius, colour, routing) belong to the style. **Line → Custom…** takes your own dash and gap lengths in wire widths (`4, 1`; `0` draws round dots).
+
+- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair/flowchart part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
+- **New wires** get the mode's default style, which is solid and takes its leads' width and colour, the same as before styles existed.
+- **Dashes** are drawn with round caps, and pattern lengths are measured in wire widths, so a dash reads the same on a 2 pt and a 3 pt wire.
+- **Changing a setting by hand** marks the style modified: it shows as **Dashed\***, with *\* Style modified. Not saved.* under the settings. Pick the style again to drop your changes.
+- **Save Style…** keeps the wire's look as a style. Keep the name to update that style (other wires still using it follow, one undo step), or type a new one to add a style to the mode. Saved styles belong to you, not the diagram, so every diagram offers them.
+- **Delete Style…** removes the wire's style from the list, after asking. Wires that use it keep how they look. The mode's default style can't be deleted.
+- **Settings → Line Styles → Reset Wire Styles to Factory Defaults…** removes your saved styles and brings deleted ones back.
+- Files from before wire styles open unchanged: their wires are Custom and solid.
 
 ---
 
