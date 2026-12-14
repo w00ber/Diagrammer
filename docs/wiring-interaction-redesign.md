@@ -345,6 +345,15 @@ decision; C does.
   clamp. Both take an optional point list so code working from a drag
   snapshot uses the same rule as code reading the live route.
 
+- 2026-12-14: **A junction does not pull a chain along by itself.**
+  Since step A, grabbing one free end of a free wire carried the far
+  end too: the reach started from every selected item, junctions
+  included, and on a wire with no part on it nothing pruned the far
+  end, so the whole wire moved. Now only a selected non-junction (or a
+  selected wire) starts the reach; a selected junction relays it once
+  it arrives. Dragging a free end, a bend or a tee alone moves that
+  junction and rubber-bands its wires.
+
 ## What is left
 
 Candidates for a later pass, none of them load-bearing.

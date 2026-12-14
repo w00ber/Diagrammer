@@ -16,7 +16,11 @@ inferred from the wire graph in two sweeps:
 
 1. *Reach* — every junction wired to a selected item, then every
    junction wired to one of those, and so on along junction-to-junction
-   wires (a rail, a bend chain).
+   wires (a rail, a bend chain). A selected junction is a mover, but it
+   only passes the reach on when the reach already got to it from
+   something else: a junction never pulls a chain along by itself.
+   Otherwise grabbing one free end of a free wire would carry the other
+   end, and the whole wire would move instead of the end.
 2. *Prune* — drop any reached junction with a wire to an unselected
    component, then any junction whose neighbour was just dropped, until
    nothing changes. A rail that runs on to something the user left out
@@ -80,8 +84,11 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
                 if isinstance(comp, JunctionItem) and id(comp) not in selected_ids:
                     seed_junctions[id(comp)] = comp
 
-    # junction id -> (junction, [neighbour items])
+    # junction id -> (junction, [neighbour items]); selected junctions
+    # are kept apart, in ``selected_links``, because they move anyway
+    # and only relay the reach.
     neighbours: dict[int, tuple] = {}
+    selected_links: dict[int, list] = {}
     wires: list[ConnectionItem] = []
     for it in scene_items:
         if not isinstance(it, ConnectionItem):
@@ -90,24 +97,44 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
         a = it.source_port.component if it.source_port else None
         b = it.target_port.component if it.target_port else None
         for jct, other in ((a, b), (b, a)):
-            if not isinstance(jct, JunctionItem) or id(jct) in selected_ids:
+            if not isinstance(jct, JunctionItem):
+                continue
+            if id(jct) in selected_ids:
+                selected_links.setdefault(id(jct), []).append(other)
                 continue
             neighbours.setdefault(id(jct), (jct, []))[1].append(other)
 
-    # 1. Reach outward from the selection along junction chains.
+    # 1. Reach outward from the selection along junction chains. Only a
+    # selected item that is not a junction (or a selected wire) starts
+    # the reach; selected junctions relay it once it arrives.
+    starters = {
+        id(i) for i in items if not isinstance(i, JunctionItem)
+    }
+    relays: set[int] = set()
     reached: set[int] = {
         jid for jid, (_, others) in neighbours.items()
-        if any(id(o) in selected_ids for o in others)
+        if any(id(o) in starters for o in others)
     }
     reached |= {jid for jid in seed_junctions if jid in neighbours}
     frontier = set(reached)
+    # Selected junctions wired straight to a starter or a seed wire's
+    # end relay from the start.
+    for jid, others in selected_links.items():
+        if any(id(o) in starters or id(o) in reached for o in others):
+            relays.add(jid)
+            frontier.add(jid)
     while frontier:
         nxt = set()
         for jid in frontier:
-            for o in neighbours[jid][1]:
+            links = (selected_links[jid] if jid in selected_links
+                     else neighbours[jid][1])
+            for o in links:
                 oid = id(o)
                 if oid in neighbours and oid not in reached:
                     reached.add(oid)
+                    nxt.add(oid)
+                elif oid in selected_links and oid not in relays:
+                    relays.add(oid)
                     nxt.add(oid)
         frontier = nxt
 
