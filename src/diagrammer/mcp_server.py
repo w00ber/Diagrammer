@@ -123,6 +123,16 @@ Conventions:
   on the load lock's flat top). Wires take the pumping or gas line style
   from the port kinds. Name a vessel with add_text inside it. Vessels
   stretch both ways in 40 px steps; the dome and mid-wall ports stay centred.
+- Plumbing (PLUMBING): a plan / schematic of household piping. Fixtures
+  (lavatory, kitchen_sink, toilet, bathtub, shower, dishwasher,
+  washing_machine, floor_drain) take supplies at the top, "hot" left of
+  "cold", and drain at the bottom ("drain"). Valves and inline equipment
+  run left-right, "in" to "out" (check valve and circulator flow that
+  way). Port kinds cold/hot/drain/vent/gas set the wire style (Cold water,
+  Hot water, Waste, Vent, Gas); a wire between two parts with no kind
+  (valve to valve, or from a node) starts as plain Pipe, so pass style=
+  ("cold", "hot", "hot_return", "waste", "vent", "gas") for those. Use
+  add_node for tees. Hot into a cold port is reported as a warning.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and

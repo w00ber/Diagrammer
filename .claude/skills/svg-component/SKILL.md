@@ -41,6 +41,8 @@ ships once per library so a figure reads correctly at its final size:
 | `CRYO_WIRING_6pt` | 6 px |
 | `JOETEK_2pt` | 2 px (body outline 1.5) |
 | `JOETEK_3pt` | 3 px (body outline 2) |
+| `PLUMBING_2pt` | 2 px (body outline 1.5) |
+| `PLUMBING_3pt` | 3 px (body outline 2) |
 
 The table mirrors the **mode manifests**, `src/diagrammer/modes/*.yaml`, which
 are the source of truth: each mode (Circuits, Cryo wiring, Flair, Flowchart)
@@ -57,7 +59,8 @@ takes them, which is why a mismatch is visible.
 library's weight — not in one library only.
 
 **`PAPER_2pt` and `SLIDES_3pt` parts come in twins** (a mode with two or more
-presentations is a twin set: Circuits, and Vacuum's JOETEK pair. Parts
+presentations is a twin set: Circuits, Vacuum's JOETEK pair and Plumbing's
+PLUMBING pair. Parts
 pair only inside their own set, never across modes). Convert to Library swaps
 a placed part for its twin and re-attaches wires *by port name*, so the two
 files must have the same file name and relative path, the same port names, and
@@ -75,6 +78,13 @@ vessels with ports on the wall, `vac` / `gas` port kinds, Joe's pump and
 valve shapes) are in the spec's "The vacuum library (JOETEK)" section;
 follow them for a new vacuum part, and show Joe a preview first: they are
 his own symbols.
+
+**Plumbing (PLUMBING) is generated** the same way, by
+`tools/gen_plumbing.py`. Its house rules (plan-view fixtures, supplies at the
+top with hot left of cold, drain at the bottom, inline parts left to right,
+`cold` / `hot` / `drain` / `vent` / `gas` port kinds) are in the spec's "The
+plumbing library (PLUMBING)" section. Show Joe a preview of a new symbol
+before committing it.
 
 Body weight is *not* standardised (bodies range 1.6–3.2 px, and `SP6T` uses
 2.7 px while `SPDT` uses 2 px). Open the specific neighbour the new part will
