@@ -21,7 +21,7 @@ leads: optional
 # Pipes turn square, as elbows do. Colours are the usual ones on colour
 # plumbing diagrams (blue cold, red hot); patterns keep them apart in black
 # and white: Hot return is long-dashed, Vent dashed, Gas dash-dot. A wire between
-# parts with no kind starts as Pipe (black).
+# parts with no kind takes the style already on the line, else Pipe (black).
 wire_styles:
   pipe:
     name: Pipe
@@ -54,6 +54,19 @@ wire_styles:
     color: "#b26a00"
     dash: [6, 2, 1, 2]
     corner_radius: 0
+  heat_supply:
+    name: Heating supply
+    color: "#e65100"
+    corner_radius: 0
+  heat_return:
+    name: Heating return
+    color: "#e65100"
+    dash: [3, 2]
+    corner_radius: 0
+  solar:
+    name: Solar loop
+    color: "#2e7d32"
+    corner_radius: 0
 
 # What runs through a port (data-kind on the port circle). Valves, unions,
 # caps, the expansion tank and the circulator carry none and join any line.
@@ -75,6 +88,15 @@ port_kinds:
   gas:
     name: Gas
     wire_style: gas
+  heat_supply:
+    name: Heating supply
+    wire_style: heat_supply
+  heat_return:
+    name: Heating return
+    wire_style: heat_return
+  solar:
+    name: Solar loop
+    wire_style: solar
 
 presentations:
   paper:
@@ -106,6 +128,12 @@ presentations:
         width: 2
       gas:
         width: 2
+      heat_supply:
+        width: 2
+      heat_return:
+        width: 2
+      solar:
+        width: 2
   slides:
     name: Slides
     purpose: talks
@@ -134,4 +162,10 @@ presentations:
       vent:
         width: 3
       gas:
+        width: 3
+      heat_supply:
+        width: 3
+      heat_return:
+        width: 3
+      solar:
         width: 3
