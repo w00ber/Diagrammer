@@ -64,6 +64,27 @@ from diagrammer.svglint.model import Finding, Marker
 
 logger = logging.getLogger(__name__)
 
+
+def can_write_file(path: Path) -> bool:
+    """Could *path* be overwritten in place (and its folder take a new file)?
+
+    ``os.access`` answers from the permission bits, which is right on macOS
+    and Linux. On Windows it only sees the read-only attribute and ignores
+    the folder's access-control list, so a tree under ``C:\\Program Files``
+    reads as writable and the save would then fail. There the only reliable
+    answer is to try: create and remove a scratch file in the folder.
+    """
+    path = Path(path)
+    if os.name != "nt":
+        return os.access(path.parent, os.W_OK) and os.access(path, os.W_OK)
+    import tempfile
+    try:
+        with tempfile.TemporaryFile(dir=path.parent):
+            pass
+    except OSError:
+        return False
+    return not path.exists() or os.access(path, os.W_OK)
+
 SEVERITY_COLOR = {
     "error": QColor("#D0342C"),
     "warning": QColor("#D98B00"),
@@ -1295,8 +1316,7 @@ class ComponentInspectorDialog(QDialog):
         """
         if not self._target_is_builtin:
             return False
-        return os.access(self._path.parent, os.W_OK) and os.access(
-            self._path, os.W_OK)
+        return can_write_file(self._path)
 
     @property
     def _target_is_builtin(self) -> bool:

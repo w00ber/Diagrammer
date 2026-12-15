@@ -54,6 +54,9 @@ def ensure_qapp() -> QApplication:
     if app is None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         app = QApplication([])
+        # The default label font ships with the app (utils/bundled_fonts.py).
+        from diagrammer.utils.bundled_fonts import register_qt_fonts
+        register_qt_fonts()
     return app
 
 

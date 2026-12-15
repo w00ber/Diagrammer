@@ -23,6 +23,7 @@ from diagrammer.items.component_item import ComponentItem
 from diagrammer.items.label_item import LabelState, align_point
 from diagrammer.models.component_def import ComponentDef
 from diagrammer.models.library import ComponentLibrary
+from diagrammer.utils.text_size import scene_size
 
 COMPONENTS = Path(__file__).resolve().parent.parent / "src/diagrammer/components"
 RES1 = COMPONENTS / "PAPER_2pt/circuits/LCR/RES1.svg"
@@ -56,7 +57,12 @@ def _place(scene, path=RES1) -> ComponentItem:
 
 
 def _scene_rect(label):
-    return label.mapRectToScene(label._text_rect())
+    """The label's text on the canvas, from cap height to baseline: the box
+    the code aligns on the anchor (``_place_rect``). The full line box also
+    holds the font's ascender and descender space, which differ with the
+    platform's font rasteriser (whole pixels with FreeType and on Windows,
+    fractional on macOS), so it is the wrong thing to centre or keep clear."""
+    return label.mapRectToScene(label._place_rect())
 
 
 def _body(item):
@@ -180,7 +186,7 @@ def test_smart_label_leans_with_the_part_but_never_upside_down(
         expected, abs=1e-6)
     # Tilted, so compare the true outlines rather than their bounding boxes.
     label = item.labels["name"]
-    outline = label.mapToScene(label._text_rect())
+    outline = label.mapToScene(label._place_rect())
     body = item.mapToScene(QRectF(9, 21.7, 22, 56.4))
     assert not outline.intersects(body)
 
@@ -461,7 +467,7 @@ def test_generated_slots_carry_the_library_label_size(scene, lib, size):
     item = _place(scene, COMPONENTS / lib / "circuits/LCR/RES1.svg")
     for label in item.labels.values():
         assert label.default_size == size
-        assert label.font().pointSizeF() == size
+        assert scene_size(label.font()) == size
 
 
 def test_size_override_is_undoable_and_round_trips(scene, tmp_path):
@@ -470,7 +476,7 @@ def test_size_override_is_undoable_and_round_trips(scene, tmp_path):
     before = label._text_rect().height()
     change_label(item, "value", title="Label Size", shown=True, size=18.0)
     assert label.size == 18.0
-    assert label.font().pointSizeF() == 18.0
+    assert scene_size(label.font()) == 18.0
     assert label._text_rect().height() > before
 
     out = tmp_path / "size.dgm"
@@ -480,11 +486,11 @@ def test_size_override_is_undoable_and_round_trips(scene, tmp_path):
     fresh = DiagramScene(library=ComponentLibrary())
     DiagramSerializer.load(fresh, out)
     [loaded] = [i for i in fresh.items() if isinstance(i, ComponentItem)]
-    assert loaded.labels["value"].font().pointSizeF() == 18.0
+    assert scene_size(loaded.labels["value"].font()) == 18.0
 
     scene.undo_stack.undo()
     assert label.size == label.default_size == 10.0
-    assert label.font().pointSizeF() == 10.0
+    assert scene_size(label.font()) == 10.0
 
 
 def test_default_size_is_not_written_to_the_file():

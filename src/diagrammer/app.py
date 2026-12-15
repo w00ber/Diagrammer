@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtGui import QColor, QFontDatabase, QIcon
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication
 
 # Theming lives in the sciappkit framework now (it was originally lifted
@@ -35,16 +35,10 @@ def _load_app_icon() -> QIcon:
 
 
 def _register_bundled_fonts() -> None:
-    """Register bundled CMU (Computer Modern Unicode) fonts with Qt.
-
-    This makes CMU Serif and CMU Sans Serif available on all platforms
-    without requiring the user to install them system-wide.
-    """
-    fonts_dir = Path(__file__).resolve().parent / "fonts"
-    if not fonts_dir.is_dir():
-        return
-    for otf in fonts_dir.glob("*.otf"):
-        QFontDatabase.addApplicationFont(str(otf))
+    """Register the bundled CMU and STIX Two Text fonts with Qt, so the
+    default font exists on every platform (see utils/bundled_fonts.py)."""
+    from diagrammer.utils.bundled_fonts import register_qt_fonts
+    register_qt_fonts()
 
 
 def create_app(argv: list[str] | None = None) -> tuple[QApplication, MainWindow]:

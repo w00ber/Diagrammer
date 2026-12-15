@@ -13,6 +13,11 @@ mistake.
 
 No third-party dependency: on macOS the Finder's own behaviour is a rename into
 ``~/.Trash`` with a numeric suffix on collision, which is what this does.
+Everywhere else Qt's ``QFile.moveToTrash`` does the platform's own thing: the
+Recycle Bin on Windows (where there is no trash folder to rename into, and
+this used to raise, which broke Remove and Revert), and the XDG trash with its
+``.trashinfo`` sidecar on Linux, so the desktop's Restore knows where a file
+came from. On Linux the plain rename is kept as a fallback.
 """
 
 from __future__ import annotations
@@ -39,6 +44,20 @@ def trash_dir() -> Path | None:
     return None
 
 
+def _qt_move_to_trash(path: Path) -> Path | None:
+    """``QFile.moveToTrash``: where the file landed, or None if Qt could not
+    trash it. Needs no QApplication."""
+    try:
+        from PySide6.QtCore import QFile
+    except ImportError:
+        return None
+    f = QFile(str(path))
+    if not f.moveToTrash():
+        logger.warning("Qt could not move %s to the trash", path)
+        return None
+    return Path(f.fileName())
+
+
 def unique_name(directory: Path, name: str) -> str:
     """``cap.svg`` -> ``cap 2.svg`` when taken, matching the Finder's style."""
     target = directory / name
@@ -61,6 +80,12 @@ def move_to_trash(path: Path) -> Path | None:
     path = Path(path)
     if not path.exists():
         return None
+    if sys.platform != "darwin":
+        landed = _qt_move_to_trash(path)
+        if landed is not None:
+            return landed
+        if sys.platform == "win32":
+            raise OSError(f"could not move {path} to the Recycle Bin")
     directory = trash_dir()
     if directory is None:
         raise OSError(f"no Trash folder known for platform {sys.platform!r}")

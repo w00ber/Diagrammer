@@ -74,5 +74,7 @@ diagrammer = [
     "docs/*.png",
     "docs/*.svg",
     "fonts/*.otf",
+    "fonts/*.ttf",
     "fonts/OFL.txt",
+    "fonts/OFL-STIX.txt",
 ]

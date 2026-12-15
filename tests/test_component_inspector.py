@@ -571,11 +571,14 @@ def test_a_real_toggle_still_schedules_one_recompute(workspace) -> None:
 # ==========================================================================
 
 def test_save_to_library_is_offered_only_where_the_tree_is_writable(
-        workspace) -> None:
+        workspace, monkeypatch) -> None:
     """A source checkout can curate the shipped libraries; an installed .app
-    cannot, because the bundle is read-only and code-signed."""
-    import os
-    import stat
+    cannot, because the bundle is read-only and code-signed.
+
+    The read-only half patches the writability check rather than chmod-ing
+    the folder: chmod cannot make a folder read-only on Windows, or for
+    root. ``test_can_write_file_*`` cover the check itself."""
+    from diagrammer.panels import component_inspector as ci
 
     builtin, overlay = workspace
     dlg, path = open_inspector(builtin, overlay, MANGLED)
@@ -585,16 +588,40 @@ def test_save_to_library_is_offered_only_where_the_tree_is_writable(
         dlg._refresh_save_buttons()
         assert dlg._save_builtin_btn.isEnabled()
 
-        mode = path.parent.stat().st_mode
-        os.chmod(path.parent, mode & ~stat.S_IWUSR)
-        try:
-            assert not dlg._builtin_is_writable
-            dlg._refresh_save_buttons()
-            assert not dlg._save_builtin_btn.isVisible()
-        finally:
-            os.chmod(path.parent, mode)
+        monkeypatch.setattr(ci, "can_write_file", lambda p: False)
+        assert not dlg._builtin_is_writable
+        dlg._refresh_save_buttons()
+        assert not dlg._save_builtin_btn.isVisible()
     finally:
         dlg.deleteLater()
+
+
+def test_can_write_file_in_a_writable_folder(tmp_path) -> None:
+    from diagrammer.panels.component_inspector import can_write_file
+    f = tmp_path / "lib" / "part.svg"
+    f.parent.mkdir()
+    f.write_text("<svg/>", encoding="utf-8")
+    assert can_write_file(f)
+    assert list(f.parent.iterdir()) == [f]      # the probe cleaned up
+
+
+def test_can_write_file_refuses_a_read_only_folder(tmp_path) -> None:
+    """The real check, where the platform can set the premise up."""
+    import os
+    import stat
+
+    from diagrammer.panels.component_inspector import can_write_file
+    if os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0):
+        pytest.skip("chmod cannot make a folder read-only here")
+    f = tmp_path / "lib" / "part.svg"
+    f.parent.mkdir()
+    f.write_text("<svg/>", encoding="utf-8")
+    mode = f.parent.stat().st_mode
+    os.chmod(f.parent, mode & ~stat.S_IWUSR)
+    try:
+        assert not can_write_file(f)
+    finally:
+        os.chmod(f.parent, mode)
 
 
 def test_save_to_library_overwrites_rather_than_forking(
@@ -945,8 +972,13 @@ def test_the_long_path_in_the_header_cannot_widen_the_window(
         builtin_root=builtin, overlay_root=overlay)
     try:
         dlg.show()
+        from PySide6.QtWidgets import QWidget
+        wide = sorted(((w.minimumSizeHint().width(), type(w).__name__,
+                        w.objectName() or getattr(w, "text", lambda: "")()[:40])
+                       for w in dlg.findChildren(QWidget) if w.isVisible()),
+                      reverse=True)[:8]
         assert dlg.minimumSizeHint().width() < 900, (
-            "the header must not pin the dialog open")
+            f"the header must not pin the dialog open; widest: {wide}")
         dlg.resize(640, 560)
         assert dlg.width() <= 800
     finally:

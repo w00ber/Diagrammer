@@ -64,6 +64,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsTextItem
 
 from diagrammer.models.component_def import LABEL_DIRECTIONS
 from diagrammer.utils.polarity import display_color
+from diagrammer.utils.text_size import set_scene_size
 
 if TYPE_CHECKING:
     from diagrammer.items.component_item import ComponentItem
@@ -267,7 +268,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         self._default_size = size
         self._default_family = family
         font = QFont(family)
-        font.setPointSizeF(size)
+        set_scene_size(font, size)
         self.setFont(font)
         self.document().setDocumentMargin(0)
         opt = self.document().defaultTextOption()
@@ -375,7 +376,7 @@ class ComponentLabelItem(QGraphicsTextItem):
         self._state = state
         if size_changed or font_changed:
             font = self.font()
-            font.setPointSizeF(self.size)
+            set_scene_size(font, self.size)
             font.setFamily(self.font_family)
             self.setFont(font)
         if (text_changed or size_changed or font_changed or had_preview) \
@@ -528,12 +529,10 @@ class ComponentLabelItem(QGraphicsTextItem):
     def _render_math(self, text: str) -> QSvgRenderer | None:
         from diagrammer.items.annotation_item import _render_latex_svg
         try:
-            # Match the live text's size on screen. matplotlib sizes in
-            # points of 1/72 in; Qt turns points into pixels at the
-            # screen's logical DPI (72 on macOS, 96 elsewhere).
-            from PySide6.QtGui import QFontInfo
-            px = QFontInfo(self.font()).pixelSize() or self.font().pointSizeF()
-            svg = _render_latex_svg(text, float(px),
+            # matplotlib sizes in points of 1/72 in, which are scene units
+            # (see utils/text_size.py), so the label's own size matches the
+            # live text at any screen DPI.
+            svg = _render_latex_svg(text, float(self.size),
                                     display_color(self.defaultTextColor()),
                                     font_family=self.font().family(),
                                     align=self._align)

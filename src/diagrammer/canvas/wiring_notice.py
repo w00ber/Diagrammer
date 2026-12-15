@@ -155,7 +155,10 @@ class WiringNotice(QFrame):
         m = lay.contentsMargins()
         widest = max((b.sizeHint().width() for b in buttons), default=0)
         room = max(240, view.viewport().width() - 8)
-        width = min(max(MIN_WIDTH, widest + m.left() + m.right()),
+        # The frame's own border sits outside the layout's margins; leaving
+        # it out clipped the longest button by 2 px on Windows.
+        frame = 2 * self.frameWidth()
+        width = min(max(MIN_WIDTH, widest + m.left() + m.right() + frame),
                     MAX_WIDTH, room)
         self.setFixedWidth(width)
         lay.activate()

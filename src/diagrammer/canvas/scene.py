@@ -87,6 +87,39 @@ class DiagramScene(QGraphicsScene):
     # None for a document that has not chosen one; see modes/profile.py).
     profile_changed = Signal(object)
 
+    def __del__(self) -> None:
+        """Empty the undo stack before a garbage-collected scene is torn down.
+
+        A scene with no Qt parent belongs to Python, and when it is freed as
+        part of a reference cycle (items and commands all point back at their
+        scene, so it nearly always is) the collector clears the wrappers in
+        no particular order. If it clears the undo stack's wrapper before the
+        scene's, shiboken hands each pushed command back to Python, which
+        deletes it; the scene's C++ destructor then deletes the undo stack,
+        which deletes those commands a second time. That is a double free:
+        heap corruption (0xc0000374) on Windows, a segfault on Linux. Found
+        crashing test processes at exit; the MCP server's headless diagrams
+        are Python-owned scenes too.
+
+        Finalizers run before the collector clears anything (PEP 442), so
+        here every command is still intact and Qt can delete them properly.
+        Scenes with a Qt parent (every document tab in the app) are deleted
+        by Qt, not here; ``ownedByPython`` leaves them alone.
+        """
+        try:
+            import shiboken6
+            if not (shiboken6.isValid(self) and shiboken6.ownedByPython(self)):
+                return
+            stack = self.__dict__.get("_undo_stack")
+            if stack is None or not shiboken6.isValid(stack):
+                return
+            stack.blockSignals(True)
+            stack.clear()
+        except Exception:
+            # Never raise from a finalizer (and at interpreter exit modules
+            # may already be half gone).
+            pass
+
     def __init__(self, library: ComponentLibrary | None = None, parent: QObject | None = None):
         super().__init__(parent)
         self._mode = InteractionMode.SELECT

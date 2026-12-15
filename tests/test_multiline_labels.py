@@ -122,10 +122,14 @@ def test_plain_lines_line_up_on_the_side_facing_the_part(scene):
     change_label(item, "value", shown=True, text="50 ohm\n1 W")
     name, value = item.labels["name"], item.labels["value"]
     assert name.alignment == "left" and value.alignment == "right"
-    lefts = {e[0] for e in _line_edges(name)}
-    rights = {e[1] for e in _line_edges(value)}
-    assert len(lefts) == 1, _line_edges(name)
-    assert len(rights) == 1, _line_edges(value)
+    lefts = [e[0] for e in _line_edges(name)]
+    rights = [e[1] for e in _line_edges(value)]
+    # Exact on macOS. With hinted glyph advances (FreeType, DirectWrite) Qt
+    # places an aligned line on a whole pixel and its reported width can be
+    # a pixel off, so a line may end 1 unit from its neighbour. Lines that
+    # did not line up at all would be apart by most of a word.
+    assert max(lefts) - min(lefts) <= 1.01, _line_edges(name)
+    assert max(rights) - min(rights) <= 1.01, _line_edges(value)
 
 
 def test_alignment_follows_the_part_when_it_turns(scene):
