@@ -50,7 +50,7 @@ class DiagramDocument:
     scene: DiagramScene
     view: DiagramView
     container: QWidget
-    mode_label: QLabel
+    tool_indicator: object  # canvas.tool_indicator.ToolIndicator
     hint_label: QLabel
     shortcut_overlay: object
     file_path: str | None = None
@@ -111,8 +111,8 @@ class DocumentTabsMixin:
         self._refresh_document_tab(self._active_doc)
 
     @property
-    def _mode_label(self) -> QLabel:
-        return self._active_doc.mode_label
+    def _tool_indicator(self):
+        return self._active_doc.tool_indicator
 
     @property
     def _overlay_hint_label(self) -> QLabel:
@@ -171,13 +171,15 @@ class DocumentTabsMixin:
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        # Mode readout, right-aligned above the canvas.
-        mode_label = QLabel(f"Mode: {scene.mode.name.capitalize()}")
-        mode_label.setStyleSheet("font-weight: bold;")
+        # Tool readout (Select / Wiring / Zoom), right-aligned above the
+        # canvas; it also frames the view while a non-resting tool is on.
+        from diagrammer.canvas.tool_indicator import ToolIndicator
+        tool_indicator = ToolIndicator(frame_target=view)
+        tool_indicator.sync(view, scene)
         mode_bar = QHBoxLayout()
-        mode_bar.setContentsMargins(0, 2, 6, 2)
+        mode_bar.setContentsMargins(0, 3, 6, 3)
         mode_bar.addStretch()
-        mode_bar.addWidget(mode_label)
+        mode_bar.addWidget(tool_indicator)
         layout.addLayout(mode_bar)
         layout.addWidget(view)
         # Persistent discoverability hint under the lower-right of the canvas;
@@ -194,7 +196,7 @@ class DocumentTabsMixin:
         self._untitled_counter += 1
         doc = DiagramDocument(
             scene=scene, view=view, container=container,
-            mode_label=mode_label, hint_label=hint_label,
+            tool_indicator=tool_indicator, hint_label=hint_label,
             # Parented to the viewport, so it never reaches the scene or an
             # export.
             shortcut_overlay=ShortcutOverlay(view.viewport()),
@@ -330,7 +332,7 @@ class DocumentTabsMixin:
             act.blockSignals(True)
             act.setChecked(name == "_trace_mode_act" and doc.view.trace_routing)
             act.blockSignals(False)
-        doc.mode_label.setText(f"Mode: {doc.scene.mode.name.capitalize()}")
+        doc.tool_indicator.sync(doc.view, doc.scene)
 
         self._sync_panels_to_document()
         self._sync_labels_hidden_action()
