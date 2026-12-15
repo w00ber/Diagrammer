@@ -122,10 +122,10 @@ can add your own in `~/.diagrammer/modes/`.
 |--------|-----|
 | Pan | Middle-click drag, or two-finger scroll on trackpad |
 | Zoom at cursor | Scroll wheel (pinch on trackpad) |
-| Zoom in/out (centered) | Ctrl++ / Ctrl+- |
-| Zoom to fit all | **A** or Ctrl+0 |
-| Zoom to rectangle | **Z**, then click-drag a rectangle (click to zoom in, Shift+click to zoom out) |
-| Show / hide grid | **G** |
+| Zoom in/out (centered) | <kbd data-key="view.zoom_in">Ctrl++</kbd> / <kbd data-key="view.zoom_out">Ctrl+-</kbd> |
+| Zoom to fit all | <kbd data-key="view.fit_all">A</kbd> or <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
+| Zoom to rectangle | <kbd data-key="view.zoom_window">Z</kbd>, then click-drag a rectangle (click to zoom in, Shift+click to zoom out) |
+| Show / hide grid | <kbd data-key="view.toggle_grid">G</kbd> |
 
 ### Tips
 
@@ -147,7 +147,7 @@ can add your own in `~/.diagrammer/modes/`.
 - **Search** by typing in the search box at the top of the library
 - **Grid view** — click the Grid toggle for a compact thumbnail view
 - **List view** — click the List toggle for a tree view with nested categories
-- **Part names on hover** — rest the pointer on a thumbnail or row in the library and its name appears at once; rest it on a placed part on the canvas and, after a short pause, you get its name and the library it came from. **View › Show Part Names on Hover** (key **T**) turns this on and off; Settings › Libraries has the same switch and sets the canvas pause (500 ms by default, 0 for at once).
+- **Part names on hover** — rest the pointer on a thumbnail or row in the library and its name appears at once; rest it on a placed part on the canvas and, after a short pause, you get its name and the library it came from. **View › Show Part Names on Hover** (key <kbd data-key="view.toggle_hover_names">T</kbd>) turns this on and off; Settings › Libraries has the same switch and sets the canvas pause (500 ms by default, 0 for at once).
 - **Favorites** — right-click a component, select "Add to Favorites"
 - **Recently used** — automatically shown at the top of the library
 - **Show in File Browser** — right-click a component or category to open its directory in Finder/Explorer
@@ -168,10 +168,10 @@ The grid button and **View All as Table** are toggles: while their table is the 
 
 Table views open in separate tabs. They support zoom (scroll wheel), pan (middle-button drag or two-finger scroll), and zoom window (Z key). Export the table view via File > Export as SVG/PNG/PDF while the table tab is active.
 
-**Placing a part by double-click:** double-click a part in the library panel (list or grid) or in a table. From a table, Diagrammer switches back to the diagram you were last in with the part held under the pointer; click to place it. From the panel, nothing is drawn until the pointer reaches the canvas (the status bar says a part is waiting), and then the part appears right under it. **Shift+click** places a copy and keeps holding the part for another; **Esc** or a right-click puts it back without placing. The table stays open in its tab for the next part.
+**Placing a part by double-click:** double-click a part in the library panel (list or grid) or in a table. From a table, Diagrammer switches back to the diagram you were last in with the part held under the pointer; click to place it. From the panel, nothing is drawn until the pointer reaches the canvas (the status bar says a part is waiting), and then the part appears right under it. **Shift+click** places a copy and keeps holding the part for another; <kbd data-key="canvas.escape">Esc</kbd> or a right-click puts it back without placing. The table stays open in its tab for the next part.
 
 - **Ctrl+W** — close the active tab
-- **Ctrl+Shift+]** / **Ctrl+Shift+[** — show the next / previous tab (diagrams, tables and the Validation report alike)
+- <kbd data-key="view.next_tab">Ctrl+Shift+]</kbd> / <kbd data-key="view.prev_tab">Ctrl+Shift+[</kbd> — show the next / previous tab (diagrams, tables and the Validation report alike)
 - The tab bar is hidden while only one diagram is open
 
 ### Managing Your Components
@@ -256,7 +256,7 @@ Create reusable components from your diagrams:
 1. Select the components, wires, and shapes you want to combine
 2. File > **Create Component from Selection**
 3. Choose a name and save location
-4. The new component appears in the library (press **F5** / File → Refresh Libraries if it does not)
+4. The new component appears in the library (press <kbd data-key="file.refresh_libraries">F5</kbd> / File → Refresh Libraries if it does not)
 
 Unconnected ports become the new component's ports. Stretched and styled components are baked into the exported SVG.
 
@@ -288,12 +288,12 @@ A component is picked by its drawing, not its bounding box: click on (or within 
 
 | Key | Action |
 |-----|--------|
-| **Space** | Rotate 90° counter-clockwise |
-| **Shift+Space** | Rotate 90° clockwise |
-| **R** | Fine rotate 15° CCW (around pivot port) |
-| **Shift+R** | Fine rotate 15° CW |
-| **F** | Flip horizontal |
-| **Shift+F** | Flip vertical |
+| <kbd data-key="edit.rotate_ccw">Space</kbd> | Rotate 90° counter-clockwise |
+| <kbd data-key="edit.rotate_cw">Shift+Space</kbd> | Rotate 90° clockwise |
+| <kbd data-key="edit.fine_ccw">R</kbd> | Fine rotate 15° CCW (around pivot port) |
+| <kbd data-key="edit.fine_cw">Shift+R</kbd> | Fine rotate 15° CW |
+| <kbd data-key="edit.flip_h">F</kbd> | Flip horizontal |
+| <kbd data-key="edit.flip_v">Shift+F</kbd> | Flip vertical |
 
 With grid snapping on, 90° rotations and flips keep parts on the grid: the selection turns about the grid point (or grid-cell centre) nearest its centre, so ports that were on the grid stay on it. A single part may shift slightly — up to about half a grid cell — to make this work. Wires inside the selection keep their shape and their routing mode, so they still route orthogonally when you move a part afterwards. Fine rotation can't keep the grid, and wires inside the selection switch to Direct routing.
 
@@ -302,16 +302,16 @@ With grid snapping on, 90° rotations and flips keep parts on the grid: the sele
 By default, fine rotation (R key) pivots around the component's first port. To choose a different pivot:
 
 1. **Shift+click** the desired port — it highlights green
-2. Press **R** or **Shift+R** to rotate around that port
+2. Press <kbd data-key="edit.fine_ccw">R</kbd> or <kbd data-key="edit.fine_cw">Shift+R</kbd> to rotate around that port
 3. Press **Escape** to clear the pivot
 
 ### Groups
 
 | Shortcut | Action |
 |----------|--------|
-| **Ctrl+G** | Group selected items |
-| **Ctrl+Shift+G** | Ungroup (pops one nesting level) |
-| **Ctrl+J** | Join two wires at overlapping endpoints |
+| <kbd data-key="edit.group">Ctrl+G</kbd> | Group selected items |
+| <kbd data-key="edit.ungroup">Ctrl+Shift+G</kbd> | Ungroup (pops one nesting level) |
+| <kbd data-key="edit.join_wires">Ctrl+J</kbd> | Join two wires at overlapping endpoints |
 
 Groups support nesting — grouping already-grouped items creates an outer group. Ungrouping removes only the outermost level.
 
@@ -330,8 +330,8 @@ Layers let you organize diagram elements and control their visibility and editab
 
 | Key | Action |
 |-----|--------|
-| **Shift+H** | Show / hide active layer |
-| **Shift+L** | Lock / unlock active layer |
+| <kbd data-key="edit.toggle_layer_visible">Shift+H</kbd> | Show / hide active layer |
+| <kbd data-key="edit.toggle_layer_lock">Shift+L</kbd> | Lock / unlock active layer |
 
 Both toggles are undoable, and the status bar carries a standing
 ⚠ warning for as long as any layer is hidden or locked — a hidden
@@ -347,15 +347,15 @@ Select two or more components, then:
 
 | Shortcut | Action |
 |----------|--------|
-| **Ctrl+Shift+H** | Align centers horizontally (same Y) |
-| **Ctrl+Shift+V** | Align centers vertically (same X) |
+| <kbd data-key="edit.align_h">Ctrl+Shift+H</kbd> | Align centers horizontally (same Y) |
+| <kbd data-key="edit.align_v">Ctrl+Shift+V</kbd> | Align centers vertically (same X) |
 
 #### Port-based alignment
 
 For precise port alignment instead of center alignment:
 
 1. **Ctrl+click** specific ports on different components (they turn red)
-2. Press **Ctrl+Shift+H** or **Ctrl+Shift+V**
+2. Press <kbd data-key="edit.align_h">Ctrl+Shift+H</kbd> or <kbd data-key="edit.align_v">Ctrl+Shift+V</kbd>
 3. The components move so the selected ports line up
 
 ---
@@ -377,7 +377,7 @@ While a wire is being drawn, ports are shown on the part you started from and on
 
 For precise routing with waypoints:
 
-1. Press **W** to enter trace routing mode (crosshair cursor)
+1. Press <kbd data-key="routing.trace">W</kbd> to enter trace routing mode (crosshair cursor)
 2. Click a source port, wire endpoint, or empty space to start
 3. Click on empty space to place waypoints (anchor points)
 4. Click a target port to complete the connection
@@ -411,18 +411,18 @@ Wires terminated in empty space (free ends) have draggable anchor points at both
 
 A free end can carry a terminal marker: **No Dot** (the default), **Filled Dot**, or **Open Dot** (a hollow circle). This is separate from the automatic dot drawn where three or more wires meet, which is controlled by the junction-dot setting.
 
-- **D** cycles the dot No Dot → Filled → Open → No Dot; **Shift+D** cycles the other way. With the mouse over a free end, it changes that end. Otherwise it changes every free end of the selected wires, and they all switch to the same style.
+- <kbd data-key="edit.cycle_end_dot">D</kbd> cycles the dot No Dot → Filled → Open → No Dot; <kbd data-key="edit.cycle_end_dot_back">Shift+D</kbd> cycles the other way. With the mouse over a free end, it changes that end. Otherwise it changes every free end of the selected wires, and they all switch to the same style.
 - **Ctrl+Alt+click** (Cmd+Option+click on macOS) on a free end cycles its dot. Within about 10 screen pixels of a free end, this gesture changes the dot; farther along the wire it places a direction arrow (see below).
 - **Right-click** a free end and choose **Wire End** → **No Dot / Filled Dot / Open Dot**.
 
 Each change is one undo step. Ends where two or more wires meet have no end dot.
 
-**Part lead ends** take the same dots. Right-click near the tip of a part's lead and choose **Lead End** → **No Dot / Filled Dot / Open Dot**; **D** / **Shift+D** with the mouse over a lead end, and **Ctrl+Alt+click** on it, cycle it too. The dot is sized from the lead's line width and drawn in the lead's colour, so a lead that has taken its wire's colour gives the dot that colour as well. It stays on the part through moves, rotation, copy and paste, and swapping to a twin, and it is saved with the diagram. A lead end with a wire attached keeps its dot, which then marks the connection.
+**Part lead ends** take the same dots. Right-click near the tip of a part's lead and choose **Lead End** → **No Dot / Filled Dot / Open Dot**; <kbd data-key="edit.cycle_end_dot">D</kbd> / <kbd data-key="edit.cycle_end_dot_back">Shift+D</kbd> with the mouse over a lead end, and **Ctrl+Alt+click** on it, cycle it too. The dot is sized from the lead's line width and drawn in the lead's colour, so a lead that has taken its wire's colour gives the dot that colour as well. It stays on the part through moves, rotation, copy and paste, and swapping to a twin, and it is saved with the diagram. A lead end with a wire attached keeps its dot, which then marks the connection.
 
 ### Wire joining
 
 - **Automatic**: When routing a new wire to an existing wire's endpoint, the wires are merged automatically with corner rounding at the join
-- **Manual (Ctrl+J)**: Select two wires with overlapping endpoints, press **Ctrl+J** to join them into one continuous wire
+- **Manual (Ctrl+J)**: Select two wires with overlapping endpoints, press <kbd data-key="edit.join_wires">Ctrl+J</kbd> to join them into one continuous wire
 
 ### Wire-to-wire junctions
 
@@ -483,7 +483,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 ### Regularize Wiring (Shift+W)
 
 On by default; toggle it with the **Regularize wiring** checkbox in the
-toolbar, **Routing → Regularize Wiring**, or **Shift+W**. A wire continues a
+toolbar, **Routing → Regularize Wiring**, or <kbd data-key="routing.regularize">Shift+W</kbd>. A wire continues a
 part's lead, so in this mode:
 
 - **A new wire takes the width and color of the lead it starts from** (or ends
@@ -640,7 +640,7 @@ Some parts say what attaches at a port: a KF25 flange, a CF 2.75 flange, a pipe 
 
 Add text annotations to your diagrams:
 
-- **Ctrl+Shift+T** — add a text annotation at the center of the view
+- <kbd data-key="draw.text">Ctrl+Shift+T</kbd> — add a text annotation at the center of the view
 - Double-click an annotation to edit its text. Return starts a new line;
   Shift+Return or Cmd/Ctrl+Return finishes, as does Escape or clicking elsewhere
 - Supports **LaTeX math**: `$...$` for inline math, `$$...$$` for display math (matrices, `align`, …)
@@ -732,7 +732,7 @@ changes; closing that tab, or quitting, asks first.
 **Edit → Copy Selection as Image** (Ctrl+Shift+C) puts the selection on the
 system clipboard as PDF, SVG *and* PNG, so Keynote, PowerPoint, Illustrator,
 Inkscape and VectorCraft each take the best format they understand. Plain
-**Ctrl+C** copies inside Diagrammer only — for pasting into another diagram.
+<kbd data-key="edit.copy">Ctrl+C</kbd> copies inside Diagrammer only — for pasting into another diagram.
 
 ### Light-on-dark (Invert Polarity)
 
@@ -785,7 +785,7 @@ Use **Reset to Default** in the Export settings tab to restore the factory defau
 
 ## Settings
 
-Open Settings with **Ctrl+,**.
+Open Settings with <kbd data-key="edit.settings">Ctrl+,</kbd>.
 
 ### Line Styles
 - Default wire width, color, corner radius and routing style

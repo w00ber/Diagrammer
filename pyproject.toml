@@ -72,6 +72,8 @@ diagrammer = [
     "examples/*.dgm",
     "docs/*.md",
     "docs/*.png",
+    "docs/figures/*.png",
+    "docs/figures/*.dgm",
     "docs/*.svg",
     "fonts/*.otf",
     "fonts/*.ttf",
