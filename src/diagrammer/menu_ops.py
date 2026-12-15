@@ -392,6 +392,18 @@ class MenuMixin:
             else "system"
         self._theme_actions[current].setChecked(True)
 
+        # Dark chrome around a black canvas, light around a white one,
+        # whichever of the two the user changes (utils/theme_lock.py).
+        theme_follows_act = QAction("Theme &Follows Polarity", self)
+        theme_follows_act.setCheckable(True)
+        theme_follows_act.setChecked(app_settings.theme_follows_polarity)
+        theme_follows_act.setStatusTip(
+            "Dark theme when the canvas is inverted, Light when it is not; "
+            "picking a theme sets the polarity to match")
+        theme_follows_act.toggled.connect(self._set_theme_follows_polarity)
+        appearance_menu.addAction(theme_follows_act)
+        self._theme_follows_act = theme_follows_act
+
         # Canvas colours, independent of the interface theme. Mirrors
         # Settings ▸ Appearance; _sync_appearance_actions keeps them agreeing.
         appearance_menu.addSeparator()
