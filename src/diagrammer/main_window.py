@@ -257,10 +257,8 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         )
 
     def _update_mode_label(self, mode: InteractionMode) -> None:
-        if self._view.zoom_window_mode:
-            self._mode_label.setText("Mode: Zoom Window")
-        else:
-            self._mode_label.setText(f"Mode: {mode.name.capitalize()}")
+        self._tool_indicator.sync(self._view, self._scene)
+        self._sync_direct_select_action()
         # The cheat sheet has a panel of its own for the Wiring tool.
         self._update_shortcut_overlay()
         # Sync zoom window checkbox
@@ -660,6 +658,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         app_settings.theme = mode
         app_settings.save()
         self._sync_appearance_actions()
+        self._library_panel.refresh_theme()
+        for doc in self._documents():
+            doc.tool_indicator.refresh_theme()
         # The canvas and library panel are pinned to a light background
         # regardless of theme; re-assert that pin so a style change
         # can't leak a dark Base palette into their viewports.
@@ -1322,8 +1323,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         "none": [
             ("canvas.select_mode", "Select mode"),
             ("routing.trace", "Connect / wire mode"),
+            ("routing.direct_select", "Direct select (wire segments)"),
             ("canvas.escape", "Exit to select mode"),
-            ("view.fit_all", "Zoom to fit"),
+            ("view.fit_all2", "Zoom to fit"),
             ("view.zoom_window", "Zoom window"),
             ("view.toggle_grid", "Toggle grid"),
             ("view.toggle_hover_names", "Toggle part names on hover"),
@@ -1581,10 +1583,17 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._view.zoom_window_mode = enabled
         elif hasattr(v, 'set_zoom_window_mode'):
             v.set_zoom_window_mode(enabled)
-        if enabled:
-            self._mode_label.setText("Mode: Zoom Window")
-        else:
-            self._mode_label.setText(f"Mode: {self._scene.mode.name.capitalize()}")
+        self._tool_indicator.sync(self._view, self._scene)
+
+    def _toggle_direct_select(self, enabled: bool) -> None:
+        self._view.direct_select = enabled
+
+    def _sync_direct_select_action(self) -> None:
+        act = getattr(self, "_direct_select_act", None)
+        if act is not None and act.isChecked() != self._view.direct_select:
+            act.blockSignals(True)
+            act.setChecked(self._view.direct_select)
+            act.blockSignals(False)
 
     def _toggle_trace_mode(self, enabled: bool) -> None:
         if enabled:

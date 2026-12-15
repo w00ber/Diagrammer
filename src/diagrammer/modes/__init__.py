@@ -1,12 +1,14 @@
 """Drawing modes: one YAML manifest per mode, naming its libraries.
 
-A **mode** is a drawing domain (Circuits, Cryo wiring, ...). It has one or
-more **presentations** (Paper, Slides), and each presentation lists the
+A **mode** is a drawing domain (Circuits, Vacuum, ...). It has one or
+more **presentations** (Paper, Slides, Lab), and each presentation lists the
 component libraries drawn for it, with the house conventions of each: lead
 weight, grid, body corner radius, line cap and join, and default label sizes.
-A mode with two or more presentations is a **twin set**: its libraries are
-hand-tuned redraws of one another, matched part by part (Convert to Library
-swaps between them). Nothing is ever rescaled at render time.
+A mode with two or more twin presentations is a **twin set**: their
+libraries are hand-tuned redraws of one another, matched part by part
+(Convert to Library swaps between them). A presentation marked ``twin:
+false`` (Circuits' Lab, 6 pt fridge and lab wiring) has parts of its own and
+stays out of the set. Nothing is ever rescaled at render time.
 
 Shipped manifests live beside this file; a user's go in
 ``~/.diagrammer/modes/`` and win over a shipped one with the same ``id``, by
@@ -193,6 +195,12 @@ class Presentation:
     purpose: str = ""
     #: per-style field overrides for this presentation, by style id.
     wire_styles: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...] = ()
+    #: whether this presentation's library is a twin of the mode's others
+    #: (``twin: false`` in the manifest: Circuits' Lab, a 6 pt library of
+    #: its own parts that shares none with Paper and Slides). A presentation
+    #: that is not a twin is never converted to or from, and the twin checks
+    #: leave it out.
+    twin: bool = True
 
 
 @dataclass(frozen=True)
@@ -230,9 +238,15 @@ class Mode:
         return next((k for k in self.port_kinds if k.id == kind_id), None)
 
     @property
+    def twin_presentations(self) -> tuple[Presentation, ...]:
+        """The presentations whose libraries are twins of one another."""
+        return tuple(p for p in self.presentations if p.twin)
+
+    @property
     def is_twin_set(self) -> bool:
-        """Two or more presentations, each a library of hand-tuned twins."""
-        return len(self.presentations) >= 2
+        """Two or more twin presentations, each a library of hand-tuned
+        twins. A presentation with ``twin: false`` does not count."""
+        return len(self.twin_presentations) >= 2
 
 
 # ---------------------------------------------------------------------------
@@ -547,6 +561,7 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
             purpose=_str(praw.get("purpose", ""), f"{where}.purpose"),
             wire_styles=_style_overrides(praw.get("wire_styles"),
                                          f"{where}.wire_styles", wire_styles),
+            twin=bool(praw.get("twin", True)),
         ))
     leads = _str(data.get("leads", "required"), f"{origin}: leads")
     if leads not in ("required", "optional", "none"):
@@ -684,9 +699,10 @@ def library_profiles(modes: Iterable[Mode] | None = None
 def twin_sets(modes: Iterable[Mode] | None = None
               ) -> list[dict[str, float | None]]:
     """One ``{library: lead width}`` per twin-set mode, presentations in
-    manifest order. Only a presentation's first library joins its set."""
+    manifest order. Only a presentation's first library joins its set, and
+    only a twin presentation's (``twin: false`` keeps one out)."""
     return [{p.libraries[0].name: p.libraries[0].lead_width
-             for p in mode.presentations if p.libraries}
+             for p in mode.twin_presentations if p.libraries}
             for mode in (builtin_modes() if modes is None else modes)
             if mode.is_twin_set]
 

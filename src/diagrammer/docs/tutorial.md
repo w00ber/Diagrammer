@@ -26,13 +26,14 @@ opens a copy, if you would rather look than build.
 ![The main window with the finished circuit open](figures/main-window.png)
 
 - **Component Library** (left): the parts you can place. The **Mode** button
-  at the top says what kind of diagram this is. A new diagram starts in
+  at the top, under *Drawing mode*, says what kind of diagram this is. A new diagram starts in
   *Circuits · Slides*, whose parts are drawn with 3 pt lines that read well
   when projected. If the button says something else, click it and choose
   *Circuits*, then *Slides (3 pt)*. The search box below it finds a part by
   name.
-- **Canvas** (middle): the diagram, on a 20 pt snapping grid. The label in
-  its top right corner says which tool is active.
+- **Canvas** (middle): the diagram, on a 20 pt snapping grid. The **Tool**
+  chip in its top right corner says which tool is active: *Select*, or
+  *Wiring* and *Zoom*, which also put a coloured frame around the canvas.
 - **Annotations** (bottom left): rectangles, ellipses, lines, arrows and
   text.
 - **Properties** and **Layers** (right): details of whatever is selected,
