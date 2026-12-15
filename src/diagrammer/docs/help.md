@@ -474,9 +474,11 @@ Each change is one undo step. Ends where two or more wires meet have no end dot.
 
 To tap into an existing wire:
 - While routing, click near an existing wire — a junction is created
-- Toggle junction dot visibility in Settings or via the Routing menu
+- Turn junction dots off everywhere with **Settings → Line Styles → Show junction dots**
 
 A junction gets the automatic dot only where three or more wires meet. Two wires meeting at a junction are just a bend or a straight run, so no dot is drawn there — for example, after you delete the branch of a tee.
+
+To drop the dot on **one** tee and keep it everywhere else, right-click the tee and untick **Junction → Show Dot**, or put the mouse over it and press <kbd data-key="edit.cycle_end_dot">D</kbd> (or **Ctrl+Alt+click** it). Do the same again to bring the dot back. The choice is one undo step, is saved with the diagram, and survives copy and paste.
 
 ### Wire crossings
 

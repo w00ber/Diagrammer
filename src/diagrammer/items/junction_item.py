@@ -93,6 +93,8 @@ class JunctionItem(QGraphicsItem):
         self._group_id: str | None = None
         self._group_ids: list[str] = []
         self._end_marker: str = "none"  # "none" | "filled" | "open"
+        # This junction's automatic dot is switched off on purpose
+        self._hide_dot: bool = False
 
         port_def = PortDef(name="center", x=0.0, y=0.0)
         self._port = PortItem(port_def, parent=self)
@@ -233,6 +235,21 @@ class JunctionItem(QGraphicsItem):
                         self.setZValue(top + 0.0005)
         self.update()
 
+    @property
+    def hide_dot(self) -> bool:
+        """True if this junction's automatic dot is turned off.
+
+        A per-junction override of the "Show junction dots" setting, for
+        a tee that should be drawn without its dot. Only the automatic
+        dot: an explicit end marker still draws.
+        """
+        return self._hide_dot
+
+    @hide_dot.setter
+    def hide_dot(self, value: bool) -> None:
+        self._hide_dot = bool(value)
+        self.update()
+
     def _attached_style(self, conns: list) -> tuple[QColor, float]:
         """Paint colour (polarity applied) and max line width of the wires
         attached to this port."""
@@ -254,6 +271,8 @@ class JunctionItem(QGraphicsItem):
         """
         from diagrammer.panels.settings_dialog import app_settings
         if not getattr(app_settings, "show_junction_dots", True):
+            return []
+        if self._hide_dot:
             return []
         scene = self.scene()
         if scene is None or not hasattr(scene, 'connections_on_port'):

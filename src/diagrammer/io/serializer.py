@@ -102,6 +102,8 @@ from PySide6.QtWidgets import QGraphicsScene
 #         "filled"|"open"}, an explicit dot on a part's lead end (the
 #         junction "end_marker" of 2.2, for leads). Additive: a reader
 #         without it draws the part with no dot, so no version bump.
+#         Also optional junction "hide_dot": true, this tee's automatic
+#         dot turned off. Additive: a reader without it draws the dot.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
@@ -492,6 +494,8 @@ class DiagramSerializer:
             scene.addItem(item)
             if jd.get("end_marker") in ("filled", "open"):
                 item.end_marker = jd["end_marker"]
+            if jd.get("hide_dot"):
+                item.hide_dot = True
             _restore_group(item, jd)
             _restore_stack_z(item, jd)
             id_map[item.instance_id] = item
@@ -843,6 +847,8 @@ def _serialize_junction(item) -> dict:
     }
     if getattr(item, 'end_marker', "none") != "none":
         data["end_marker"] = item.end_marker
+    if getattr(item, 'hide_dot', False):
+        data["hide_dot"] = True
     return data
 
 
