@@ -92,6 +92,7 @@ def test_show_other_offers_only_the_matching_presentation():
     assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt",
                                      "JOETEK_2pt", "JOETEK_3pt",
                                      "PLUMBING_2pt", "PLUMBING_3pt",
+                                     "HVAC_2pt", "HVAC_3pt",
                                      "ELECTRICAL_2pt", "ELECTRICAL_3pt"]
 
 
@@ -362,5 +363,5 @@ def test_saved_profile_reopens(win, tmp_path):
     win._file_new_in_mode(CRYO)
     win._open_file(str(path))
     assert win._scene.profile == SLIDES.with_changes(show_other=True)
-    assert _tops(win)[-4:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
-                             "PLUMBING_3pt", "ELECTRICAL_3pt"]
+    assert _tops(win)[-5:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
+                             "PLUMBING_3pt", "HVAC_3pt", "ELECTRICAL_3pt"]

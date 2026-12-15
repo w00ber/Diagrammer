@@ -349,6 +349,8 @@ def check_lead_width(text: str, path: Path,
         )]
     if profile.lead_width is None:
         return []  # library has no fixed weight; nothing to conform to
+    if profile.kind_widths:
+        return _check_lead_widths_by_kind(text, profile)
     if abs(found - profile.lead_width) <= 0.01:
         return []
     return [Finding(
@@ -362,6 +364,81 @@ def check_lead_width(text: str, path: Path,
         fix_ids=("set-lead-width",),
         data={"found": found, "expected": profile.lead_width},
     )]
+
+
+def _port_kinds_at(text: str) -> list[tuple[str, float, float, str | None]]:
+    """``(id, x, y, kind)`` for every port marker."""
+    span = T.group_body(text, "ports")
+    out = []
+    pos = {pid: (x, y) for pid, x, y in T.ports_from_text(text)}
+    if span is None:
+        return out
+    for tag in re.finditer(r"<(?:circle|rect)\b[^>]*/>", text[span[0]:span[1]]):
+        pid = re.search(r'\sid="(port:[^"]*)"', tag.group(0))
+        if pid is None or pid.group(1) not in pos:
+            continue
+        kind = re.search(r'\sdata-kind="([^"]*)"', tag.group(0))
+        x, y = pos[pid.group(1)]
+        out.append((pid.group(1), x, y,
+                    kind.group(1).strip() or None if kind else None))
+    return out
+
+
+def _check_lead_widths_by_kind(text: str,
+                               profile: LibraryProfile) -> list[Finding]:
+    """Every lead against its own port, in a library whose mode gives its
+    port kinds widths (``LibraryProfile.kind_widths``).
+
+    A lead at a port with a kind must be as wide as that kind's wire style,
+    since a wire drawn from the port takes the style. A lead at a port
+    without one (a damper, a valve: it sits on any line) may be drawn at the
+    library's lead weight or at any weight one of its kinds draws: an HVAC
+    filter's leads are duct weight, its service valve's pipe weight."""
+    by_kind = dict(profile.kind_widths)
+    allowed = {float(profile.lead_width), *by_kind.values()}
+    widths = T.css_widths(text)
+    ports = _port_kinds_at(text)
+    out: list[Finding] = []
+    for el in T.lead_elements(text):
+        w = T._element_width(text[el.start:el.end], widths)
+        if w is None:
+            continue
+        ends = ((el.ends[0], el.ends[1]), (el.ends[2], el.ends[3]))
+        port = next((p for p in ports for ex, ey in ends
+                     if (ex - p[1]) ** 2 + (ey - p[2]) ** 2 <= 0.25), None)
+        kind = port[3] if port is not None else None
+        where = port[0] if port is not None else "a lead"
+        if kind in by_kind:
+            want = by_kind[kind]
+            if abs(w - want) <= 0.01:
+                continue
+            out.append(Finding(
+                check_id="lead-width-mismatch",
+                severity="error",
+                message=(f"{where}: lead width {w:g}px but {profile.label} "
+                         f"draws a {kind} lead at {want:g}px"),
+                detail=("A wire drawn from this port takes its kind's wire "
+                        "style, whose width is set per presentation in the "
+                        "mode manifest; a lead of another width makes the "
+                        "wire step in thickness where it meets the part."),
+                markers=((Marker(kind="point", coords=port[1:3], label=where),)
+                         if port is not None else ()),
+                data={"found": w, "expected": want},
+            ))
+        elif not any(abs(w - a) <= 0.01 for a in allowed):
+            out.append(Finding(
+                check_id="lead-width-mismatch",
+                severity="error",
+                message=(f"{where}: lead width {w:g}px; {profile.label} "
+                         "draws leads at "
+                         + ", ".join(f"{a:g}" for a in sorted(allowed))
+                         + "px"),
+                detail=("A port with no kind follows the line it sits on, "
+                        "so its lead must be at one of the weights the "
+                        "library's lines are drawn at."),
+                data={"found": w, "expected": profile.lead_width},
+            ))
+    return out
 
 
 def check_lead_linecap(text: str, path: Path,

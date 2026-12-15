@@ -167,6 +167,13 @@ class LibraryProfile:
     #: 3). ``None``: no manifest declares the library, so a kind is not
     #: checked; an empty set: the mode declares none, so any kind is unknown.
     port_kinds: frozenset[str] | None = None
+    #: ``(kind, width)`` pairs: the width a lead at a port of that kind is
+    #: drawn at, from the kind's wire style in this library's presentation
+    #: (:func:`diagrammer.modes.port_kinds.kind_lead_widths`). Empty: every
+    #: lead is checked against ``lead_width`` alone. With pairs, *every*
+    #: lead is checked, each against its own port, so a library may draw
+    #: two weights (HVAC: ducts heavier than pipes).
+    kind_widths: tuple[tuple[str, float], ...] = ()
     source: Literal["library.json", "settings", "builtin", "default"] = "default"
 
     @property

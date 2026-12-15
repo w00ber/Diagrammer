@@ -19,8 +19,8 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing** or **House
-electrical** — and, where the mode has more than one, a
+**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing**, **HVAC** or
+**House electrical** — and, where the mode has more than one, a
 **presentation**: where it will be shown, such as **Paper** (2 pt lines) or
 **Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
 
@@ -96,6 +96,22 @@ data, coax and ground each have a style of their own. Breakers have label
 slots for the circuit number and the rating. A 120 V circuit run into a
 240 V outlet, or mains into a doorbell, is drawn but flagged.
 
+**HVAC** draws a home's heating, ventilation and air conditioning as a
+single-line schematic with the HVAC library: equipment (air handler, heat
+pump outdoor unit, furnace, mini-split head, ERV, heat strips), air parts
+(supply diffuser, return grille, floor register, exhaust fan, range hood,
+outdoor intake and exhaust hoods, filter, dampers, transition), refrigerant
+(service valve, filter drier, TXV), condensate (trap, pump) and the
+thermostat, at Paper or Slides. Ducts are drawn heavier than pipes (4 and
+2 pt on Paper, 6 and 3 pt on Slides). A duct from a supply port starts as
+**Supply air** (blue), from a return as **Return air** (red, dashed), and
+outside and exhaust air have their own; the line set is a **Liquid line**
+and a heavier **Vapor line**, with **Condensate** and the thermostat's
+**Control wire** beside them. Parts with no kind (filters, dampers, valves)
+follow the line they sit on. Put a duct's size in a label: registers and
+transitions have a slot for it. Supply air run into a return grille is
+drawn but flagged.
+
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
 can add your own in `~/.diagrammer/modes/`.
@@ -114,7 +130,7 @@ can add your own in `~/.diagrammer/modes/`.
 ### Tips
 
 - **Grid alignment**: Design SVG ports at multiples of the grid spacing (default 20pt) for clean snapping
-- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, JOETEK_2pt, PLUMBING_2pt and ELECTRICAL_2pt, 3 pt in SLIDES_3pt, JOETEK_3pt, PLUMBING_3pt and ELECTRICAL_3pt, 6 pt in CRYO_WIRING_6pt (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
+- **Stroke matching**: A wire takes its width from the lead it starts at, so draw leads at the library's weight — 2 pt in PAPER_2pt, JOETEK_2pt, PLUMBING_2pt and ELECTRICAL_2pt, 3 pt in SLIDES_3pt, JOETEK_3pt, PLUMBING_3pt and ELECTRICAL_3pt, 6 pt in CRYO_WIRING_6pt; HVAC draws duct leads heavier, at their wire style's width (each library's weight is declared in its mode manifest, `src/diagrammer/modes/`)
 - **Butt caps**: Use `stroke-linecap: butt` on leads so they end flush at the port; see the component spec
 - **Corner rounding**: The corner radius (Settings > Line Styles) controls how smoothly wires turn. Components with a `leads` layer get automatic lead shortening for seamless rounded corners.
 - **Zoom for precision**: Use Z (zoom window) to zoom into detailed areas
@@ -462,7 +478,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
 | Regularize Now… | Highlight every wire (and part) that doesn't match, then fix them all in one undo step after you confirm |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
-| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing, `ELECTRICAL_2pt` / `ELECTRICAL_3pt` for House electrical; in a diagram of that mode this changes its presentation |
+| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing, `HVAC_2pt` / `HVAC_3pt` for HVAC, `ELECTRICAL_2pt` / `ELECTRICAL_3pt` for House electrical; in a diagram of that mode this changes its presentation |
 
 ### Regularize Wiring (Shift+W)
 
@@ -493,7 +509,7 @@ With the mode off, wires keep the default color and nothing is reported.
 
 Most `PAPER_2pt` parts have a **twin** in `SLIDES_3pt`, and every
 `JOETEK_2pt` part one in `JOETEK_3pt` (and every `PLUMBING_2pt` part one in
-`PLUMBING_3pt`, every `ELECTRICAL_2pt` part one in `ELECTRICAL_3pt`): the same drawing at the other line
+`PLUMBING_3pt`, every `HVAC_2pt` part one in `HVAC_3pt`, every `ELECTRICAL_2pt` part one in `ELECTRICAL_3pt`): the same drawing at the other line
 weight, with the same ports in the same places. Right-click a
 placed part and choose **Swap to SLIDES_3pt Twin** (or **PAPER_2pt**) to
 replace it. It keeps its position, rotation, flip, stretch, layer and groups,

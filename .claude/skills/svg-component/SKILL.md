@@ -43,6 +43,8 @@ ships once per library so a figure reads correctly at its final size:
 | `JOETEK_3pt` | 3 px (body outline 2) |
 | `PLUMBING_2pt` | 2 px (body outline 1.5) |
 | `PLUMBING_3pt` | 3 px (body outline 2) |
+| `HVAC_2pt` | 2 px pipe, 4 px duct, 3 px vapor (body outline 1.5) |
+| `HVAC_3pt` | 3 px pipe, 6 px duct, 4.5 px vapor (body outline 2) |
 | `ELECTRICAL_2pt` | 2 px (body outline 1.5) |
 | `ELECTRICAL_3pt` | 3 px (body outline 2) |
 
@@ -62,7 +64,7 @@ library's weight — not in one library only.
 
 **`PAPER_2pt` and `SLIDES_3pt` parts come in twins** (a mode with two or more
 presentations is a twin set: Circuits, Vacuum's JOETEK pair, Plumbing's
-PLUMBING pair and House electrical's ELECTRICAL pair. Parts
+PLUMBING pair, HVAC's HVAC pair and House electrical's ELECTRICAL pair. Parts
 pair only inside their own set, never across modes). Convert to Library swaps
 a placed part for its twin and re-attaches wires *by port name*, so the two
 files must have the same file name and relative path, the same port names, and
@@ -96,6 +98,18 @@ switches and appliance boxes; `line` / `line240` / `switched` /
 "The house electrical library (ELECTRICAL)" section. Its label defaults
 live in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show Joe a preview of a
 new symbol before committing it.
+
+**HVAC (HVAC) is generated** by `tools/gen_hvac.py`. It is the one library
+whose parts carry more than one lead weight: duct leads (`.duct`) at the
+duct style's width, vapor leads (`.vapor`) 1.5× the pipe, everything else
+(`.pipe`) at the library's lead width; svglint checks each lead against its
+port's kind, so give every duct port a duct kind or keep a kindless inline
+part's leads at one of those weights. House rules (single-line schematic,
+equipment upflow with supply at the top, plan-view terminals fed from the
+top, supply = square with X, return = square with one diagonal, duct size
+in a label) are in the spec's "The HVAC library (HVAC)" section; label
+defaults in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show Joe a preview of
+a new symbol before committing it.
 
 Body weight is *not* standardised (bodies range 1.6–3.2 px, and `SP6T` uses
 2.7 px while `SPDT` uses 2 px). Open the specific neighbour the new part will

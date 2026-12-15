@@ -155,6 +155,20 @@ Conventions:
   dashed Switch leg, Low voltage, Data, Coax, Ground. Breakers have label
   slots for circuit number and rating. 120 V into a 240 V port, or mains
   into low voltage, is reported as a warning.
+- HVAC (HVAC): a single-line schematic of a home's heating and cooling.
+  air_handler and furnace stand upflow: "supply" top, "return" bottom,
+  refrigerant "vapor"/"liquid" at the right, "condensate" and "control" at
+  the left; heat_pump (outdoor unit) takes "vapor", "liquid", "control" at
+  the left. Terminals (supply_diffuser, return_grille, floor_register,
+  exhaust_fan, range_hood) have one duct port at the top; outdoor_intake /
+  outdoor_exhaust one at the bottom. Inline parts (filter, damper,
+  motorized_damper, transition, heat_strips, service_valve, filter_drier,
+  expansion_valve) run left-right and carry no kind, so a wire from them
+  follows the line. Port kinds pick the style: Supply air (blue), Return
+  air (red dashed), Outside air, Exhaust air (ducts, drawn heavier), Liquid
+  line, Vapor line (heavier), Condensate, Control wire, Gas. Put duct sizes
+  in labels (value slot), not in line width. Supply into a return port is
+  reported as a warning.
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Add optional label slots to the twin libraries (issue #56): Circuits'
 PAPER_2pt / SLIDES_3pt, Vacuum's JOETEK_2pt / JOETEK_3pt, Plumbing's
-PLUMBING_2pt / PLUMBING_3pt and House electrical's ELECTRICAL_2pt /
-ELECTRICAL_3pt.
+PLUMBING_2pt / PLUMBING_3pt, HVAC's HVAC_2pt / HVAC_3pt and House
+electrical's ELECTRICAL_2pt / ELECTRICAL_3pt.
 
 Labels must exist in *both* libraries with the same slot names, or Convert
 to Library drops them on the switch. So slots are generated per twin pair
@@ -189,6 +189,32 @@ LIBRARY_TABLE: dict[str, list[tuple]] = {
         (r"^subpanel", "", "100 A"),
         (r"^transformer", "", "16 V"),
         (r"^generator", "", "7.5 kW"),
+        (r".", "", None),
+    ],
+    # HVAC (tools/gen_hvac.py): equipment rated in its own units, duct
+    # terminals and fittings sized (the duct's size goes in a label, not in
+    # its line weight), the rest named by the usual abbreviation.
+    "HVAC_": [
+        (r"^air_handler", "AH", "3 ton"),
+        (r"^heat_pump", "", "3 ton"),          # lettering is baked in
+        (r"^furnace", "F", "60 kBTU/h"),
+        (r"^mini_split", "MS", "12 kBTU/h"),
+        (r"^erv", "ERV", None),
+        (r"^heat_strips", "EH", "10 kW"),
+        (r"^supply_diffuser", "", '6"'),
+        (r"^return_grille", "", "20×20"),
+        (r"^floor_register", "", "4×10"),
+        (r"^exhaust_fan", "EF", None),
+        (r"^range_hood", "HOOD", None),
+        (r"^filter$", "", "MERV 11"),
+        (r"^damper", "VD", None),
+        (r"^motorized_damper", "ZD", None),
+        (r"^transition", "", '8"→6"'),
+        (r"^service_valve", "SV", None),
+        (r"^filter_drier", "FD", None),
+        (r"^expansion_valve", "TXV", None),
+        (r"^condensate_pump", "CP", None),
+        (r"^thermostat", "", None),            # lettering is baked in
         (r".", "", None),
     ],
 }
