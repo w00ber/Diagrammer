@@ -8,6 +8,8 @@ scrolls to it, and the sidebar follows whichever chapter is being read.
 
 from __future__ import annotations
 
+import re
+from html import escape as html_escape
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QUrl
@@ -56,6 +58,45 @@ def find_doc(filename: str) -> Path | None:
         if c.exists():
             return c
     return None
+
+
+# A shortcut named in a doc is written as
+#     <kbd data-key="edit.rotate_ccw">Space</kbd>
+# The text is the *default* binding, so the file reads correctly on GitHub
+# (which drops the unknown attribute and shows a plain key cap). The help
+# window replaces it with the binding that is active here: ⌘ or Ctrl for the
+# platform, and the user's own rebinding from Settings → Keyboard Shortcuts.
+# tests/test_doc_key_tokens.py requires every data-key to name a registered
+# shortcut and its text to match that shortcut's default.
+KEY_TOKEN = re.compile(r'<kbd\s+data-key="([^"]+)"\s*>(.*?)</kbd>', re.S)
+
+
+def key_tokens(md_text: str) -> list[tuple[str, str]]:
+    """Every ``(action_id, written_text)`` key token in a doc, in order."""
+    return KEY_TOKEN.findall(md_text)
+
+
+def expand_key_tokens(md_text: str) -> str:
+    """Replace each key token with the shortcut as it is bound right now.
+
+    A token whose action no longer exists keeps its written text, struck
+    through in red, so a stale doc is visible in the app as well as failing
+    the test. An action the user has unbound reads "(unbound)".
+    """
+    from diagrammer.shortcuts import SHORTCUTS
+
+    def _sub(m: re.Match) -> str:
+        action_id, written = m.group(1), m.group(2)
+        s = SHORTCUTS.get(action_id)
+        if s is None:
+            return (f'<kbd style="color:#c00; text-decoration:line-through;">'
+                    f'{written}</kbd>')
+        text = s.display_text
+        if not text:
+            return f"<i>(unbound: {s.description})</i>"
+        return f"<kbd>{html_escape(text)}</kbd>"
+
+    return KEY_TOKEN.sub(_sub, md_text)
 
 
 def doc_chapters(md_text: str) -> list[str]:
@@ -422,7 +463,7 @@ class HelpWindow(QWidget):
         # against the doc's directory.
         self._browser.setSearchPaths([str(help_path.parent)])
 
-        md_text = help_path.read_text(encoding="utf-8")
+        md_text = expand_key_tokens(help_path.read_text(encoding="utf-8"))
 
         # Convert markdown to HTML — try markdown lib, fall back to basic rendering
         try:

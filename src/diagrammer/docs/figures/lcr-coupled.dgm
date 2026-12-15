@@ -1,0 +1,483 @@
+{
+  "version": "2.7",
+  "layers": [
+    {
+      "name": "Default",
+      "visible": true,
+      "locked": false,
+      "color": "#000000"
+    }
+  ],
+  "components": [
+    {
+      "id": "98b91203df4c",
+      "def_key": "SLIDES_3pt/circuits/\u00b5wave/coax and twp/COAX1_MED",
+      "pos": [
+        -40.0,
+        -60.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 35.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDMwLjMuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4zIEJ1aWxkIDE4MikgIC0tPgogIDxkZWZzPgogICAgPHN0eWxlPgogICAgICAuc3QwIHsKICAgICAgICBzdHJva2Utd2lkdGg6IDEuOXB4OwogICAgICB9CgogICAgICAuc3QwLCAuc3QxLCAuc3QyLCAuc3QzIHsKICAgICAgICBzdHJva2U6ICMwMDA7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiByb3VuZDsKICAgICAgfQoKICAgICAgLnN0MCwgLnN0MyB7CiAgICAgICAgZmlsbDogI2NjY2JjYjsKICAgICAgfQoKICAgICAgLnN0MSB7CiAgICAgICAgc3Ryb2tlLWxpbmVjYXA6IHJvdW5kOwogICAgICAgIHN0cm9rZS13aWR0aDogM3B4OwogICAgICB9CgogICAgICAuc3QxLCAuc3Q0LCAuc3QyIHsKICAgICAgICBmaWxsOiBub25lOwogICAgICB9CgogICAgICAuc3Q1IHsKICAgICAgICBmaWxsOiAjYzY2OwogICAgICB9CgogICAgICAuc3Q0IHsKICAgICAgICBzdHJva2U6ICNjMDM7CiAgICAgICAgc3Ryb2tlLW1pdGVybGltaXQ6IDEwOwogICAgICAgIHN0cm9rZS13aWR0aDogLjlweDsKICAgICAgfQoKICAgICAgLnN0MiwgLnN0MyB7CiAgICAgICAgc3Ryb2tlLXdpZHRoOiAxLjZweDsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6bGVmdCIgY2xhc3M9InN0NSIgY3k9IjIwIiByPSIzIi8+CiAgICA8Y2lyY2xlIGlkPSJwb3J0OnJpZ2h0IiBjbGFzcz0ic3Q1IiBjeD0iNDAiIGN5PSIyMCIgcj0iMyIvPgogIDwvZz4KICA8ZyBpZD0ic3RyZXRjaCI+CiAgICA8bGluZSBpZD0ic3RyZXRjaDp2IiBjbGFzcz0ic3Q0IiB4MT0iMjAiIHkxPSIwIiB4Mj0iMjAiIHkyPSI0MCIvPgogIDwvZz4KICA8ZyBpZD0iYXJ0d29yayI+CiAgICA8Zz4KICAgICAgPHBhdGggY2xhc3M9InN0MyIgZD0iTTMzLjUsMzMuNmMtMy44LDAtNy02LjEtNy0xMy42czMuMS0xMy42LDctMTMuNkg4LjVjLTMuOCwwLTcsNi4xLTcsMTMuNnMzLjEsMTMuNiw3LDEzLjZoMjVaIi8+CiAgICAgIDxnPgogICAgICAgIDxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik00MC4xLDI0LjFjLS45LDUuNS0zLjUsOS41LTYuNiw5LjVzLTctNi4xLTctMTMuNiwzLjEtMTMuNiw3LTEzLjYsNS44LDQsNi42LDkuNSIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgPC9nPgogIDxnIGlkPSJsZWFkcyI+CiAgICA8bGluZSBjbGFzcz0ic3QxIiB4MT0iLjUiIHkxPSIyMCIgeTI9IjIwIi8+CiAgICA8bGluZSBjbGFzcz0ic3QxIiB4MT0iNDAiIHkxPSIyMCIgeDI9IjMzLjIiIHkyPSIyMCIvPgogIDwvZz4KICA8ZyBpZD0ibGFiZWxzIj4KICAgIDx0ZXh0IGlkPSJsYWJlbDpuYW1lIiB4PSIyMCIgeT0iMS42IiBkYXRhLWRpcj0idXAiIGRhdGEtc3RyZXRjaD0iY2VudGVyIiBmb250LXNpemU9IjE0Ij48L3RleHQ+CiAgICA8dGV4dCBpZD0ibGFiZWw6dmFsdWUiIHg9IjIwIiB5PSIzOC40IiBkYXRhLWRpcj0iZG93biIgZGF0YS1zdHJldGNoPSJjZW50ZXIiIGZvbnQtc2l6ZT0iMTQiPiRaX1xtYXRocm17dHh9PSA1MCQgzqk8L3RleHQ+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "COAX1_MED",
+        "category": "SLIDES_3pt/circuits/\u00b5wave/coax and twp"
+      }
+    },
+    {
+      "id": "98a22a8b20d9",
+      "def_key": "SLIDES_3pt/circuits/LCR/CAP1",
+      "pos": [
+        60.0,
+        -90.0
+      ],
+      "rotation": 270.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 30.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA2MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAgewogICAgICAgIGZpbGw6IG5vbmU7CiAgICAgICAgc3Ryb2tlOiAjMDAwOwogICAgICAgIHN0cm9rZS1saW5lY2FwOiByb3VuZDsKICAgICAgICBzdHJva2UtbGluZWpvaW46IGJldmVsOwogICAgICAgIHN0cm9rZS13aWR0aDogM3B4OwogICAgICB9CgogICAgICAuc3QxIHsKICAgICAgICBmaWxsOiAjYzY2OwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8ZyBpZD0iYXJ0d29yayI+CiAgICA8Zz4KICAgICAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTU0LjYsNTQuNkg1LjQiLz4KICAgICAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTU0LjYsNDUuNEg1LjQiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0zMCwwdjQ1LjQiLz4KICAgIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0zMCwxMDB2LTQ0LjkiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QxIiBjeD0iMzAiIGN5PSIwIiByPSIzIi8+CiAgICA8Y2lyY2xlIGlkPSJwb3J0OmJvdHRvbSIgY2xhc3M9InN0MSIgY3g9IjMwIiBjeT0iMTAwIiByPSIzIi8+CiAgPC9nPgogIDxnIGlkPSJsYWJlbHMiPgogICAgPHRleHQgaWQ9ImxhYmVsOm5hbWUiIHg9IjYwLjEiIHk9IjUwIiBkYXRhLWRpcj0icmlnaHQiIGZvbnQtc2l6ZT0iMTQiPkM8L3RleHQ+CiAgICA8dGV4dCBpZD0ibGFiZWw6dmFsdWUiIHg9Ii0wLjEiIHk9IjUwIiBkYXRhLWRpcj0ibGVmdCIgZm9udC1zaXplPSIxNCI+MSBwRjwvdGV4dD4KICA8L2c+Cjwvc3ZnPg==",
+      "embedded_meta": {
+        "name": "CAP1",
+        "category": "SLIDES_3pt/circuits/LCR"
+      }
+    },
+    {
+      "id": "4292628e0baf",
+      "def_key": "SLIDES_3pt/circuits/gnds/GND3",
+      "pos": [
+        277.0,
+        180.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 26.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0NSA1MCI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDMwLjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4xIEJ1aWxkIDEpICAtLT4KICA8ZGVmcz4KICAgIDxzdHlsZT4KICAgICAgLnN0MCB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgICBzdHJva2UtbGluZWNhcDogcm91bmQ7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiByb3VuZDsKICAgICAgICBzdHJva2Utd2lkdGg6IDNweDsKICAgICAgfQoKICAgICAgLnN0MCwgLnN0MSB7CiAgICAgICAgc3Ryb2tlOiAjMDAwOwogICAgICB9CgogICAgICAuc3QyIHsKICAgICAgICBmaWxsOiAjYzY2OwogICAgICB9CgogICAgICAuc3QxIHsKICAgICAgICBmaWxsOiAjZmZmOwogICAgICAgIHN0cm9rZS1taXRlcmxpbWl0OiAxMDsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxsaW5lIGNsYXNzPSJzdDAiIHgxPSIyMyIgeDI9IjIzIiB5Mj0iMjAuNiIvPgogIDwvZz4KICA8ZyBpZD0icG9ydHMiPgogICAgPGcgaWQ9InBvcnRzMSI+CiAgICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QyIiBjeD0iMjMiIHI9IjMiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgaWQ9ImFydHdvcmsiPgogICAgPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSIyMy4zIDM0LjMgMTQuMyAyMC42IDIzLjQgMjAuNiAzMi4yIDIwLjYgMjMuMyAzNC4zIi8+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "GND3",
+        "category": "SLIDES_3pt/circuits/gnds"
+      }
+    },
+    {
+      "id": "d9e8b381db31",
+      "def_key": "SLIDES_3pt/circuits/LCR/RES1",
+      "pos": [
+        380.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 16.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAsIC5zdDEgewogICAgICAgIHN0cm9rZTogIzAwMDsKICAgICAgICBzdHJva2UtbGluZWNhcDogcm91bmQ7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiByb3VuZDsKICAgICAgICBzdHJva2Utd2lkdGg6IDNweDsKICAgICAgfQoKICAgICAgLnN0MCwgLnN0MiB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgfQoKICAgICAgLnN0MyB7CiAgICAgICAgZmlsbDogI2M2NjsKICAgICAgfQoKICAgICAgLnN0MSB7CiAgICAgICAgZmlsbDogI2ZmZjsKICAgICAgfQoKICAgICAgLnN0NCB7CiAgICAgICAgZGlzcGxheTogbm9uZTsKICAgICAgfQoKICAgICAgLnN0MiB7CiAgICAgICAgc3Ryb2tlOiAjOTk5OwogICAgICAgIHN0cm9rZS1taXRlcmxpbWl0OiAxMDsKICAgICAgICBzdHJva2Utd2lkdGg6IC41cHg7CiAgICAgIH0KICAgIDwvc3R5bGU+CiAgPC9kZWZzPgogIDxnIGlkPSJndWlkZXMiIGNsYXNzPSJzdDQiPgogICAgPHJlY3QgY2xhc3M9InN0MiIgeD0iLTMwLjEiIHk9IjUwIiB3aWR0aD0iNTAiIGhlaWdodD0iMjAiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QzIiBjeD0iMjAiIHI9IjMiLz4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6Ym90dG9tIiBjbGFzcz0ic3QzIiBjeD0iMjAiIGN5PSIxMDAiIHI9IjMiLz4KICA8L2c+CiAgPGcgaWQ9ImFydHdvcmsiPgogICAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTIwLDc4LjFsMTAuOS00LjctMjEuOS05LjQsMjEuOS05LjQtMjEuOS05LjQsMjEuOS05LjQtMjEuOS05LjQsMTAuOS00LjciLz4KICA8L2c+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yMCwwdjIxLjciLz4KICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yMCwxMDBWNzguMiIvPgogIDwvZz4KICA8ZyBpZD0ibGFiZWxzIj4KICAgIDx0ZXh0IGlkPSJsYWJlbDpuYW1lIiB4PSIzNS41IiB5PSI1MCIgZGF0YS1kaXI9InJpZ2h0IiBmb250LXNpemU9IjE0Ij5SPC90ZXh0PgogICAgPHRleHQgaWQ9ImxhYmVsOnZhbHVlIiB4PSI0LjQiIHk9IjUwIiBkYXRhLWRpcj0ibGVmdCIgZm9udC1zaXplPSIxNCI+NTAgzqk8L3RleHQ+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "RES1",
+        "category": "SLIDES_3pt/circuits/LCR"
+      }
+    },
+    {
+      "id": "78870159f431",
+      "def_key": "SLIDES_3pt/circuits/LCR/CAP1",
+      "pos": [
+        270.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 9.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA2MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAgewogICAgICAgIGZpbGw6IG5vbmU7CiAgICAgICAgc3Ryb2tlOiAjMDAwOwogICAgICAgIHN0cm9rZS1saW5lY2FwOiByb3VuZDsKICAgICAgICBzdHJva2UtbGluZWpvaW46IGJldmVsOwogICAgICAgIHN0cm9rZS13aWR0aDogM3B4OwogICAgICB9CgogICAgICAuc3QxIHsKICAgICAgICBmaWxsOiAjYzY2OwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8ZyBpZD0iYXJ0d29yayI+CiAgICA8Zz4KICAgICAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTU0LjYsNTQuNkg1LjQiLz4KICAgICAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTU0LjYsNDUuNEg1LjQiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0zMCwwdjQ1LjQiLz4KICAgIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0zMCwxMDB2LTQ0LjkiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QxIiBjeD0iMzAiIGN5PSIwIiByPSIzIi8+CiAgICA8Y2lyY2xlIGlkPSJwb3J0OmJvdHRvbSIgY2xhc3M9InN0MSIgY3g9IjMwIiBjeT0iMTAwIiByPSIzIi8+CiAgPC9nPgogIDxnIGlkPSJsYWJlbHMiPgogICAgPHRleHQgaWQ9ImxhYmVsOm5hbWUiIHg9IjYwLjEiIHk9IjUwIiBkYXRhLWRpcj0icmlnaHQiIGZvbnQtc2l6ZT0iMTQiPkM8L3RleHQ+CiAgICA8dGV4dCBpZD0ibGFiZWw6dmFsdWUiIHg9Ii0wLjEiIHk9IjUwIiBkYXRhLWRpcj0ibGVmdCIgZm9udC1zaXplPSIxNCI+MSBwRjwvdGV4dD4KICA8L2c+Cjwvc3ZnPg==",
+      "embedded_meta": {
+        "name": "CAP1",
+        "category": "SLIDES_3pt/circuits/LCR"
+      }
+    },
+    {
+      "id": "ae2d6b52cddd",
+      "def_key": "SLIDES_3pt/circuits/LCR/IND1",
+      "pos": [
+        180.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 2.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAgewogICAgICAgIGZpbGw6IG5vbmU7CiAgICAgICAgc3Ryb2tlOiAjMDAwOwogICAgICAgIHN0cm9rZS1saW5lY2FwOiByb3VuZDsKICAgICAgICBzdHJva2UtbGluZWpvaW46IHJvdW5kOwogICAgICAgIHN0cm9rZS13aWR0aDogM3B4OwogICAgICB9CgogICAgICAuc3QxIHsKICAgICAgICBmaWxsOiAjYzY2OwogICAgICB9CgogICAgICAuc3QyIHsKICAgICAgICBmaWxsOiAjZmZmOwogICAgICAgIHN0cm9rZTogIzk5OTsKICAgICAgICBzdHJva2UtbWl0ZXJsaW1pdDogMTA7CiAgICAgICAgc3Ryb2tlLXdpZHRoOiAuNXB4OwogICAgICB9CgogICAgICAuc3QzIHsKICAgICAgICBkaXNwbGF5OiBub25lOwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8ZyBpZD0iZ3VpZGVzIiBjbGFzcz0ic3QzIj4KICAgIDxyZWN0IGNsYXNzPSJzdDIiIHg9Ii0zMCIgeT0iNTAiIHdpZHRoPSI1MCIgaGVpZ2h0PSIyMCIvPgogIDwvZz4KICA8ZyBpZD0iYXJ0d29yayI+CiAgICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNMjAsMjNjMTMuMSwyLjYsMTMuMSwxMi45LDAsMTUuNC0xMy4xLDIuNS0xMy4xLTUuMSwwLTIuNSwxMy4xLDIuNiwxMy4xLDEyLjksMCwxNS40LTEzLjEsMi41LTEzLjEtNS4yLDAtMi42LDEzLjEsMi42LDEzLjEsMTIuOSwwLDE1LjQtMTMuMSwyLjUtMTMuMS01LjEsMC0yLjUsMTMuMSwyLjYsMTMuMSwxMi45LDAsMTUuNE0yMCw3N2gwTTIwLDIzaDAiLz4KICA8L2c+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxsaW5lIGNsYXNzPSJzdDAiIHgxPSIyMCIgeTE9IjIzIiB4Mj0iMjAiLz4KICAgIDxsaW5lIGNsYXNzPSJzdDAiIHgxPSIyMCIgeTE9IjEwMCIgeDI9IjIwIiB5Mj0iNzciLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QxIiBjeD0iMjAiIHI9IjMiLz4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6Ym90dG9tIiBjbGFzcz0ic3QxIiBjeD0iMjAiIGN5PSIxMDAiIHI9IjMiLz4KICA8L2c+CiAgPGcgaWQ9ImxhYmVscyI+CiAgICA8dGV4dCBpZD0ibGFiZWw6bmFtZSIgeD0iMzUuMyIgeT0iNTAiIGRhdGEtZGlyPSJyaWdodCIgZm9udC1zaXplPSIxNCI+TDwvdGV4dD4KICAgIDx0ZXh0IGlkPSJsYWJlbDp2YWx1ZSIgeD0iNC43IiB5PSI1MCIgZGF0YS1kaXI9ImxlZnQiIGZvbnQtc2l6ZT0iMTQiPjEgbkg8L3RleHQ+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "IND1",
+        "category": "SLIDES_3pt/circuits/LCR"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "370d7eb5ebaa",
+      "source": {
+        "component_id": "98a22a8b20d9",
+        "port_name": "top"
+      },
+      "target": {
+        "component_id": "98b91203df4c",
+        "port_name": "right"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 29.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "78d0cee6d100",
+      "source": {
+        "component_id": "99fdae8c3ea8",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "98a22a8b20d9",
+        "port_name": "bottom"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 28.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "6757ef7dd543",
+      "source": {
+        "component_id": "29922551a15d",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "4292628e0baf",
+        "port_name": "top"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 25.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "472a8c0c28b9",
+      "source": {
+        "component_id": "29922551a15d",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "6270a7f86bc7",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 24.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "188696e74078",
+      "source": {
+        "component_id": "0a085eb37e9a",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "29922551a15d",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 23.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "eafecb6e241e",
+      "source": {
+        "component_id": "805f14b6b629",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "e10e23216ecd",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 22.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "60541f0bd053",
+      "source": {
+        "component_id": "99fdae8c3ea8",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "805f14b6b629",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 21.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "60ba533a09e2",
+      "source": {
+        "component_id": "d9e8b381db31",
+        "port_name": "bottom"
+      },
+      "target": {
+        "component_id": "6270a7f86bc7",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 15.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "b923f0e2c58d",
+      "source": {
+        "component_id": "d9e8b381db31",
+        "port_name": "top"
+      },
+      "target": {
+        "component_id": "e10e23216ecd",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 14.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "6b4792aa1112",
+      "source": {
+        "component_id": "78870159f431",
+        "port_name": "bottom"
+      },
+      "target": {
+        "component_id": "29922551a15d",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 8.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "49094e75da34",
+      "source": {
+        "component_id": "78870159f431",
+        "port_name": "top"
+      },
+      "target": {
+        "component_id": "805f14b6b629",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 7.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "8b1ebce0c148",
+      "source": {
+        "component_id": "ae2d6b52cddd",
+        "port_name": "bottom"
+      },
+      "target": {
+        "component_id": "0a085eb37e9a",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 1.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "f36e5914a79e",
+      "source": {
+        "component_id": "ae2d6b52cddd",
+        "port_name": "top"
+      },
+      "target": {
+        "component_id": "99fdae8c3ea8",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 3.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 0.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    }
+  ],
+  "junctions": [
+    {
+      "id": "6270a7f86bc7",
+      "pos": [
+        400.0,
+        140.0
+      ],
+      "layer": 0,
+      "z": 50.0,
+      "group": []
+    },
+    {
+      "id": "29922551a15d",
+      "pos": [
+        300.0,
+        140.0
+      ],
+      "layer": 0,
+      "z": 48.0,
+      "group": []
+    },
+    {
+      "id": "0a085eb37e9a",
+      "pos": [
+        200.0,
+        140.0
+      ],
+      "layer": 0,
+      "z": 46.0,
+      "group": []
+    },
+    {
+      "id": "e10e23216ecd",
+      "pos": [
+        400.0,
+        -40.0
+      ],
+      "layer": 0,
+      "z": 44.0,
+      "group": []
+    },
+    {
+      "id": "805f14b6b629",
+      "pos": [
+        300.0,
+        -40.0
+      ],
+      "layer": 0,
+      "z": 42.0,
+      "group": []
+    },
+    {
+      "id": "99fdae8c3ea8",
+      "pos": [
+        200.0,
+        -40.0
+      ],
+      "layer": 0,
+      "z": 40.0,
+      "group": []
+    }
+  ],
+  "shapes": [],
+  "annotations": [],
+  "svg_images": [],
+  "profile": {
+    "mode": "circuits",
+    "presentation": "slides"
+  }
+}
