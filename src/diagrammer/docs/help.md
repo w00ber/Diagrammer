@@ -168,7 +168,7 @@ The grid button and **View All as Table** are toggles: while their table is the 
 
 Table views open in separate tabs. They support zoom (scroll wheel), pan (middle-button drag or two-finger scroll), and zoom window (Z key). Export the table view via File > Export as SVG/PNG/PDF while the table tab is active.
 
-**Placing a part by double-click:** double-click a part in the library panel (list or grid) or in a table. From a table, Diagrammer switches back to the diagram you were last in with the part held under the pointer; click to place it. **Shift+click** places a copy and keeps holding the part for another; **Esc** or a right-click puts it back without placing. The table stays open in its tab for the next part.
+**Placing a part by double-click:** double-click a part in the library panel (list or grid) or in a table. From a table, Diagrammer switches back to the diagram you were last in with the part held under the pointer; click to place it. From the panel, nothing is drawn until the pointer reaches the canvas (the status bar says a part is waiting), and then the part appears right under it. **Shift+click** places a copy and keeps holding the part for another; **Esc** or a right-click puts it back without placing. The table stays open in its tab for the next part.
 
 - **Ctrl+W** — close the active tab
 - **Ctrl+Shift+]** / **Ctrl+Shift+[** — show the next / previous tab (diagrams, tables and the Validation report alike)
