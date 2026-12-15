@@ -1405,6 +1405,11 @@ class ComponentItem(QGraphicsItem):
                 continue
             is_source = item.source_port is port
             is_target = item.target_port is port
+            # A curve leaves along the lead (no corner to round), and an
+            # arrowhead ends the wire short of the port: neither fills a
+            # gap the lead would leave.
+            if getattr(item, "is_curve", False) or item._head_at(0 if is_source else 1):
+                continue
 
             # Get the wire's ROUTE direction at this port (before approach
             # segments are added, to avoid circular dependency).

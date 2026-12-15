@@ -23,7 +23,7 @@ JJ = P + "quantum/JJ1"         # ports "top" (points up), "bottom" (down)
 GND = P + "gnds/GND1"          # port "top" (points up)
 TERM = P + "terminals/terminal_open"  # port at its centre: no direction
 COAX = P + "µwave/coax and twp/COAX1_MED"  # 40 wide, gap stretch along dx
-TOTAL_PARTS = 513   # shipped tree, decorative parts included (JOETEK: 46, PLUMBING: 78, ELECTRICAL: 92, HVAC: 46)
+TOTAL_PARTS = 552   # shipped tree, decorative parts included (JOETEK: 46, PLUMBING: 78, ELECTRICAL: 92, HVAC: 46, FLOWCHART: 42)
 
 
 @pytest.fixture(scope="module")
@@ -290,7 +290,7 @@ def test_stretch_default_with_both_ends_wired_keeps_a_still_port(d):
 def test_flowchart_process_box_stretches_horizontally(d):
     """It declared stretch-h in <metadata> with no break line, so it never
     stretched; the break line now sits at its centre."""
-    d.add("flowchart/process", (0, 0), anchor="left", id="P")
+    d.add("FLOWCHART_2pt/shapes/process", (0, 0), anchor="left", id="P")
     out = d.stretch("P", by=(40, 0), keep="left")
     assert out["stretch"] == [40.0, 0.0]
     ports = _ports(d, "P")
@@ -513,7 +513,7 @@ TOOL_NAMES = [
     "new_diagram", "list_modes", "list_wire_styles", "add_component", "attach_component",
     "add_node", "connect", "add_text", "move", "stretch_component", "remove", "undo",
     "get_diagram", "render", "save_diagram", "export_diagram", "open_diagram",
-    "list_wire_styles",
+    "list_wire_styles", "set_label",
 ]
 
 

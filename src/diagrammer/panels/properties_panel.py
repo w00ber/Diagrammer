@@ -197,14 +197,30 @@ class PropertiesPanel(QDockWidget):
         group.addRow("Color:", color_btn)
 
         # Routing mode
-        from diagrammer.items.connection_item import ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT
+        from diagrammer.items.connection_item import ROUTINGS, WIRE_HEADS
         mode_combo = QComboBox()
-        mode_combo.addItems([ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT])
+        mode_combo.addItems(list(ROUTINGS))
         mode_combo.setCurrentText(item.routing_mode)
+        mode_combo.setToolTip(
+            "ortho: horizontal and vertical runs; ortho_45: with 45° "
+            "diagonals; direct: straight between waypoints; curve: smooth, "
+            "leaving each port along its lead (drag the round handles of a "
+            "selected curve to bend it, double-click one to reset it)")
         mode_combo.currentTextChanged.connect(
             lambda v, it=item: self._push_style(it, 'routing_mode', it.routing_mode, v)
         )
         group.addRow("Routing:", mode_combo)
+
+        heads_combo = QComboBox()
+        heads_combo.addItems(list(WIRE_HEADS))
+        heads_combo.setCurrentText(item.heads)
+        heads_combo.setToolTip(
+            "Arrowheads at the wire's ends: none, at the end it was drawn "
+            "to, at the start, or both")
+        heads_combo.currentTextChanged.connect(
+            lambda v, it=item: self._push_style(it, 'heads', it.heads, v)
+        )
+        group.addRow("Arrowheads:", heads_combo)
 
         # Regularize Wiring (#47): say when this wire differs from its
         # leads. A wire with a style says it with "Name*" instead.

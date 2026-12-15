@@ -1,24 +1,94 @@
-# Flowchart shapes. Shared: offered in every mode, never hidden.
+# Flowchart: flowcharts, and graphulator-style graphs (the "graph CMT"
+# folder, an early try).
 #
-# lead_width and corner_radius are null on purpose: the shapes have no leads,
-# and their two rounded shapes (rx 4 and 23) settle no convention. null
-# turns the corresponding svglint check off for this library.
+# Its own mode (Joe, 2026-12-15), no longer a shared library offered in
+# every mode: another mode reaches it the way it reaches any other mode's
+# library, through the library panel's "show other" option. The shapes have
+# no leads; a wire starts on the outline. Paper and Slides are twins made by
+# tools/gen_flowchart.py: the same geometry and the same coloured fills,
+# outline 2 or 3.
+#
+# Wires are curved by default (routing: curve, which leaves each port square
+# to its side) and end in an arrowhead. Field reference: docs/modes.md.
 id: flowchart
 name: Flowchart
-version: 1
-order: 90
-shared: true
+version: 2
+order: 60
 leads: none
 
+wire_styles:
+  flow:
+    name: Flow
+    default: true
+    color: "#333333"
+    routing: curve
+    heads: end
+  flow_square:
+    name: Flow (square)
+    color: "#333333"
+    routing: ortho
+    corner_radius: 8
+    heads: end
+  data:
+    name: Data
+    color: "#333333"
+    routing: curve
+    heads: end
+    dash: [3, 2]
+  link:
+    name: Link (no arrow)
+    color: "#333333"
+    routing: curve
+    heads: none
+  note:
+    name: Note
+    color: "#777777"
+    routing: curve
+    heads: none
+    dash: [0, 2.5]
+
 presentations:
-  default:
-    name: Flowchart
-    purpose: flowcharts
+  paper:
+    name: Paper
+    purpose: papers
     libraries:
-      flowchart:
-        display_name: Flowchart
+      FLOWCHART_2pt:
+        display_name: Flowchart Paper (2 pt)
         grid: 20
         lead_width: null
         corner_radius: null
         linecap: butt
         linejoin: round
+    wire_styles:
+      flow:
+        width: 2
+      flow_square:
+        width: 2
+      data:
+        width: 2
+      link:
+        width: 2
+      note:
+        width: 2
+  slides:
+    name: Slides
+    purpose: talks
+    libraries:
+      FLOWCHART_3pt:
+        display_name: Flowchart Slides (3 pt)
+        grid: 20
+        lead_width: null
+        corner_radius: null
+        linecap: butt
+        linejoin: round
+    wire_styles:
+      flow:
+        width: 3
+      flow_square:
+        width: 3
+      data:
+        width: 3
+      link:
+        width: 3
+      note:
+        width: 3

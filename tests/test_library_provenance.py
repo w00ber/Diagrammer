@@ -248,7 +248,7 @@ def test_main_window_scans_the_overlay_and_shadows_a_builtin(
     from diagrammer.main_window import MainWindow, _find_builtin_components
 
     builtin = _find_builtin_components()
-    shipped = next(iter(sorted((builtin / "flowchart").glob("*.svg"))))
+    shipped = next(iter(sorted((builtin / "FLOWCHART_2pt" / "shapes").glob("*.svg"))))
     rel = shipped.relative_to(builtin)
 
     mine = isolate_component_overlay / rel
@@ -278,7 +278,7 @@ def test_main_window_hides_a_tombstoned_builtin(
     from diagrammer.main_window import MainWindow, _find_builtin_components
 
     builtin = _find_builtin_components()
-    shipped = next(iter(sorted((builtin / "flowchart").glob("*.svg"))))
+    shipped = next(iter(sorted((builtin / "FLOWCHART_2pt" / "shapes").glob("*.svg"))))
     rel = shipped.relative_to(builtin).as_posix()
     key = f"{Path(rel).parent.as_posix()}/{shipped.stem}"
 

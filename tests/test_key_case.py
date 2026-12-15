@@ -47,7 +47,7 @@ def test_get_refuses_to_guess_between_keys_differing_only_in_case(
     if (tmp_path / "parts").exists():
         pytest.skip("case-insensitive filesystem: Parts/ and parts/ are one folder")
     (tmp_path / "parts").mkdir()
-    src = next((COMPONENTS / "flowchart").glob("*.svg"))
+    src = next((COMPONENTS / "FLOWCHART_2pt" / "shapes").glob("*.svg"))
     for folder in ("Parts", "parts"):
         (tmp_path / folder / src.name).write_bytes(src.read_bytes())
     lib = ComponentLibrary()

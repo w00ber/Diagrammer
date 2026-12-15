@@ -19,8 +19,8 @@ from diagrammer.panels.library_panel import (
     build_component_menu,
 )
 
-KEY = "flowchart/decision"
-REL = "flowchart/decision.svg"
+KEY = "FLOWCHART_2pt/shapes/decision"
+REL = "FLOWCHART_2pt/shapes/decision.svg"
 
 
 @pytest.fixture
@@ -94,7 +94,7 @@ def test_the_menu_degrades_without_a_window(_ensure_qapp, tmp_path) -> None:
 
 
 def test_category_menu_gains_validate_only_with_actions(win) -> None:
-    cm = build_category_menu(win, "flowchart", win._library,
+    cm = build_category_menu(win, "FLOWCHART_2pt/shapes", win._library,
                              panel=win._library_panel)
     labels = entries(cm.menu)
     assert "Validate This Category…" in labels
@@ -237,7 +237,7 @@ def test_cancelling_the_move_dialog_changes_nothing(win, monkeypatch) -> None:
 
 
 def test_moving_to_the_same_category_is_a_noop(win, monkeypatch) -> None:
-    _accept_move(monkeypatch, "flowchart")
+    _accept_move(monkeypatch, "FLOWCHART_2pt/shapes")
     win._component_actions.move_to_category(win._library.get(KEY))
     assert win._overrides.overrides == {}
 

@@ -44,7 +44,7 @@ def test_rows_open_on_the_measured_defaults(dlg) -> None:
 
 def test_a_library_with_no_convention_shows_a_blank(dlg) -> None:
     """Blank means "no convention", which disables the check — not zero."""
-    for name in ("FLAIR", "flowchart"):
+    for name in ("FLAIR", "FLOWCHART_2pt", "FLOWCHART_3pt"):
         assert dlg._profile_edits[name]["lead_width"].text() == ""
         assert dlg._profile_edits[name]["corner_radius"].text() == ""
 

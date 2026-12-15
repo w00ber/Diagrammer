@@ -225,6 +225,10 @@ class ClipboardMixin:
                     "style_deliberate": conn.style_deliberate,
                     "corner_radius": conn.corner_radius,
                     "routing_mode": conn.routing_mode,
+                    "dash": list(conn.dash),
+                    "wire_style": conn.wire_style,
+                    "heads": conn.heads,
+                    "curve_arms": list(conn.curve_arms),
                     "closed": conn.closed,
                     "group": list(conn._group_ids),
                     # Direction arrows: t is route-relative, so arrows
@@ -620,6 +624,8 @@ class ClipboardMixin:
                         conn.corner_radius = entry["corner_radius"]
                     if "routing_mode" in entry:
                         conn.routing_mode = entry["routing_mode"]
+                    from diagrammer.io.serializer import restore_wire_pattern
+                    restore_wire_pattern(conn, entry)
                     if entry.get("closed"):
                         conn.closed = True
                     wps = entry.get("waypoints") or entry.get("vertices") or []

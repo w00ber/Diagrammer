@@ -1807,10 +1807,15 @@ class DiagramView(QGraphicsView):
     # =====================================================================
 
     def _direct_wires(self) -> list:
-        """Wires the Direct Select tool can pick: visible, on unlocked layers."""
+        """Wires the Direct Select tool can pick: visible, on unlocked layers.
+
+        Curved wires are left out: their route is a sampled Bezier, so its
+        "segments" are not runs a person drew and cannot be moved as such.
+        """
         return [
             i for i in self._diagram_scene.items()
             if isinstance(i, ConnectionItem) and i.isVisible()
+            and not i.is_curve
             and i.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
         ]
 

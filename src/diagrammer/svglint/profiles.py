@@ -26,15 +26,15 @@ SIDECAR_NAME = "library.json"
 #: ``ConnectCommand._get_lead_stroke_width`` hands to an attached wire, so they
 #: have to be exact — a mismatch makes the wire step in thickness at the join.
 #:
-#: FLAIR and flowchart declare ``lead_width: null``, which *disables* the
+#: FLAIR and FLOWCHART_* declare ``lead_width: null``, which *disables* the
 #: lead-width check: FLAIR is illustrative artwork with no fixed weight, and
 #: flowchart shapes have no leads at all.
 #:
 #: The ``corner_radius`` values are measured from the shipped artwork, not
 #: chosen: PAPER_2pt and SLIDES_3pt use ``rx="4"`` on 25 of 28 rounded bodies
 #: each, CRYO_WIRING_6pt uses ``rx="1.9"`` on 23 of 27. FLAIR's three rounded
-#: shapes use 4, 6 and 10 and flowchart's two use 4 and 23, so neither has a
-#: convention and both declare ``null``.
+#: shapes use 4, 6 and 10 and the flowchart shapes round only their stadium
+#: and process box, so neither has a convention and both declare ``null``.
 #:
 #: Only the *shipped* manifests feed this, not ``~/.diagrammer/modes/``: a
 #: user adjusts a profile through Settings or a ``library.json`` sidecar.
