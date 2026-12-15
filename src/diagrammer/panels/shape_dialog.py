@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from diagrammer.items.shape_item import LineItem, ShapeItem
+from diagrammer.panels.color_swatches import get_color, swatch_css
 
 
 class ShapePropertiesDialog(QDialog):
@@ -83,17 +84,17 @@ class ShapePropertiesDialog(QDialog):
 
     def _update_color_btn(self, btn: QPushButton, color: QColor) -> None:
         btn.setStyleSheet(
-            f"background-color: {color.name()}; border: 1px solid #888;"
+            swatch_css(color)
         )
 
     def _pick_stroke_color(self) -> None:
-        c = QColorDialog.getColor(self._stroke_color, self, "Stroke Color")
+        c = get_color(self._stroke_color, self, "Stroke Color")
         if c.isValid():
             self._stroke_color = c
             self._update_color_btn(self._stroke_btn, c)
 
     def _pick_fill_color(self) -> None:
-        c = QColorDialog.getColor(
+        c = get_color(
             self._fill_color, self, "Fill Color",
             QColorDialog.ColorDialogOption.ShowAlphaChannel,
         )

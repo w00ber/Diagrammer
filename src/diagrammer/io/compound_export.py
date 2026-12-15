@@ -496,10 +496,26 @@ def _render_connection(parent: ET.Element, conn, ox: float, oy: float) -> None:
     if len(points) < 2:
         return
 
-    # Build path data
-    parts = [f"M{points[0].x() - ox:.1f},{points[0].y() - oy:.1f}"]
-    for pt in points[1:]:
-        parts.append(f"L{pt.x() - ox:.1f},{pt.y() - oy:.1f}")
+    def xy(p) -> str:
+        return f"{p.x() - ox:.1f},{p.y() - oy:.1f}"
+
+    # Build path data: a curve as its exact Bezier pieces (stopping at
+    # any arrowhead's base, as painted), else the polyline.
+    if getattr(conn, "is_curve", False):
+        pieces = conn._curve_pieces(trim=True)
+        if not pieces:
+            return
+        parts = [f"M{xy(pieces[0][0])}"]
+        for _p0, c0, c1, p1 in pieces:
+            parts.append(f"C{xy(c0)} {xy(c1)} {xy(p1)}")
+        if conn.closed:
+            parts.append("Z")
+    else:
+        if hasattr(conn, "_trim_for_heads"):
+            points = conn._trim_for_heads(points)
+        parts = [f"M{xy(points[0])}"]
+        for pt in points[1:]:
+            parts.append(f"L{xy(pt)}")
 
     path = ET.SubElement(parent, "path")
     path.set("d", " ".join(parts))
@@ -514,6 +530,10 @@ def _render_connection(parent: ET.Element, conn, ox: float, oy: float) -> None:
         w = conn.line_width
         path.set("stroke-dasharray",
                  ",".join(f"{v * w:g}" for v in pattern))
+    for tri in getattr(conn, "head_polygons", lambda: [])():
+        head = ET.SubElement(parent, "polygon")
+        head.set("points", " ".join(xy(p) for p in tri))
+        head.set("fill", conn.line_color.name())
 
 
 def _render_annotation(parent: ET.Element, annot, ox: float, oy: float) -> None:

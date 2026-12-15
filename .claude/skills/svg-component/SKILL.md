@@ -121,7 +121,8 @@ sit beside, read its body weight, and match that.
 
 Every library belongs to one **presentation** of one **mode** (Circuits ·
 Paper is `PAPER_2pt`, Circuits · Slides is `SLIDES_3pt`, Circuits · Lab is
-`CRYO_WIRING_6pt`), or is **shared** (flair, flowchart, offered in every mode).
+`CRYO_WIRING_6pt`, Flowchart · Paper is `FLOWCHART_2pt`), or is **shared**
+(flair, offered in every mode).
 A document records its mode and presentation, and the app's library panel
 offers only that presentation's library plus the shared ones; other modes'
 libraries are hidden unless the user borrows them. So a part filed in the
@@ -162,6 +163,17 @@ mates with); see the spec's "Port kinds" section and `docs/modes.md`.
 - Twins carry the same kind on each port (`twin-port-kinds` is an error).
 - A mismatch on the canvas is a warning only: never design a part around
   refusing a connection.
+
+A port off the viewBox edge (a slanted side, a diagonal round a node) states
+its direction with `data-approach="n|ne|e|se|s|sw|w|nw"`. Curved wires leave
+a port along that direction, so a port with none makes a curve start
+straight. svglint rejects an unknown value (`port-bad-approach`).
+
+Flowchart shapes (`FLOWCHART_2pt` / `FLOWCHART_3pt`) come from
+`tools/gen_flowchart.py`: no leads, the outline inset by half its width so a
+port on the edge touches it, ports at the middle of each side, a centred
+`title` slot, coloured fills that are the same in both twins. Add a shape
+there, not by hand.
 
 ### 1. Find the neighbours
 

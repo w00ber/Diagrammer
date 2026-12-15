@@ -104,10 +104,16 @@ from PySide6.QtWidgets import QGraphicsScene
 #         without it draws the part with no dot, so no version bump.
 #         Also optional junction "hide_dot": true, this tee's automatic
 #         dot turned off. Additive: a reader without it draws the dot.
+#   2.8 - curved wires: connection "routing_mode" may be "curve" (cubic
+#         Beziers leaving each port along its lead), with optional
+#         "curve_arms": [source, target] (arm length in scene units, null
+#         = automatic). Optional connection "heads": "end" | "start" |
+#         "both", arrowheads at the wire's ends. A reader before 2.8
+#         routes a curve orthogonally and draws no heads.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
-FORMAT_MINOR = 7
+FORMAT_MINOR = 8
 FORMAT_VERSION = f"{FORMAT_MAJOR}.{FORMAT_MINOR}"
 
 
@@ -752,8 +758,18 @@ class DiagramSerializer:
 # -- Serialization helpers --
 
 def restore_wire_pattern(conn, cd: dict) -> None:
-    """Apply a saved wire's ``dash`` and ``wire_style`` (2.7), tolerating
-    junk: a bad pattern draws solid rather than failing the load."""
+    """Apply a saved wire's ``dash`` and ``wire_style`` (2.7) and its
+    ``heads`` and ``curve_arms`` (2.8), tolerating junk: a bad value
+    draws the plain wire rather than failing the load."""
+    heads = cd.get("heads")
+    if isinstance(heads, str):
+        conn.heads = heads  # the setter drops an unknown value
+    arms = cd.get("curve_arms")
+    if isinstance(arms, (list, tuple)) and len(arms) == 2 and all(
+            v is None or (isinstance(v, (int, float))
+                          and not isinstance(v, bool) and v >= 0)
+            for v in arms):
+        conn.curve_arms = tuple(arms)
     dash = cd.get("dash")
     if isinstance(dash, (list, tuple)) and all(
             isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
@@ -899,6 +915,11 @@ def _serialize_connection(item) -> dict:
         data["dash"] = list(item.dash)
     if item.wire_style:
         data["wire_style"] = item.wire_style
+    # Curved wires and end arrowheads (2.8+) — only when set
+    if getattr(item, "heads", "none") != "none":
+        data["heads"] = item.heads
+    if any(v is not None for v in getattr(item, "curve_arms", (None, None))):
+        data["curve_arms"] = list(item.curve_arms)
     # Direction arrows (2.4+) — additive optional field, only when present
     if item._arrows:
         data["arrows"] = [_serialize_arrow(a) for a in item._arrows]

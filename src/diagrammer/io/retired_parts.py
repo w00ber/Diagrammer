@@ -96,6 +96,40 @@ RETIRED: dict[str, _Retired] = {
 }
 _RETIRED_FOLDED = {k.casefold(): (k, v) for k, v in RETIRED.items()}
 
+#: Whole-key moves: the part lives on under another library key (same port
+#: names, centre kept). The shared ``flowchart`` library became Flowchart
+#: mode's FLOWCHART_2pt / FLOWCHART_3pt twins on 2026-12-15; an old
+#: diagram's shapes rebind to the Paper twin, which draws at the old
+#: weight. Old key (casefolded) -> (new key, old viewBox size).
+MOVED: dict[str, tuple[str, tuple[float, float]]] = {
+    "flowchart/process": ("FLOWCHART_2pt/shapes/process", (120, 60)),
+    "flowchart/decision": ("FLOWCHART_2pt/shapes/decision", (120, 80)),
+    "flowchart/terminal": ("FLOWCHART_2pt/shapes/terminal", (120, 50)),
+}
+
+
+def _migrate_moved(cd: dict, key: str, library) -> dict | None:
+    """Rebind a moved part (:data:`MOVED`), or None if *key* is not one."""
+    hit = MOVED.get(key.casefold())
+    if hit is None or library.get(key) is not None:
+        return None
+    new_key, (ow, oh) = hit
+    new_def = library.get(new_key)
+    if new_def is None:
+        return None
+    out = dict(cd)
+    out["def_key"] = new_key
+    out.pop("embedded_svg", None)
+    out.pop("embedded_meta", None)
+    try:
+        px, py = float(cd["pos"][0]), float(cd["pos"][1])
+        out["pos"] = [px + ow / 2 - new_def.width / 2,
+                      py + oh / 2 - new_def.height / 2]
+    except (KeyError, IndexError, TypeError, ValueError):
+        pass
+    logger.info("Rebound moved part %s to %s", key, new_key)
+    return out
+
 
 def _lookup(def_key: str) -> tuple[str, str, _Retired] | None:
     """``(library, folder, entry)`` for a retired key, else None."""
@@ -126,6 +160,9 @@ def migrate_component(cd: dict, library) -> dict:
     key = cd.get("def_key")
     if not isinstance(key, str) or library is None:
         return cd
+    moved = _migrate_moved(cd, key, library)
+    if moved is not None:
+        return moved
     found = _lookup(key)
     if found is None or library.get(key) is not None:
         return cd

@@ -29,6 +29,10 @@ Two entry points, matching the two ways colour reaches the screen:
 * :func:`display_color` for ``QColor`` values items paint with directly
   (wires, junctions, shapes, text).
 
+Colour *pickers* go the other way: while inverted they show and accept
+displayed colours and store :func:`canonical_color` of the choice, so the
+colour picked is the colour seen (and exported).
+
 The colour arithmetic is pure Python; Qt is imported only by the two helpers
 that need it, so the rule itself is testable without a QApplication.
 """
@@ -196,9 +200,13 @@ def svg_renderer(data: bytes):
     return renderer
 
 
-def display_color(color):
-    """The ``QColor`` to paint for a canonical *color* (alpha preserved)."""
-    if not _inverted:
+def display_color(color, inverted: bool | None = None):
+    """The ``QColor`` to paint for a canonical *color* (alpha preserved).
+
+    *inverted* defaults to the process-wide polarity; pass it to ask about a
+    polarity that is not applied yet (the Settings dialog's working copy).
+    """
+    if not (_inverted if inverted is None else inverted):
         return color
     from PySide6.QtGui import QColor
     c = QColor(color)
@@ -206,3 +214,15 @@ def display_color(color):
     if (r, g, b) == (c.red(), c.green(), c.blue()):
         return c
     return QColor(r, g, b, c.alpha())
+
+
+def canonical_color(color, inverted: bool | None = None):
+    """The colour to *store* so that *color* is what gets painted.
+
+    The inverse of :func:`display_color`. Colour pickers work in displayed
+    colours — while inverted, the swatches, the colour buttons and the
+    Custom… dialog show what the canvas shows — and hand the result through
+    here. The lightness flip is its own inverse, so this is the same map;
+    it is exact on every 8-bit colour (``tests/test_polarity_pickers.py``).
+    """
+    return display_color(color, inverted)

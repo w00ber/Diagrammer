@@ -78,15 +78,19 @@ LEGACY_PROFILES = {
                                2.0, None, "miter", ELECTRICAL_KINDS),
     "ELECTRICAL_3pt": _profile("ELECTRICAL_3pt", "Electrical Slides (3 pt)",
                                3.0, None, "miter", ELECTRICAL_KINDS),
+    # Flowchart: its own mode since 2026-12-15, leadless twins
+    "FLOWCHART_2pt": _profile("FLOWCHART_2pt", "Flowchart Paper (2 pt)",
+                              None, None),
+    "FLOWCHART_3pt": _profile("FLOWCHART_3pt", "Flowchart Slides (3 pt)",
+                              None, None),
     "FLAIR": _profile("FLAIR", "Flair", None, None),
-    "flowchart": _profile("flowchart", "Flowchart", None, None),
 }
 
 
 def test_shipped_modes():
     got = {m.id: m for m in modes.builtin_modes()}
     assert list(got) == ["circuits", "vacuum", "plumbing",
-                         "hvac", "electrical", "flair", "flowchart", "open"]
+                         "hvac", "electrical", "flowchart", "flair", "open"]
     assert got["electrical"].is_twin_set
     assert got["hvac"].is_twin_set
     assert got["vacuum"].is_twin_set
@@ -101,7 +105,8 @@ def test_shipped_modes():
     assert lab.libraries[0].display_name == "Lab (6 pt)"
     assert [p.id for p in got["circuits"].twin_presentations] == [
         "paper", "slides"]
-    assert got["flair"].shared and got["flowchart"].shared
+    assert got["flair"].shared and not got["flowchart"].shared
+    assert got["flowchart"].is_twin_set
     assert not got["circuits"].shared
     assert got["open"].show_all_libraries and not got["open"].libraries
 
@@ -174,9 +179,10 @@ def test_svglint_without_pyyaml_or_pyside6():
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert ("['CRYO_WIRING_6pt', 'ELECTRICAL_2pt', 'ELECTRICAL_3pt', "
-            "'FLAIR', 'HVAC_2pt', 'HVAC_3pt', 'JOETEK_2pt', 'JOETEK_3pt', "
-            "'PAPER_2pt', 'PLUMBING_2pt', 'PLUMBING_3pt', 'SLIDES_3pt', "
-            "'flowchart'] {'PAPER_2pt': 2.0, 'SLIDES_3pt': 3.0, "
+            "'FLAIR', 'FLOWCHART_2pt', 'FLOWCHART_3pt', 'HVAC_2pt', "
+            "'HVAC_3pt', 'JOETEK_2pt', 'JOETEK_3pt', "
+            "'PAPER_2pt', 'PLUMBING_2pt', 'PLUMBING_3pt', 'SLIDES_3pt'] "
+            "{'PAPER_2pt': 2.0, 'SLIDES_3pt': 3.0, "
             "'JOETEK_2pt': 2.0, 'JOETEK_3pt': 3.0, 'PLUMBING_2pt': 2.0, "
             "'PLUMBING_3pt': 3.0, 'HVAC_2pt': 2.0, 'HVAC_3pt': 3.0, "
             "'ELECTRICAL_2pt': 2.0, "
@@ -295,8 +301,9 @@ def test_mcp_instructions_list_libraries_from_manifests():
             "JOETEK_2pt (papers), JOETEK_3pt (talks); Plumbing: PLUMBING_2pt "
             "(papers), PLUMBING_3pt (talks); HVAC: HVAC_2pt (papers), HVAC_3pt "
             "(talks); House electrical: ELECTRICAL_2pt "
-            "(papers), ELECTRICAL_3pt (talks).") in guide
+            "(papers), ELECTRICAL_3pt (talks); Flowchart: FLOWCHART_2pt "
+            "(papers), FLOWCHART_3pt (talks).") in guide
     # Shared libraries are spelled as their folders, the way keys are.
-    assert "flair/ (photon arrows" in guide and "flowchart/ (flowcharts)" in guide
+    assert "flair/ (photon arrows" in guide
     assert "FLAIR" not in guide
     assert "Pick ONE per diagram" in " ".join(mcp_server.INSTRUCTIONS.split())

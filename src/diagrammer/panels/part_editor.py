@@ -58,7 +58,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from diagrammer.panels.color_swatches import pick_color
+from diagrammer.panels.color_swatches import pick_color, swatch_css
 
 logger = logging.getLogger(__name__)
 
@@ -435,10 +435,10 @@ class ElementStyleForm(QWidget):
         btn = QPushButton()
         btn.setFixedSize(60, 24)
         btn.setStyleSheet(_NONE_SWATCH_STYLE if is_none
-                          else f"background-color: {color.name()}; border: 1px solid #888;")
+                          else swatch_css(color))
 
         def apply(c: QColor) -> None:
-            btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
+            btn.setStyleSheet(swatch_css(c))
             self.set_style(prop, _css_value(c) if prop == 'fill_color' else c.name())
 
         btn.clicked.connect(lambda: pick_color(btn, color, apply, scene=self._scene()))
