@@ -431,7 +431,7 @@ class MenuMixin:
         # ---- Routing ----
         routing_menu = menu_bar.addMenu("&Routing")
 
-        self._trace_mode_act = QAction("&Trace Routing Mode", self)
+        self._trace_mode_act = QAction("&Wiring Tool", self)
         self._trace_mode_act.setCheckable(True)
         self._trace_mode_act.setShortcut(get_shortcut("routing.trace"))
         self._trace_mode_act.toggled.connect(self._toggle_trace_mode)

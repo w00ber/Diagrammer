@@ -252,10 +252,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         )
 
     def _update_mode_label(self, mode: InteractionMode) -> None:
-        if self._view.zoom_window_mode:
-            self._mode_label.setText("Mode: Zoom Window")
-        else:
-            self._mode_label.setText(f"Mode: {mode.name.capitalize()}")
+        self._tool_indicator.sync(self._view, self._scene)
         # Sync zoom window checkbox
         if not self._view.zoom_window_mode and self._zoom_window_act.isChecked():
             self._zoom_window_act.blockSignals(True)
@@ -653,6 +650,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         app_settings.theme = mode
         app_settings.save()
         self._sync_appearance_actions()
+        self._library_panel.refresh_theme()
+        for doc in self._documents():
+            doc.tool_indicator.refresh_theme()
         # The canvas and library panel are pinned to a light background
         # regardless of theme; re-assert that pin so a style change
         # can't leak a dark Base palette into their viewports.
@@ -1554,10 +1554,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._view.zoom_window_mode = enabled
         elif hasattr(v, 'set_zoom_window_mode'):
             v.set_zoom_window_mode(enabled)
-        if enabled:
-            self._mode_label.setText("Mode: Zoom Window")
-        else:
-            self._mode_label.setText(f"Mode: {self._scene.mode.name.capitalize()}")
+        self._tool_indicator.sync(self._view, self._scene)
 
     def _toggle_trace_mode(self, enabled: bool) -> None:
         if enabled:

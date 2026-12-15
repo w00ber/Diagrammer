@@ -218,7 +218,7 @@ _reg("view.invert_polarity", _ks("Ctrl+Alt+I"),             description="Invert 
 _reg("view.toggle_hover_names", _ks("T"),                   description="Show / Hide Part Names on Hover", category="View")
 
 # ----- Routing -----
-_reg("routing.trace",  _ks("W"),                           description="Trace Routing Mode", category="Routing")
+_reg("routing.trace",  _ks("W"),                           description="Wiring Tool", category="Routing")
 _reg("routing.regularize", _ks("Shift+W"),                  description="Regularize Wiring", category="Routing")
 
 # ----- Draw -----
@@ -229,8 +229,8 @@ _reg("help.help",      QKeySequence.StandardKey.HelpContents, description="Help"
 _reg("overlay.toggle", _ks("?"),                            description="Toggle Shortcut Hints", category="Help")
 
 # ----- Canvas (bare keys handled in view.py, not menu actions) -----
-_reg("canvas.select_mode", _ks("V"),                       description="Select Mode",       category="Canvas")
-_reg("canvas.escape",      _ks("Escape"),                  description="Cancel / Select Mode", category="Canvas")
+_reg("canvas.select_mode", _ks("V"),                       description="Select Tool",       category="Canvas")
+_reg("canvas.escape",      _ks("Escape"),                  description="Cancel / Select Tool", category="Canvas")
 
 
 # =====================================================================

@@ -341,12 +341,34 @@ class DiagramView(QGraphicsView):
             return  # zoom window manages its own cursor
         if self._panning:
             return  # pan manages its own cursor
-        if self._trace_routing:
-            cursor = Qt.CursorShape.CrossCursor
-        else:
-            cursor = Qt.CursorShape.ArrowCursor
+        cursor = self._tool_cursor_shape()
         self.setCursor(cursor)
         self.viewport().setCursor(cursor)
+
+    def _tool_cursor_shape(self):
+        return (Qt.CursorShape.CrossCursor if self._trace_routing
+                else Qt.CursorShape.ArrowCursor)
+
+    def _reassert_tool_cursor(self, event) -> None:
+        """Put the tool's cursor back once the pointer is off any item that
+        has a cursor of its own.
+
+        Hovering an item with a cursor (a port, a wire, a stretch handle)
+        makes QGraphicsView remember the viewport's cursor and restore that
+        remembered cursor when the pointer leaves. If the tool changed in
+        between (W or Esc pressed over a port), the restored cursor is the
+        *old* tool's, and stays until something else resets it.
+        """
+        if (event.buttons() != Qt.MouseButton.NoButton
+                or self._zoom_window_mode or self._panning
+                or self._placement is not None):
+            return
+        pos = event.position().toPoint()
+        if any(it.hasCursor() for it in self.items(pos)):
+            return
+        want = self._tool_cursor_shape()
+        if self.viewport().cursor().shape() != want:
+            self.viewport().setCursor(want)
 
     def current_scale(self) -> float:
         return self.transform().m11()
@@ -1496,6 +1518,7 @@ class DiagramView(QGraphicsView):
         # and when not dragging at all (rubber-band, etc.).
         if _stretch_active or not self._dragging_components:
             super().mouseMoveEvent(event)
+            self._reassert_tool_cursor(event)
 
         # Skip position drag code when a stretch drag is active
         if _stretch_active:

@@ -28,7 +28,8 @@ Every diagram is drawn in a **mode** — what you are drawing, such as
   shared ones (flair, flowchart), then any folders of your own. Libraries of
   other modes are hidden, so parts come in at the right weight without you
   having to think about it.
-- **Change it** with the **Mode** button at the top of the library panel. Pick
+- **Change it** with the **Mode** button at the top of the library panel
+  (under *Drawing mode*, showing e.g. *Circuits · Slides*). Pick
   another mode, or another presentation of the same mode. Changing the
   presentation also swaps every part that has a twin (Paper ⇄ Slides), the
   same as **Routing → Convert Diagram to Library**. Either is one undo step.
@@ -362,7 +363,14 @@ For precise port alignment instead of center alignment:
 
 ## Wiring
 
-The cursor changes to a **crosshair** when in wiring mode for clear visual feedback.
+What the mouse does on the canvas is the **tool**: **Select**, **Wiring** or
+**Zoom** ("mode" always means the diagram's drawing mode above). The **Tool**
+chip at the top right of the canvas names it. Select is drawn quietly; while
+Wiring (<kbd data-key="routing.trace">W</kbd>) or Zoom
+(<kbd data-key="view.zoom_window">Z</kbd>) is on, the chip is filled in a soft
+colour and a thin frame of the same colour runs around the canvas, so you can
+tell at a glance. <kbd data-key="canvas.escape">Esc</kbd> goes back to Select.
+The cursor is a **crosshair** while Wiring.
 
 While a wire is being drawn, ports are shown on the part you started from and on parts near the cursor; the port the wire will snap to pulses. **Settings → Line Styles → Show ports while wiring** changes this to every part on the canvas, or to the snap target only. Snapping works the same in every mode.
 
@@ -469,7 +477,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 
 | Option | Description |
 |--------|-------------|
-| Trace Routing Mode | Click-to-place waypoints (W key) |
+| Wiring Tool | Click-to-place waypoints (W key) |
 | Snap to Grid | Waypoints snap to grid |
 | Snap to Port | Wire endpoints snap to nearby ports |
 | Snap to Angle | Waypoints snap to angle increments |
