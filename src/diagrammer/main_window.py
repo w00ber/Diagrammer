@@ -29,9 +29,14 @@ def _native_mouse_hint(text: str) -> str:
     """Render a ``"Mod+Mod+click"`` hint with the platform's modifier names
     (Qt's native text, so it matches the keyboard rows: ``⌥⌘-click`` on
     macOS). Text without a modifier prefix, e.g. ``"Double-click"``, passes
-    through unchanged."""
+    through unchanged; a bare key name such as ``"Esc"`` is shown natively
+    too (``⎋`` on macOS)."""
     mods, sep, rest = text.rpartition("+")
     if not sep:
+        seq = QKeySequence(text)
+        fmt = QKeySequence.SequenceFormat
+        if seq.toString(fmt.PortableText) == text:
+            return seq.toString(fmt.NativeText) or text
         return text
     native = QKeySequence(f"{mods}+X").toString(
         QKeySequence.SequenceFormat.NativeText)[:-1]
@@ -256,6 +261,8 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             self._mode_label.setText("Mode: Zoom Window")
         else:
             self._mode_label.setText(f"Mode: {mode.name.capitalize()}")
+        # The cheat sheet has a panel of its own for the Wiring tool.
+        self._update_shortcut_overlay()
         # Sync zoom window checkbox
         if not self._view.zoom_window_mode and self._zoom_window_act.isChecked():
             self._zoom_window_act.blockSignals(True)
@@ -1339,9 +1346,10 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             ("overlay.toggle", "Hide hints"),
         ],
         "wire": [
+            (None, "Ctrl+click", "Add anchor on a segment"),
+            (None, "Ctrl+Shift+click", "Delete anchor / arrow"),
             (None, "Ctrl+Alt+click", "Add arrow (at a free end: dot)"),
             (None, "Double-click", "Flip arrow"),
-            (None, "Ctrl+Shift+click", "Delete arrow"),
             (("edit.cycle_end_dot", "edit.cycle_end_dot_back"),
              "Cycle end dot / reverse"),
             ("edit.join_wires", "Join wires"),
@@ -1349,6 +1357,19 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             ("edit.send_bwd", "Send backward"),
             ("edit.copy", "Copy"),
             ("edit.delete", "Delete"),
+            ("overlay.toggle", "Hide hints"),
+        ],
+        # While the Wiring tool is active, whatever is selected: these are
+        # the keys of the gesture in progress. The take-back keys are read
+        # by the view itself (CanvasView.event), not the registry.
+        "wiring": [
+            (None, "Click", "Place anchor / end on a port"),
+            (None, "Double-click", "Finish with a free end"),
+            (None, "Esc / Backspace", "Take back last anchor"),
+            (None, "Shift+move", "Snap to the finer grid"),
+            (None, "Ctrl+move", "Lock horizontal / vertical"),
+            (None, "Right-click", "Drop the wire"),
+            ("canvas.select_mode", "Back to Select tool"),
             ("overlay.toggle", "Hide hints"),
         ],
         "annotation": [
@@ -1367,6 +1388,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         "component": "Component selected",
         "wire": "Wire selected",
         "annotation": "Annotation selected",
+        "wiring": "Wiring tool",
     }
 
     def _init_shortcut_overlay(self) -> None:
@@ -1384,13 +1406,16 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         self._refresh_overlay_hint_label()
 
     def _shortcut_context(self) -> str:
-        """Selection context: 'none' | 'component' | 'wire' | 'annotation'."""
+        """Context: 'wiring' while the Wiring tool is on, else by selection:
+        'none' | 'component' | 'wire' | 'annotation'."""
         from diagrammer.items.annotation_item import AnnotationItem
         from diagrammer.items.component_item import ComponentItem
         from diagrammer.items.connection_item import ConnectionItem
         from diagrammer.items.shape_item import LineItem, ShapeItem
         from diagrammer.items.svg_image_item import SvgImageItem
 
+        if self._scene.mode == InteractionMode.CONNECT:
+            return "wiring"
         sel = self._scene.selectedItems()
         if not sel:
             return "none"
@@ -1417,7 +1442,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         for entry in self._SHORTCUT_HINTS.get(context, []):
             first = entry[0]
             if first is None:
-                rows.append((_native_mouse_hint(entry[1]), entry[2]))
+                rows.append((" / ".join(_native_mouse_hint(part)
+                                        for part in entry[1].split(" / ")),
+                             entry[2]))
                 continue
             if isinstance(first, tuple):
                 parts = [get_shortcut(aid).display_text for aid in first]

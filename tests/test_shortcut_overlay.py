@@ -153,7 +153,7 @@ def test_context_tracks_selected_item_types(main_window):
     assert main_window._shortcut_context() == "annotation"
 
 
-@pytest.mark.parametrize("context", ["none", "component", "wire", "annotation"])
+@pytest.mark.parametrize("context", ["none", "component", "wire", "annotation", "wiring"])
 def test_every_context_yields_rows_with_nonempty_keys(main_window, context):
     rows = main_window._shortcut_hint_rows(context)
     assert rows, f"expected hint rows for context {context!r}"
@@ -219,3 +219,47 @@ def test_component_context_pairs_shift_variants_on_one_row(main_window):
     # Align uses unrelated keys, so it stays on separate rows (no wide pair).
     assert rows["Align horizontally"] == native("Ctrl+Shift+H")
     assert "Align horizontal / vertical" not in rows
+
+
+def test_wiring_tool_has_its_own_panel(main_window):
+    """With W on, the cheat sheet shows the gesture's keys, whatever is
+    selected: placing and taking back anchors, the snap modifiers."""
+    from diagrammer.canvas.scene import InteractionMode
+
+    main_window._toggle_trace_mode(True)
+    try:
+        assert main_window._shortcut_context() == "wiring"
+        rows = dict((label, keys) for keys, label in
+                    main_window._shortcut_hint_rows("wiring"))
+        assert rows["Place anchor / end on a port"] == "Click"
+        assert rows["Take back last anchor"] == native("Esc", "Backspace")
+        assert rows["Back to Select tool"] == native("V")
+        assert "Snap to the finer grid" in rows
+        assert "Lock horizontal / vertical" in rows
+        main_window._shortcut_overlay_on = True
+        main_window._update_shortcut_overlay()
+        assert "Wiring tool" in main_window._shortcut_overlay._label.text()
+    finally:
+        main_window._toggle_trace_mode(False)
+    assert main_window._scene.mode == InteractionMode.SELECT
+    assert main_window._shortcut_context() == "none"
+
+
+def test_overlay_follows_tool_change(main_window):
+    main_window._shortcut_overlay_on = True
+    main_window._update_shortcut_overlay()
+    overlay = main_window._shortcut_overlay
+    main_window._toggle_trace_mode(True)
+    try:
+        assert "Wiring tool" in overlay._label.text()
+    finally:
+        main_window._toggle_trace_mode(False)
+    assert "Wiring tool" not in overlay._label.text()
+
+
+def test_wire_context_lists_anchor_gestures(main_window):
+    rows = dict((label, keys) for keys, label in
+                main_window._shortcut_hint_rows("wire"))
+    assert "Add anchor on a segment" in rows
+    assert "Delete anchor / arrow" in rows
+    assert "Delete arrow" not in rows
