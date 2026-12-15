@@ -921,5 +921,17 @@ a paper, and ask for the same circuit as a `.dgm`. Don't expect a finished
 figure. It gets the parts, the wiring and the labels in place, and you adjust
 spacing and details here.
 
-It is experimental: the tools and their behavior may change. Setup, worked
-examples with prompts, and tips are in `docs/mcp.md` in the source repository.
+It is experimental: the tools and their behavior may change.
+
+Step-by-step guides are in the source repository, because each needs a
+terminal or a Claude product rather than this app:
+
+- [Installing from source](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/install-from-source.md),
+  which the first two need even if you use the standalone app.
+- [Make components with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/components-with-claude.md):
+  new parts in a folder of your own, which this app then loads from
+  **Settings ▸ Libraries ▸ Additional Library Folders**.
+- [From a sketch to a .dgm](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/sketch-to-dgm.md):
+  a photo of a hand-drawn schematic, turned into a diagram.
+- [Schematics in a Claude chat](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/schematics-in-chat.md):
+  Claude drawing with Diagrammer in its own sandbox, nothing installed here.

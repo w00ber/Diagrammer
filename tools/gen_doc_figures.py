@@ -209,6 +209,26 @@ def fig_modes_paper(out: Path) -> None:
                    "modes-paper")
 
 
+@figure("guide-chat-rc", "diagram")
+def fig_guide_chat_rc(out: Path) -> None:
+    """docs/guides/schematics-in-chat.md: exactly the script on that page."""
+    from diagrammer.headless import Diagram
+    d = Diagram()
+    lib = "PAPER_2pt/circuits"
+    d.add(f"{lib}/µwave/coax and twp/COAX1_MED_LCUT", (0, 0), anchor="right", id="in")
+    d.attach(f"{lib}/LCR/RES1", "top", to=("in", "right"), id="R")
+    d.node((180, 0), id="out")
+    d.connect("R", "bottom", "out", "center")
+    d.attach(f"{lib}/LCR/CAP1", "top", to=("out", "center"), direction="down", id="C")
+    d.attach(f"{lib}/gnds/GND1", "top", to=("C", "bottom"))
+    d.attach(f"{lib}/terminals/terminal_open", "left", to=("out", "center"),
+             direction="right", gap=60)
+    d.text("$R$", (80, -40))
+    d.text("$C$", (140, 80))
+    d.text("$v_{out}$", (230, -40))
+    _write_diagram(d, out, "guide-chat-rc", dpi=150)
+
+
 @figure("gs-labeled", "diagram")
 def fig_gs_labeled(out: Path) -> None:
     """Getting Started step 5, the finished circuit; also the bundled

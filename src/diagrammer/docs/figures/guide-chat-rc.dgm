@@ -1,0 +1,304 @@
+{
+  "version": "2.7",
+  "layers": [
+    {
+      "name": "Default",
+      "visible": true,
+      "locked": false,
+      "color": "#000000"
+    }
+  ],
+  "components": [
+    {
+      "id": "8fc5b7f11cd7",
+      "def_key": "PAPER_2pt/circuits/terminals/terminal_open",
+      "pos": [
+        230.0,
+        -10.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 21.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMCAyMCI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDMwLjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4xIEJ1aWxkIDEpICAtLT4KICA8ZGVmcz4KICAgIDxzdHlsZT4KICAgICAgLnN0MCB7CiAgICAgICAgZmlsbDogI2M2NjsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxnIGlkPSJwb3J0czEiPgogICAgICA8Y2lyY2xlIGlkPSJwb3J0OmxlZnQiIGNsYXNzPSJzdDAiIGN4PSIxMCIgY3k9IjEwIiByPSIzIi8+CiAgICA8L2c+CiAgPC9nPgogIDxnIGlkPSJhcnR3b3JrIj4KICAgIDxwYXRoIGQ9Ik0xMCw4LjVjLjgsMCwxLjUuNywxLjUsMS41cy0uNywxLjUtMS41LDEuNS0xLjUtLjctMS41LTEuNS43LTEuNSwxLjUtMS41TTEwLDhjLTEuMSwwLTIsLjktMiwycy45LDIsMiwyLDItLjksMi0yLS45LTItMi0yaDBaIi8+CiAgPC9nPgogIDxnIGlkPSJsYWJlbHMiPgogICAgPHRleHQgaWQ9ImxhYmVsOm5hbWUiIHg9IjEwIiB5PSI0IiBkYXRhLWRpcj0idXAiIGZvbnQtc2l6ZT0iMTAiPklOPC90ZXh0PgogIDwvZz4KPC9zdmc+",
+      "embedded_meta": {
+        "name": "terminal_open",
+        "category": "PAPER_2pt/circuits/terminals"
+      }
+    },
+    {
+      "id": "2e94f5935c21",
+      "def_key": "PAPER_2pt/circuits/gnds/GND1",
+      "pos": [
+        157.0,
+        180.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 18.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0NSA1MCI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDMwLjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4xIEJ1aWxkIDEpICAtLT4KICA8ZGVmcz4KICAgIDxzdHlsZT4KICAgICAgLnN0MCB7CiAgICAgICAgZmlsbDogI2M2NjsKICAgICAgfQoKICAgICAgLnN0MSB7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiBiZXZlbDsKICAgICAgfQoKICAgICAgLnN0MSwgLnN0MiB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgICBzdHJva2U6ICMwMDA7CiAgICAgICAgc3Ryb2tlLWxpbmVjYXA6IHJvdW5kOwogICAgICAgIHN0cm9rZS13aWR0aDogMnB4OwogICAgICB9CgogICAgICAuc3QyIHsKICAgICAgICBzdHJva2UtbGluZWpvaW46IHJvdW5kOwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8ZyBpZD0iYXJ0d29yayI+CiAgICA8Zz4KICAgICAgPHBhdGggY2xhc3M9InN0MSIgZD0iTTguMiwyMS4yaDI5LjUiLz4KICAgICAgPHBhdGggY2xhc3M9InN0MSIgZD0iTTE0LjcsMjcuN2gxNi42Ii8+CiAgICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yMS4xLDM0LjFoMy43Ii8+CiAgICA8L2c+CiAgPC9nPgogIDxnIGlkPSJsZWFkcyI+CiAgICA8bGluZSBjbGFzcz0ic3QyIiB4MT0iMjMiIHgyPSIyMyIgeTI9IjIxLjIiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxnIGlkPSJwb3J0czEiPgogICAgICA8Y2lyY2xlIGlkPSJwb3J0OnRvcCIgY2xhc3M9InN0MCIgY3g9IjIzIiByPSIzIi8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "GND1",
+        "category": "PAPER_2pt/circuits/gnds"
+      }
+    },
+    {
+      "id": "63b71ff2b9db",
+      "def_key": "PAPER_2pt/circuits/LCR/CAP1",
+      "pos": [
+        150.0,
+        40.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 13.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA2MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAgewogICAgICAgIGZpbGw6ICNjNjY7CiAgICAgIH0KCiAgICAgIC5zdDEgewogICAgICAgIGZpbGw6IG5vbmU7CiAgICAgICAgc3Ryb2tlOiAjMDAwOwogICAgICAgIHN0cm9rZS1saW5lY2FwOiByb3VuZDsKICAgICAgICBzdHJva2UtbGluZWpvaW46IGJldmVsOwogICAgICAgIHN0cm9rZS13aWR0aDogMnB4OwogICAgICB9CgogICAgICAuc3QxbGVhZCB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgICBzdHJva2U6ICMwMDA7CiAgICAgICAgc3Ryb2tlLWxpbmVjYXA6IGJ1dHQ7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiBiZXZlbDsKICAgICAgICBzdHJva2Utd2lkdGg6IDJweDsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPGcgaWQ9ImFydHdvcmsiPgogICAgPGc+CiAgICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik01NC42LDU0LjZINS40Ii8+CiAgICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik01NC42LDQ1LjRINS40Ii8+CiAgICA8L2c+CiAgPC9nPgogIDxnIGlkPSJsZWFkcyI+CiAgICA8cGF0aCBjbGFzcz0ic3QxbGVhZCIgZD0iTTMwLDB2NDUuNCIvPgogICAgPHBhdGggY2xhc3M9InN0MWxlYWQiIGQ9Ik0zMCwxMDB2LTQ0LjkiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QwIiBjeD0iMzAiIHI9IjMiLz4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6Ym90dG9tIiBjbGFzcz0ic3QwIiBjeD0iMzAiIGN5PSIxMDAiIHI9IjMiLz4KICA8L2c+CiAgPGcgaWQ9ImxhYmVscyI+CiAgICA8dGV4dCBpZD0ibGFiZWw6bmFtZSIgeD0iNTkuNiIgeT0iNTAiIGRhdGEtZGlyPSJyaWdodCIgZm9udC1zaXplPSIxMCI+QzwvdGV4dD4KICAgIDx0ZXh0IGlkPSJsYWJlbDp2YWx1ZSIgeD0iMC40IiB5PSI1MCIgZGF0YS1kaXI9ImxlZnQiIGZvbnQtc2l6ZT0iMTAiPjEgcEY8L3RleHQ+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "CAP1",
+        "category": "PAPER_2pt/circuits/LCR"
+      }
+    },
+    {
+      "id": "361c8a24e503",
+      "def_key": "PAPER_2pt/circuits/LCR/RES1",
+      "pos": [
+        70.0,
+        -50.0
+      ],
+      "rotation": 270.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 6.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA0MCAxMDAiPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4yLjEsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxKSAgLS0+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5zdDAgewogICAgICAgIGZpbGw6ICNjNjY7CiAgICAgIH0KCiAgICAgIC5zdDEgewogICAgICAgIGZpbGw6ICNmZmY7CiAgICAgIH0KCiAgICAgIC5zdDEsIC5zdDIgewogICAgICAgIHN0cm9rZTogIzAwMDsKICAgICAgICBzdHJva2UtbGluZWNhcDogcm91bmQ7CiAgICAgICAgc3Ryb2tlLWxpbmVqb2luOiByb3VuZDsKICAgICAgICBzdHJva2Utd2lkdGg6IDJweDsKICAgICAgfQoKICAgICAgLnN0MiwgLnN0MyB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgfQoKICAgICAgLnN0NCB7CiAgICAgICAgZGlzcGxheTogbm9uZTsKICAgICAgfQoKICAgICAgLnN0MyB7CiAgICAgICAgc3Ryb2tlOiAjOTk5OwogICAgICAgIHN0cm9rZS1taXRlcmxpbWl0OiAxMDsKICAgICAgICBzdHJva2Utd2lkdGg6IC41cHg7CiAgICAgIH0KICAgIDwvc3R5bGU+CiAgPC9kZWZzPgogIDxnIGlkPSJndWlkZXMiIGNsYXNzPSJzdDQiPgogICAgPHJlY3QgY2xhc3M9InN0MyIgeD0iLTMwLjEiIHk9IjUwIiB3aWR0aD0iNTAiIGhlaWdodD0iMjAiLz4KICA8L2c+CiAgPGcgaWQ9InBvcnRzIj4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6dG9wIiBjbGFzcz0ic3QwIiBjeD0iMjAiIHI9IjMiLz4KICAgIDxjaXJjbGUgaWQ9InBvcnQ6Ym90dG9tIiBjbGFzcz0ic3QwIiBjeD0iMjAiIGN5PSIxMDAiIHI9IjMiLz4KICA8L2c+CiAgPGcgaWQ9ImFydHdvcmsiPgogICAgPHBhdGggY2xhc3M9InN0MiIgZD0iTTIwLDc4LjFsMTAuOS00LjctMjEuOS05LjQsMjEuOS05LjQtMjEuOS05LjQsMjEuOS05LjQtMjEuOS05LjQsMTAuOS00LjciLz4KICA8L2c+CiAgPGcgaWQ9ImxlYWRzIj4KICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yMCwwdjIxLjciLz4KICAgIDxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yMCwxMDBWNzguMiIvPgogIDwvZz4KICA8ZyBpZD0ibGFiZWxzIj4KICAgIDx0ZXh0IGlkPSJsYWJlbDpuYW1lIiB4PSIzNS4zIiB5PSI1MCIgZGF0YS1kaXI9InJpZ2h0IiBmb250LXNpemU9IjEwIj5SPC90ZXh0PgogICAgPHRleHQgaWQ9ImxhYmVsOnZhbHVlIiB4PSI0LjYiIHk9IjUwIiBkYXRhLWRpcj0ibGVmdCIgZm9udC1zaXplPSIxMCI+NTAgzqk8L3RleHQ+CiAgPC9nPgo8L3N2Zz4=",
+      "embedded_meta": {
+        "name": "RES1",
+        "category": "PAPER_2pt/circuits/LCR"
+      }
+    },
+    {
+      "id": "e214ef05c5af",
+      "def_key": "PAPER_2pt/circuits/\u00b5wave/coax and twp/COAX1_MED_LCUT",
+      "pos": [
+        -40.0,
+        -20.0
+      ],
+      "rotation": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "stretch_dx": 0.0,
+      "stretch_dy": 0.0,
+      "layer": 0,
+      "z": 1.0,
+      "group": [],
+      "embedded_svg": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBHZW5lcmF0ZWQgYnkgdG9vbHMvZ2VuX2NvYXhfY3V0cy5weTsgZWRpdCB0aGUgZ2VuZXJhdG9yLCBub3QgdGhpcyBmaWxlLiAtLT4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPHRpdGxlPkNPQVgxX01FRF9MQ1VULnN2ZzwvdGl0bGU+CiAgPGcgaWQ9Imd1aWRlIiBkaXNwbGF5PSJub25lIj4KICAgIDxwYXRoIGQ9Ik04MCAwIEw4MCA0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBzdHJva2Utd2lkdGg9IjAuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogICAgPHBhdGggZD0iTS00MCA0MCBMLTQwIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgc3Ryb2tlLXdpZHRoPSIwLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICAgIDxwYXRoIGQ9Ik0tMjAgMCBMLTIwIDQwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIHN0cm9rZS13aWR0aD0iMC4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8cGF0aCBkPSJNMCAwIEwwIDQwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIHN0cm9rZS13aWR0aD0iMC4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8cGF0aCBkPSJNMjAgMCBMMjAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgc3Ryb2tlLXdpZHRoPSIwLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICAgIDxwYXRoIGQ9Ik00MCAwIEw0MCA0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBzdHJva2Utd2lkdGg9IjAuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogICAgPHBhdGggZD0iTTYwIDAgTDYwIDQwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIHN0cm9rZS13aWR0aD0iMC4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8cGF0aCBkPSJNLTQwIDAgTDgwIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgc3Ryb2tlLXdpZHRoPSIwLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICAgIDxwYXRoIGQ9Ik0tNDAgMjAgTDgwIDIwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIHN0cm9rZS13aWR0aD0iMC4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8cGF0aCBkPSJNLTQwIDQwIEw4MCA0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBzdHJva2Utd2lkdGg9IjAuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwvZz4KICA8ZyBpZD0icG9ydHMiPgogICAgPGNpcmNsZSBpZD0icG9ydDpyaWdodCIgZmlsbD0iI2NjNjY2NiIgY3g9IjQwIiBjeT0iMjAiIHI9IjMiLz4KICA8L2c+CiAgPGcgaWQ9ImFydHdvcmsiPgogICAgPHBhdGggZD0iTTMzLjUgMzMuNiBDMjkuNyAzMy42IDI2LjUgMjcuNSAyNi41IDIwIFMyOS42IDYuNCAzMy41IDYuNCBMOS43NSA2LjQgQzguODcgOC4xIDcuOTggOS44IDcuOTggMTMuMiBDNy45OCAyMCAxMS41MiAyMCAxMS41MiAyNi44IEMxMS41MiAzMC4yIDEwLjYzIDMxLjkgOS43NSAzMy42IFoiIGZpbGw9IiNjY2NiY2IiLz4KICAgIDxwYXRoIGQ9Ik0xMC4wMSA1LjkgQzkuODQgNi4yNCA5LjY2IDYuNTYgOS40OSA2LjkgTDMzLjcgNi45IEwzMy43IDUuOSBaIiBmaWxsPSIjMDAwMDAwIi8+CiAgICA8cGF0aCBkPSJNMTAuMDEgMzMuMSBDOS44NCAzMy40NCA5LjY2IDMzLjc2IDkuNDkgMzQuMSBMMzMuNyAzNC4xIEwzMy43IDMzLjEgWiIgZmlsbD0iIzAwMDAwMCIvPgogICAgPHBhdGggZD0iTTQwLjEgMjQuMSBDMzkuMiAyOS42IDM2LjYgMzMuNiAzMy41IDMzLjYgUzI2LjUgMjcuNSAyNi41IDIwIFMyOS42IDYuNCAzMy41IDYuNCBTMzkuMyAxMC40IDQwLjEgMTUuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjEiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8L2c+CiAgPGcgaWQ9InN0cmV0Y2giPgogICAgPGxpbmUgaWQ9InN0cmV0Y2g6diIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2MwMDMzIiBzdHJva2Utd2lkdGg9IjAuOSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiB4MT0iMjAiIHkxPSIwIiB4Mj0iMjAiIHkyPSI0MCIvPgogIDwvZz4KICA8ZyBpZD0ibGVhZHMiPgogICAgPHBhdGggZD0iTTQwIDIwIEwzNC4zIDIwIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPC9nPgogIDxnIGlkPSJsYWJlbHMiPgogICAgPHRleHQgaWQ9ImxhYmVsOm5hbWUiIHg9IjI0LjUiIHk9IjEuOSIgZGF0YS1kaXI9InVwIiBkYXRhLXN0cmV0Y2g9ImNlbnRlciIgZm9udC1zaXplPSIxMCI+PC90ZXh0PgogICAgPHRleHQgaWQ9ImxhYmVsOnZhbHVlIiB4PSIyNC41IiB5PSIzOC4xIiBkYXRhLWRpcj0iZG93biIgZGF0YS1zdHJldGNoPSJjZW50ZXIiIGZvbnQtc2l6ZT0iMTAiPiRaX1xtYXRocm17dHh9PSA1MCQgzqk8L3RleHQ+CiAgPC9nPgo8L3N2Zz4K",
+      "embedded_meta": {
+        "name": "COAX1_MED_LCUT",
+        "category": "PAPER_2pt/circuits/\u00b5wave/coax and twp"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "b16827819c93",
+      "source": {
+        "component_id": "e87cc83de780",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "8fc5b7f11cd7",
+        "port_name": "left"
+      },
+      "waypoints": [],
+      "line_width": 2.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 20.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "937e6dbe89d3",
+      "source": {
+        "component_id": "63b71ff2b9db",
+        "port_name": "bottom"
+      },
+      "target": {
+        "component_id": "2e94f5935c21",
+        "port_name": "top"
+      },
+      "waypoints": [],
+      "line_width": 2.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 12.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "362f66a6769f",
+      "source": {
+        "component_id": "e87cc83de780",
+        "port_name": "center"
+      },
+      "target": {
+        "component_id": "63b71ff2b9db",
+        "port_name": "top"
+      },
+      "waypoints": [],
+      "line_width": 2.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 11.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "69d0d2722c89",
+      "source": {
+        "component_id": "361c8a24e503",
+        "port_name": "bottom"
+      },
+      "target": {
+        "component_id": "e87cc83de780",
+        "port_name": "center"
+      },
+      "waypoints": [],
+      "line_width": 2.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 5.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    },
+    {
+      "id": "f9af92f6576a",
+      "source": {
+        "component_id": "e214ef05c5af",
+        "port_name": "right"
+      },
+      "target": {
+        "component_id": "361c8a24e503",
+        "port_name": "top"
+      },
+      "waypoints": [],
+      "line_width": 2.0,
+      "line_color": "#000000",
+      "corner_radius": 3.0,
+      "routing_mode": "ortho",
+      "closed": false,
+      "layer": 0,
+      "z": 0.0,
+      "group": [],
+      "wire_style": "circuits/solid"
+    }
+  ],
+  "junctions": [
+    {
+      "id": "e87cc83de780",
+      "pos": [
+        180.0,
+        0.0
+      ],
+      "layer": 0,
+      "z": 24.0,
+      "group": []
+    }
+  ],
+  "shapes": [],
+  "annotations": [
+    {
+      "id": "a50e7b8bb90b",
+      "pos": [
+        230.0,
+        -40.0
+      ],
+      "source_text": "$v_{out}$",
+      "html": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\np, li { white-space: pre-wrap; }\nhr { height: 1px; border-width: 0; }\nli.unchecked::marker { content: \"\\2610\"; }\nli.checked::marker { content: \"\\2612\"; }\n</style></head><body style=\" font-family:'STIX Two Text'; font-size:9pt; font-weight:400; font-style:normal;\">\n<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><br /></p></body></html>",
+      "font_family": "STIX Two Text",
+      "font_size": 12.0,
+      "font_bold": false,
+      "font_italic": false,
+      "text_color": "#000000",
+      "rotation": 0.0,
+      "rotation_angle": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "layer": 0,
+      "z": 28.0,
+      "group": []
+    },
+    {
+      "id": "24c1ab0858bf",
+      "pos": [
+        140.0,
+        80.0
+      ],
+      "source_text": "$C$",
+      "html": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\np, li { white-space: pre-wrap; }\nhr { height: 1px; border-width: 0; }\nli.unchecked::marker { content: \"\\2610\"; }\nli.checked::marker { content: \"\\2612\"; }\n</style></head><body style=\" font-family:'STIX Two Text'; font-size:9pt; font-weight:400; font-style:normal;\">\n<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><br /></p></body></html>",
+      "font_family": "STIX Two Text",
+      "font_size": 12.0,
+      "font_bold": false,
+      "font_italic": false,
+      "text_color": "#000000",
+      "rotation": 0.0,
+      "rotation_angle": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "layer": 0,
+      "z": 27.0,
+      "group": []
+    },
+    {
+      "id": "51a4bc957916",
+      "pos": [
+        80.0,
+        -40.0
+      ],
+      "source_text": "$R$",
+      "html": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\np, li { white-space: pre-wrap; }\nhr { height: 1px; border-width: 0; }\nli.unchecked::marker { content: \"\\2610\"; }\nli.checked::marker { content: \"\\2612\"; }\n</style></head><body style=\" font-family:'STIX Two Text'; font-size:9pt; font-weight:400; font-style:normal;\">\n<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><br /></p></body></html>",
+      "font_family": "STIX Two Text",
+      "font_size": 12.0,
+      "font_bold": false,
+      "font_italic": false,
+      "text_color": "#000000",
+      "rotation": 0.0,
+      "rotation_angle": 0.0,
+      "flip_h": false,
+      "flip_v": false,
+      "layer": 0,
+      "z": 26.0,
+      "group": []
+    }
+  ],
+  "svg_images": []
+}
