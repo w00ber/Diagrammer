@@ -197,6 +197,10 @@ the second, house electrical (phase 6) the third.
 `vacuum.yaml` declares one twin set, the **JOETEK** library: Joe's own
 symbols from a 2005 e-gun gas manifold, redrawn by `tools/gen_joetek.py`
 (pumps, valves, vessels, gas cylinders and MFC, gauges).
+It also carries `logos/fabmonkey`, the original JOETEK evaporator logo: Joe's
+pen drawing traced with potrace by `tools/gen_fabmonkey.py` (source scan in
+`tools/assets/`). It is decorative (no ports, resize freely); its line is the
+outline weight, 1.5 on Paper and 2 on Slides.
 
 | Presentation | Library | Pipe (lead) | Outline | Gate bar |
 | ------------ | ------- | ----------- | ------- | -------- |

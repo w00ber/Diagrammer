@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Generate the fabmonkey logo for the JOETEK vacuum library.
+
+The fabmonkey is the original logo of Joe's JOETEK evaporator, hand drawn in
+pen. This traces Joe's scan (tools/assets/fabmonkey.png) with potrace rather
+than redrawing it, so the wobble of the pen survives: the logo is filled
+outlines of the ink, not strokes.
+
+It is a decorative part (no ports, no leads, freely resizable), one per
+JOETEK twin. The twins share the geometry and differ in line weight, the way
+the rest of the library does: the scan is scaled so its pen line, about
+21 px wide, comes out at the outline weight of JOETEK_3pt (2 pt); the Paper
+twin is the same trace with the ink eroded to the JOETEK_2pt outline weight
+(1.5 pt).
+
+Needs the ``potrace`` binary (brew/apt install potrace) and Pillow + numpy,
+which matplotlib already brings. Run from anywhere:
+
+    python3 tools/gen_fabmonkey.py
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "tools/assets/fabmonkey.png"
+COMPONENTS = ROOT / "src/diagrammer/components"
+REL = "logos/fabmonkey.svg"
+
+PEN_PX = 21.3            # measured pen width in the scan (median, px)
+UPSAMPLE = 1             # trace at the scan resolution (2x only adds nodes)
+VIEW_W, VIEW_H = 140, 100
+
+# library -> line weight of the logo (pt): the library's outline weight
+WEIGHTS = {"JOETEK_3pt": 2.0, "JOETEK_2pt": 1.5}
+SCALE = WEIGHTS["JOETEK_3pt"] / PEN_PX      # pt per scan pixel
+
+# potrace: drop specks under this many px (at UPSAMPLE), corner threshold
+# and curve-fit tolerance at their defaults but for opttolerance.
+POTRACE_ARGS = ["--turdsize", "10", "--alphamax", "1.0", "--opttolerance", "0.8"]
+
+
+def ink_mask() -> np.ndarray:
+    """The scan's ink at UPSAMPLE, cropped to the drawing, True = ink."""
+    img = Image.open(SOURCE).convert("L")
+    img = img.resize((img.width * UPSAMPLE, img.height * UPSAMPLE), Image.LANCZOS)
+    mask = np.asarray(img) < 128
+    ys, xs = np.nonzero(mask)
+    return mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def erode(mask: np.ndarray, r: float) -> np.ndarray:
+    """Erode by a disk of radius *r* px (numpy only: an AND of shifts)."""
+    if r <= 0:
+        return mask
+    n = int(np.ceil(r))
+    pad = np.pad(mask, n, constant_values=False)
+    out = mask.copy()
+    h, w = mask.shape
+    for dy in range(-n, n + 1):
+        for dx in range(-n, n + 1):
+            if dx * dx + dy * dy <= r * r:
+                out &= pad[n + dy:n + dy + h, n + dx:n + dx + w]
+    return out
+
+
+_TOKEN = re.compile(r"[MmLlCcZz]|-?\d+(?:\.\d+)?")
+
+
+def trace(mask: np.ndarray, scale: float, ox: float, oy: float) -> list[str]:
+    """potrace *mask*; return path data in viewBox units (y down)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        pbm, svg = Path(tmp, "in.pbm"), Path(tmp, "out.svg")
+        Image.fromarray(~mask).convert("1").save(pbm)
+        subprocess.run(["potrace", "-b", "svg", *POTRACE_ARGS, "-o", str(svg), str(pbm)],
+                       check=True)
+        text = svg.read_text()
+    height = mask.shape[0]
+    # potrace writes coordinates in tenths of a pixel, y up, inside
+    # translate(0,height) scale(0.1,-0.1).
+    def pt(x: float, y: float) -> str:
+        px, py = x / 10.0, height - y / 10.0
+        return f"{ox + px * scale:.1f},{oy + py * scale:.1f}"
+
+    paths = []
+    for d in re.findall(r'<path d="([^"]+)"', text):
+        toks = _TOKEN.findall(d)
+        out: list[str] = []
+        cx = cy = sx = sy = 0.0
+        cmd, i = "", 0
+        while i < len(toks):
+            t = toks[i]
+            if t.isalpha():
+                cmd, i = t, i + 1
+                if cmd in "Zz":
+                    out.append("Z")
+                    cx, cy = sx, sy
+                continue
+            nums = [float(v) for v in toks[i:i + (6 if cmd in "Cc" else 2)]]
+            i += len(nums)
+            rel = cmd.islower()
+            if cmd in "Mm":
+                cx, cy = (cx + nums[0], cy + nums[1]) if rel else (nums[0], nums[1])
+                sx, sy = cx, cy
+                out.append("M" + pt(cx, cy))
+                cmd = "l" if rel else "L"      # implicit lineto after moveto
+            elif cmd in "Ll":
+                cx, cy = (cx + nums[0], cy + nums[1]) if rel else (nums[0], nums[1])
+                out.append("L" + pt(cx, cy))
+            else:
+                p = [(cx + nums[k], cy + nums[k + 1]) if rel else (nums[k], nums[k + 1])
+                     for k in (0, 2, 4)]
+                out.append("C" + " ".join(pt(*q) for q in p))
+                cx, cy = p[2]
+        paths.append("".join(out))
+    return paths
+
+
+def svg_text(paths: list[str], weight: float) -> str:
+    body = "\n".join(f'    <path class="ink" d="{d}"/>' for d in paths)
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated by tools/gen_fabmonkey.py from tools/assets/fabmonkey.png; edit the generator, not this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="{VIEW_W}" height="{VIEW_H}" viewBox="0 0 {VIEW_W} {VIEW_H}">
+  <title>fabmonkey</title>
+  <desc>The fabmonkey, the original JOETEK evaporator logo (Joe's pen drawing, traced; line {weight:g} pt). Decorative: resize freely.</desc>
+  <style>
+    .ink {{ fill: #000000; fill-rule: evenodd; stroke: none; }}
+  </style>
+  <g id="decorative"/>
+  <g id="artwork">
+{body}
+  </g>
+</svg>
+"""
+
+
+def main() -> None:
+    if shutil.which("potrace") is None:
+        sys.exit("potrace not found: brew install potrace / apt install potrace")
+    mask = ink_mask()
+    scale = SCALE / UPSAMPLE                       # pt per traced pixel
+    w, h = mask.shape[1] * scale, mask.shape[0] * scale
+    ox, oy = (VIEW_W - w) / 2, (VIEW_H - h) / 2
+    for lib, weight in WEIGHTS.items():
+        # thin the pen line by (2 pt - weight), half from each side
+        r = (WEIGHTS["JOETEK_3pt"] - weight) / 2 / scale
+        paths = trace(erode(mask, r), scale, ox, oy)
+        out = COMPONENTS / lib / REL
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(svg_text(paths, weight))
+        print(f"wrote {out.relative_to(ROOT)} ({len(paths)} paths, {out.stat().st_size} B)")
+
+
+if __name__ == "__main__":
+    main()
