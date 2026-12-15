@@ -76,7 +76,7 @@ length snaps to the grid like everything else.
 |---------|-----|
 | Zoom at the pointer | scroll wheel, or pinch on a trackpad |
 | Zoom in / out | <kbd data-key="view.zoom_in">Ctrl++</kbd> / <kbd data-key="view.zoom_out">Ctrl+-</kbd> |
-| Fit the whole diagram | <kbd data-key="view.fit_all">A</kbd> or <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
+| Fit the whole diagram | <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
 | Zoom to a rectangle you drag | <kbd data-key="view.zoom_window">Z</kbd> |
 | Pan | middle-button drag, or two-finger scroll |
 | Show / hide the grid | <kbd data-key="view.toggle_grid">G</kbd> |
@@ -172,7 +172,7 @@ scale.
 | <kbd data-key="overlay.toggle">?</kbd> | Cheat sheet for the current selection |
 | <kbd data-key="help.help">F1</kbd> | Help |
 | <kbd data-key="view.toggle_hover_names">T</kbd> | Part names on hover |
-| <kbd data-key="view.fit_all">A</kbd> | Fit the diagram in the view |
+| <kbd data-key="view.fit_all2">Ctrl+0</kbd> | Fit the diagram in the view |
 | <kbd data-key="view.zoom_window">Z</kbd> | Zoom to a rectangle |
 | <kbd data-key="view.toggle_grid">G</kbd> | Grid on / off |
 | Drag an orange diamond | Stretch a part |
