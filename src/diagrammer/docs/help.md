@@ -19,13 +19,13 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing**, **HVAC** or
-**House electrical** — and, where the mode has more than one, a
+**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing**, **HVAC**,
+**House electrical** or **Flowchart** — and, where the mode has more than one, a
 **presentation**: where it will be shown, such as **Paper** (2 pt lines) or
 **Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
 
 - **The library panel offers the diagram's own library first**, then the
-  shared ones (flair, flowchart), then any folders of your own. Libraries of
+  shared one (flair), then any folders of your own. Libraries of
   other modes are hidden, so parts come in at the right weight without you
   having to think about it.
 - **Change it** with the **Mode** button at the top of the library panel. Pick
@@ -38,6 +38,19 @@ Every diagram is drawn in a **mode** — what you are drawing, such as
   and only the matching presentation is offered (a Paper diagram sees Paper
   libraries). The choice is saved with the diagram.
 - **New diagrams** start in the mode and presentation you picked last.
+
+**Flowchart** has the usual flowchart shapes (terminal, process, decision,
+data, document, database, preparation, connectors and more) in
+`FLOWCHART_2pt` (Paper) and `FLOWCHART_3pt` (Slides), both with coloured
+fills. A shape is blank until you switch on its **title** label (right-click
+the shape, or the Properties panel) and type the step. Wires drawn from a
+shape are **Flow** wires: curved (see **Curved wires**) with an arrowhead at
+the end. **Flow (square)** routes orthogonally instead; **Data** is dashed,
+**Link** has no arrowhead, and **Note** is dotted, for tying an annotation
+bracket to a shape. Process-like boxes stretch sideways for longer text.
+The **graph CMT** folder has a graph node with eight compass ports and the
+home-plate port glyph, a first try at graphulator-style graphs. Diagrams
+made with the old shared `flowchart` library open on the new shapes.
   **File → New in Mode** picks one explicitly.
 - **Open** is the mode that hides nothing and assumes nothing: every library
   is offered, as before modes existed.
@@ -403,6 +416,41 @@ The wire's free end shows exactly where the next waypoint will go: the nearest g
 - **Ctrl+Shift+click** a waypoint to delete it
 - **Right-click** a waypoint for a context menu with "Delete Waypoint"
 
+### Curved wires
+
+Set a wire's **Routing** to **curve** in the Properties panel (or pick a
+style that uses it, such as Flowchart's **Flow**) and it becomes one smooth
+curve instead of horizontal and vertical runs. It leaves each port straight
+along the port's lead, or square to the side of a shape, and bends in
+between, the way wires leave the ports of a node editor.
+
+- **Select** a curved wire to see a round handle off each end, on a dashed
+  line from the port. **Drag** a handle along that line to set how far the
+  wire runs straight before it bends: further out makes a wider, squarer
+  bend, closer in a tighter one. **Double-click** a handle to put it back to
+  automatic. Each drag is one undo step.
+- **Waypoints** work as on any wire (**Ctrl+click** to add one, drag to
+  move it): the curve passes through each one smoothly.
+- A curved wire has no segments to drag and draws no crossover hops.
+- Curves are offered in every mode, and export to SVG and PDF as true
+  curves.
+
+How the curve is built: each stretch between two points is a cubic Bézier.
+Its two inner control points sit out along the direction the wire leaves and
+arrives at, so the curve starts and ends exactly along those directions. How
+far out (the handle you drag) is 0.45 of the distance between the ends,
+kept between about one and four grid squares; at 0.45 a bend is a little
+squarer than a quarter circle.
+
+### Arrowheads at the ends
+
+**Arrowheads** in the Properties panel puts a filled arrowhead at the wire's
+**end** (the port you drew it to), its **start**, or **both**. The wire stops
+at the arrowhead's base, so no line shows under the tip, and the head points
+along the wire's last stretch (on a curve, square into the shape). Its size
+follows the direction-arrow size in **Settings → Line Styles**, and grows
+with a heavy wire. Flowchart's styles set it for you.
+
 ### Free wire endpoints
 
 Wires terminated in empty space (free ends) have draggable anchor points at both ends. Dragging an endpoint anchor moves the wire's end. Free wires can be copied (Ctrl+C/V) and duplicated (Option/Alt+drag).
@@ -478,7 +526,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 | Regularize Wiring | New wires match the leads they connect (Shift+W; also a toolbar checkbox) |
 | Regularize Now… | Highlight every wire (and part) that doesn't match, then fix them all in one undo step after you confirm |
 | Check Wiring… | List wires that don't match their leads, and fix or keep each one |
-| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing, `HVAC_2pt` / `HVAC_3pt` for HVAC, `ELECTRICAL_2pt` / `ELECTRICAL_3pt` for House electrical; in a diagram of that mode this changes its presentation |
+| Convert Diagram to Library | Swap every part with a twin to Paper or Slides: `PAPER_2pt` / `SLIDES_3pt` for Circuits, `JOETEK_2pt` / `JOETEK_3pt` for Vacuum, `PLUMBING_2pt` / `PLUMBING_3pt` for Plumbing, `HVAC_2pt` / `HVAC_3pt` for HVAC, `ELECTRICAL_2pt` / `ELECTRICAL_3pt` for House electrical, `FLOWCHART_2pt` / `FLOWCHART_3pt` for Flowchart; in a diagram of that mode this changes its presentation |
 
 ### Regularize Wiring (Shift+W)
 
@@ -608,13 +656,13 @@ Wiring preselects it; the dialog names those parts.
 
 ### Wire properties
 
-Select a wire to edit in the Properties panel: style, line pattern, width, color, corner radius, and routing mode (Ortho, Ortho+45°, Direct). When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
+Select a wire to edit in the Properties panel: style, line pattern, width, color, corner radius, routing mode (Ortho, Ortho+45°, Direct, Curve) and arrowheads at its ends. When the wire carries direction arrows, the panel also shows a **Direction arrows: N** count and a **Remove All Arrows** button.
 
 ### Wire styles
 
 Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, **Long dash**, **Dash-dot** and **Dotted**. Pick one under **Style** in the Properties panel (for one wire or a whole selection; one undo step), or right-click a wire and choose **Wire Style**. The settings in the outlined box under **Style** (line pattern, width, corner radius, colour, routing) belong to the style. **Line → Custom…** takes your own dash and gap lengths in wire widths (`4, 1`; `0` draws round dots).
 
-- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair/flowchart part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
+- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
 - **New wires** get the mode's default style, which is solid and takes its leads' width and colour, the same as before styles existed.
 - **Dashes** are drawn with round caps, and pattern lengths are measured in wire widths, so a dash reads the same on a 2 pt and a 3 pt wire.
 - **Changing a setting by hand** marks the style modified: it shows as **Dashed\***, with *\* Style modified. Not saved.* under the settings. Pick the style again to drop your changes.

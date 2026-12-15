@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QUndoCommand
 
 #: What a style sets on a wire, and so what one undo step snapshots.
 STYLE_ATTRS = ("line_width", "line_color", "corner_radius", "routing_mode",
-               "dash", "wire_style", "style_deliberate")
+               "dash", "heads", "wire_style", "style_deliberate")
 
 
 def _snapshot(conn) -> dict:
@@ -163,6 +163,7 @@ def styled_values(scene, conn, key: str | None, style) -> dict:
                           else app_settings.default_corner_radius),
         "routing_mode": style.routing or conn.routing_mode,
         "dash": tuple(style.dash),
+        "heads": style.heads or conn.heads,
         "wire_style": key,
         "style_deliberate": deliberate,
     }
@@ -179,7 +180,8 @@ def matches_style(scene, conn, style) -> bool:
             and QColor(conn.line_color).name() == want["line_color"].name()
             and abs(conn.corner_radius - want["corner_radius"]) <= _TOL
             and conn.routing_mode == want["routing_mode"]
-            and tuple(conn.dash) == want["dash"])
+            and tuple(conn.dash) == want["dash"]
+            and conn.heads == want["heads"])
 
 
 def style_state(scene, conn) -> tuple[object | None, bool]:
@@ -225,6 +227,7 @@ def style_from_wire(scene, conn, base, name: str):
         corner_radius=(None if abs(radius - app_settings.default_corner_radius)
                        <= _TOL else radius),
         routing=routing if (base.routing or routing != scene_routing) else None,
+        heads=(conn.heads if (base.heads or conn.heads != "none") else None),
         dash=tuple(conn.dash))
 
 

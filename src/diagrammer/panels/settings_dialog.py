@@ -793,9 +793,9 @@ class SettingsDialog(QDialog):
         self._corner_radius_spin.setSingleStep(1.0)
         line_form.addRow("Corner radius:", self._corner_radius_spin)
 
-        from diagrammer.items.connection_item import ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT
+        from diagrammer.items.connection_item import ROUTINGS
         self._routing_mode_combo = QComboBox()
-        self._routing_mode_combo.addItems([ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT])
+        self._routing_mode_combo.addItems(list(ROUTINGS))
         self._routing_mode_combo.setCurrentText(settings.default_routing_mode)
         line_form.addRow("Routing style:", self._routing_mode_combo)
 

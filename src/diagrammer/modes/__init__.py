@@ -101,11 +101,14 @@ class LabelSpec:
 
 
 #: Routing values a wire style may name (ConnectionItem's ROUTE_* constants).
-WIRE_ROUTINGS = ("ortho", "ortho_45", "direct")
+WIRE_ROUTINGS = ("ortho", "ortho_45", "direct", "curve")
+
+#: Arrowhead values a wire style may name (ConnectionItem's HEADS_*).
+WIRE_HEADS = ("none", "end", "start", "both")
 
 #: Fields a wire style sets, which a presentation or a document may override.
 WIRE_STYLE_FIELDS = ("name", "width", "width_scale", "color",
-                     "corner_radius", "routing", "dash")
+                     "corner_radius", "routing", "dash", "heads")
 
 
 @dataclass(frozen=True)
@@ -137,6 +140,9 @@ class WireStyle:
     #: one of :data:`WIRE_ROUTINGS`, or ``None`` to keep the wire's own.
     routing: str | None = None
     dash: tuple[float, ...] = ()
+    #: arrowheads at the ends, one of :data:`WIRE_HEADS`, or ``None`` to
+    #: keep the wire's own.
+    heads: str | None = None
     #: the style a new wire in this mode starts with.
     default: bool = False
 
@@ -153,7 +159,7 @@ class WireStyle:
         """The fields that are set, as a manifest or .dgm writes them."""
         out: dict[str, Any] = {"name": self.name}
         for key in ("width", "width_scale", "color", "corner_radius",
-                    "routing"):
+                    "routing", "heads"):
             val = getattr(self, key)
             if val is not None:
                 out[key] = val
@@ -203,7 +209,7 @@ class Mode:
     version: int = 1
     #: sort key; ties break on ``id``.
     order: float = 50.0
-    #: offered in every mode and never hidden (flair, flowchart).
+    #: offered in every mode and never hidden (flair).
     shared: bool = False
     #: ``required`` (the lead is the ground truth for a wire's width),
     #: ``optional`` or ``none``. Recorded now, read from a later phase.
@@ -435,6 +441,10 @@ def _wire_style(sid: str, raw: Any, where: str, *,
     if routing is not None and routing not in WIRE_ROUTINGS:
         raise ManifestError(f"{where}.routing: one of "
                             f"{', '.join(WIRE_ROUTINGS)}, got {routing!r}")
+    heads = _str(raw.get("heads"), f"{where}.heads", nullable=True)
+    if heads is not None and heads not in WIRE_HEADS:
+        raise ManifestError(f"{where}.heads: one of "
+                            f"{', '.join(WIRE_HEADS)}, got {heads!r}")
     color = _str(raw.get("color"), f"{where}.color", nullable=True)
     if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ManifestError(f"{where}.color: expected #rrggbb, got {color!r}")
@@ -450,6 +460,7 @@ def _wire_style(sid: str, raw: Any, where: str, *,
                            f"{where}.corner_radius", nullable=True),
         routing=routing,
         dash=_dash(raw.get("dash"), f"{where}.dash"),
+        heads=heads,
         default=bool(raw.get("default", False)) if default is None else default,
     )
 
@@ -744,7 +755,7 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
-    "PortKind", "Presentation", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
+    "PortKind", "Presentation", "WIRE_HEADS", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
     "twin_partners",

@@ -537,3 +537,182 @@ def segment_orientation(p1: QPointF, p2: QPointF) -> str:
 # ---------------------------------------------------------------------------
 
 manhattan_route = ortho_route
+
+
+# ---------------------------------------------------------------------------
+# Curved routing (ROUTE_CURVE)
+# ---------------------------------------------------------------------------
+#
+# A curved wire is a chain of cubic Bezier pieces through its key points
+# (source port, waypoints, target port), the node-editor style graphulator
+# uses for port-to-node wires. Each piece P -> Q has control points
+#
+#     C0 = P + a * t_P        C1 = Q - b * t_Q
+#
+# where t_P, t_Q are unit tangents (directions of travel). Since
+# B'(0) = 3 (C0 - P) and B'(1) = 3 (Q - C1), the curve leaves P along t_P
+# and arrives at Q along t_Q exactly, and two pieces meeting at a waypoint
+# share its tangent, so the chain is smooth (G1) through every point.
+#
+# At a port t is the lead's own direction, so the wire reads as the lead
+# carrying on. At a waypoint t is the Catmull-Rom direction, along the
+# chord between its neighbours. The arm a (or b) is the "reach": how far
+# the wire keeps going straight before it bends.
+
+#: Reach as a fraction of the piece's chord. A quarter circle is best
+#: approximated by arms of 0.552 r = 0.39 chord, so 0.45 bends a little
+#: fuller (squarer) than a circular arc. graphulator uses the same rule.
+CURVE_REACH_FACTOR = 0.45
+#: Reach at a waypoint, as a fraction of the chord on that side. Smaller
+#: than at a port so a curve through close waypoints does not overshoot.
+CURVE_WAYPOINT_FACTOR = 0.35
+#: Length scale the reach is clamped by (scene units: one grid pitch).
+#: Fixed, not the live grid setting, so a document draws the same
+#: whatever grid the reader has.
+CURVE_SCALE = 20.0
+
+
+def curve_reach(chord: float, scale: float = CURVE_SCALE) -> float:
+    """Automatic arm length at a port for a piece whose chord is *chord*.
+
+    ``clamp(0.45 d, 0.9 s, 4 s)``: proportional to the span, but never
+    so short that a short wire leaves its port with a kink, nor so long
+    that a long wire balloons into a wide S (past ``4 s`` the middle of
+    the wire simply runs straight).
+    """
+    return min(max(CURVE_REACH_FACTOR * chord, 0.9 * scale), 4.0 * scale)
+
+
+def _unit(dx: float, dy: float) -> tuple[float, float] | None:
+    n = math.hypot(dx, dy)
+    if n < 1e-9:
+        return None
+    return (dx / n, dy / n)
+
+
+def curve_tangents(
+    points: list[QPointF],
+    start_dir: tuple[float, float] | None = None,
+    end_dir: tuple[float, float] | None = None,
+    closed: bool = False,
+) -> list[tuple[float, float]]:
+    """Unit direction of travel at each of *points*.
+
+    *start_dir* is the direction the wire leaves the first point (a port's
+    outward lead direction); *end_dir* the direction it travels when it
+    arrives at the last (the reverse of the target port's outward
+    direction). Either may be None: the end then aims at its neighbour,
+    which, with both None and no waypoints, is a straight line. Interior
+    points (and every point of a closed curve) take the Catmull-Rom
+    direction, along the chord from the previous point to the next.
+    """
+    n = len(points)
+    out: list[tuple[float, float]] = []
+    for i in range(n):
+        if closed:
+            a, b = points[(i - 1) % n], points[(i + 1) % n]
+            t = _unit(b.x() - a.x(), b.y() - a.y())
+        elif i == 0:
+            t = _unit(*start_dir) if start_dir else None
+            if t is None and n > 1:
+                t = _unit(points[1].x() - points[0].x(),
+                          points[1].y() - points[0].y())
+        elif i == n - 1:
+            t = _unit(*end_dir) if end_dir else None
+            if t is None:
+                t = _unit(points[-1].x() - points[-2].x(),
+                          points[-1].y() - points[-2].y())
+        else:
+            a, b = points[i - 1], points[i + 1]
+            t = _unit(b.x() - a.x(), b.y() - a.y())
+            if t is None:  # a waypoint doubling back on itself
+                t = _unit(points[i].x() - a.x(), points[i].y() - a.y())
+        out.append(t or (1.0, 0.0))
+    return out
+
+
+def curve_pieces(
+    points: list[QPointF],
+    start_dir: tuple[float, float] | None = None,
+    end_dir: tuple[float, float] | None = None,
+    arms: tuple[float | None, float | None] = (None, None),
+    closed: bool = False,
+    scale: float = CURVE_SCALE,
+) -> list[tuple[QPointF, QPointF, QPointF, QPointF]]:
+    """Cubic Bezier pieces ``(P, C0, C1, Q)`` of a smooth curve through
+    *points* (see the section comment above for the geometry).
+
+    *arms* overrides the reach at the wire's two ends (the first piece's
+    start, the last piece's end); None keeps the automatic
+    :func:`curve_reach`. Ignored for a closed curve, which has no ends.
+    """
+    pts = [QPointF(p) for p in points]
+    n = len(pts)
+    if n < 2:
+        return []
+    tans = curve_tangents(pts, start_dir, end_dir, closed=closed)
+    count = n if closed else n - 1
+    pieces = []
+    for i in range(count):
+        p, q = pts[i], pts[(i + 1) % n]
+        tp, tq = tans[i], tans[(i + 1) % n]
+        chord = math.hypot(q.x() - p.x(), q.y() - p.y())
+        if closed:
+            a = b = CURVE_WAYPOINT_FACTOR * chord
+        else:
+            a = (curve_reach(chord, scale) if i == 0
+                 else CURVE_WAYPOINT_FACTOR * chord)
+            b = (curve_reach(chord, scale) if i == count - 1
+                 else CURVE_WAYPOINT_FACTOR * chord)
+            if i == 0 and arms[0] is not None:
+                a = max(0.0, float(arms[0]))
+            if i == count - 1 and arms[1] is not None:
+                b = max(0.0, float(arms[1]))
+        c0 = QPointF(p.x() + a * tp[0], p.y() + a * tp[1])
+        c1 = QPointF(q.x() - b * tq[0], q.y() - b * tq[1])
+        pieces.append((QPointF(p), c0, c1, QPointF(q)))
+    return pieces
+
+
+def cubic_point(p0: QPointF, c0: QPointF, c1: QPointF, p1: QPointF,
+                t: float) -> QPointF:
+    """B(t) of one cubic Bezier piece."""
+    u = 1.0 - t
+    a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+    return QPointF(a * p0.x() + b * c0.x() + c * c1.x() + d * p1.x(),
+                   a * p0.y() + b * c0.y() + c * c1.y() + d * p1.y())
+
+
+#: Target spacing of curve samples (scene units). The sampled polyline is
+#: what hit-testing, mid-wire arrows and crossings work on; the painted
+#: path is the exact curve.
+CURVE_SAMPLE_STEP = 6.0
+
+
+def sample_curve(pieces) -> list[QPointF]:
+    """The pieces flattened to a polyline, endpoints exact.
+
+    Each piece gets samples in proportion to its control-polygon length
+    (an upper bound on its arc length), at least 4 and at most 96."""
+    out: list[QPointF] = []
+    for p0, c0, c1, p1 in pieces:
+        poly = (point_distance(p0, c0) + point_distance(c0, c1)
+                + point_distance(c1, p1))
+        steps = max(4, min(96, int(math.ceil(poly / CURVE_SAMPLE_STEP))))
+        start = 1 if out else 0
+        for k in range(start, steps + 1):
+            out.append(cubic_point(p0, c0, c1, p1, k / steps))
+    return out
+
+
+def curve_path(pieces, closed: bool = False) -> QPainterPath:
+    """The pieces as an exact QPainterPath (``cubicTo`` per piece)."""
+    path = QPainterPath()
+    if not pieces:
+        return path
+    path.moveTo(pieces[0][0])
+    for _p0, c0, c1, p1 in pieces:
+        path.cubicTo(c0, c1, p1)
+    if closed:
+        path.closeSubpath()
+    return path

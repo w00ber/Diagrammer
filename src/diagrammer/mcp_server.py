@@ -42,8 +42,8 @@ from diagrammer.headless import (
 def _library_guide() -> str:
     """The libraries paragraph of the instructions, from the mode manifests
     (``diagrammer.modes``), so a new library or mode shows up here without
-    an edit. Weight libraries are "pick ONE"; shared ones (flair, flowchart)
-    go with any of them. Names are spelled as the folders on disk, which is
+    an edit. Weight libraries are "pick ONE"; shared ones (flair) go with
+    any of them. Names are spelled as the folders on disk, which is
     how keys spell them."""
     from diagrammer.modes import builtin_modes
     root = builtin_components_root()
@@ -169,6 +169,19 @@ Conventions:
   line, Vapor line (heavier), Condensate, Control wire, Gas. Put duct sizes
   in labels (value slot), not in line width. Supply into a return port is
   reported as a warning.
+- Flowchart (FLOWCHART_2pt / FLOWCHART_3pt, folder shapes/): terminal,
+  process, decision, data, document, database, preparation, ... with ports
+  top/bottom/left/right at the middle of each side. Shapes are BLANK until
+  you set_label their "title" ("Start", "Read sample", "Valid?"). Wires
+  default to the Flow style: a curve that leaves each side square to it
+  and ends in an arrowhead; style="flow_square" for orthogonal runs,
+  "data" (dashed), "link" (no arrow), "note" (dotted, for an annotation).
+  Lay the main flow top to bottom on a column, branches to the side; put
+  yes/no next to a decision's outgoing wires with add_text. Process-like
+  boxes stretch sideways (stretch=40, 80) for longer text. graph CMT/ has
+  a graph node (eight compass ports n, ne, ..., nw) and a home-plate port.
+- Any wire may be curved (connect routing="curve") and carry arrowheads
+  at its ends (heads="end" | "start" | "both").
 - Stretchable parts (describe_component -> stretch_axes) are lengthened with
   stretch= on add_component or with stretch_component. Values are [dx, dy]
   in the part's OWN unrotated frame (or one number for a one-axis part) and
@@ -294,7 +307,7 @@ async def new_diagram(mode: str | None = None,
 async def list_modes() -> str:
     """The drawing modes (Circuits, Cryo wiring, ...), each with its
     presentations (Paper, Slides) and their libraries and lead widths, and
-    the shared libraries (flair, flowchart) that go with any of them. A mode
+    the shared libraries (flair) that go with any of them. A mode
     may list port_kinds: what attaches at its parts' ports, the wire style
     a wire from one starts with, and the other kinds it mates with."""
     return json.dumps(_d().modes())
@@ -371,9 +384,13 @@ async def add_node(x: float, y: float, id: str | None = None) -> dict:
 @_quiet
 async def connect(a: str, a_port: str, b: str, b_port: str,
                   routing: str | None = None,
-                  style: str | None = None) -> dict:
+                  style: str | None = None,
+                  heads: str | None = None) -> dict:
     """Wire port a.a_port to b.b_port. routing: "ortho" (default, H/V only),
-    "ortho_45", or "direct" (straight). style: a wire style (list_wire_styles)
+    "ortho_45", "direct" (straight), or "curve" (a smooth curve leaving each
+    port along its lead; Flowchart mode's styles use it). heads: arrowheads
+    at the ends, "none" | "end" | "start" | "both" (Flowchart's Flow style
+    already draws one at the end). style: a wire style (list_wire_styles)
     such as "dashed" (from the mode of the part the wire starts on) or a full
     key like "circuits/dashed"; omit it for the mode's default, solid wire
     matching the leads. A port with a kind (describe_component -> kind, e.g.
@@ -381,12 +398,26 @@ async def connect(a: str, a_port: str, b: str, b_port: str,
     two ends' kinds do not mate, the wire is still drawn and the answer
     carries "warnings": tell the user (it may need an adapter part)."""
     d = _d()
-    wid = d.connect(a, a_port, b, b_port, routing=routing, style=style)
+    wid = d.connect(a, a_port, b, b_port, routing=routing, style=style,
+                    heads=heads)
     out = {"id": wid, "from": [a, a_port], "to": [b, b_port]}
     warnings = d.warnings(wid)
     if warnings:
         out["warnings"] = warnings
     return out
+
+
+@mcp.tool()
+@_quiet
+async def set_label(id: str, text: str | None = None, slot: str | None = None,
+                    shown: bool = True) -> dict:
+    """Show a part's optional label with *text* (the words inside a flowchart
+    shape, a resistor's name). slot: which label (describe_component ->
+    labels; omit for the part's first, a flowchart shape's "title"). text
+    None keeps the default wording; shown=False hides it again. Labels are
+    off until set: a flowchart shape is blank without one."""
+    name = _d().label(id, slot, text, shown=shown)
+    return {"id": id, "slot": name, "shown": shown}
 
 
 @mcp.tool()

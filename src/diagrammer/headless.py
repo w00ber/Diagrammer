@@ -260,6 +260,9 @@ class Diagram:
         }
         if d.description:
             out["desc"] = d.description
+        if getattr(d, "labels", None):
+            out["labels"] = [{"slot": lb.name, "default": lb.default_text}
+                             for lb in d.labels]
         return out
 
     @staticmethod
@@ -395,11 +398,14 @@ class Diagram:
 
     def connect(self, a: str, a_port: str, b: str, b_port: str, *,
                 routing: str | None = None, style: str | None = None,
+                heads: str | None = None,
                 id: str | None = None) -> str:
         """Wire ``a.a_port`` to ``b.b_port``. *routing*: ortho | ortho_45 |
-        direct. *style*: a wire style of the mode the wire starts in
-        ("dashed"), or a full key from another mode ("circuits/dashed");
-        see :meth:`wire_styles`. Without one, the mode's default."""
+        direct | curve (smooth, leaving each port along its lead). *style*:
+        a wire style of the mode the wire starts in ("dashed"), or a full
+        key from another mode ("circuits/dashed"); see :meth:`wire_styles`.
+        Without one, the mode's default. *heads*: arrowheads at the ends,
+        none | end | start | both (a style may set them)."""
         from diagrammer.commands.connect_command import CreateConnectionCommand
         from diagrammer.modes.wire_styles import resolve
         pa = self._port(a, a_port)
@@ -416,14 +422,43 @@ class Diagram:
         st = resolve(conn.wire_style, self.scene.profile)
         if width and (st is None or st.width is None):
             conn.line_width = width * ((st.width_scale or 1.0) if st else 1.0)
+        from diagrammer.items.connection_item import ROUTINGS, WIRE_HEADS
         if routing:
-            if routing not in ("ortho", "ortho_45", "direct"):
+            if routing not in ROUTINGS:
                 raise DiagramError(f"unknown routing {routing!r}")
             conn.routing_mode = routing
             conn.update_route()
+        if heads is not None:
+            if heads not in WIRE_HEADS:
+                raise DiagramError(f"unknown heads {heads!r}: one of "
+                                   f"{', '.join(WIRE_HEADS)}")
+            conn.heads = heads
         wid = self._new_id(id, prefix="w")
         self._items[wid] = conn
         return wid
+
+    def label(self, id: str, slot: str | None = None, text: str | None = None,
+              *, shown: bool = True) -> str:
+        """Show (or hide) one of a part's optional label slots, with *text*
+        (None keeps the slot's default). *slot* None picks the part's first
+        slot (a flowchart shape's ``title``). Returns the slot's name."""
+        import dataclasses
+
+        from diagrammer.commands.label_command import SetLabelStateCommand
+        item = self._item(id)
+        labels = getattr(item, "labels", None) or {}
+        if not labels:
+            raise DiagramError(f"{id} has no label slots")
+        name = slot or next(iter(labels))
+        if name not in labels:
+            raise DiagramError(f"{id} has no label slot {name!r}; it has "
+                               + ", ".join(labels))
+        old = item.label_state(name)
+        new = dataclasses.replace(old, shown=bool(shown),
+                                  text=old.text if text is None else str(text))
+        if new != old:
+            self.undo_stack.push(SetLabelStateCommand(item, name, old, new))
+        return name
 
     def text(self, text: str, at: tuple[float, float], *,
              size: float | None = None, id: str | None = None) -> str:
@@ -717,6 +752,7 @@ class Diagram:
                     "routing": item.routing_mode,
                     **({"style": item.wire_style} if item.wire_style else {}),
                     **({"dash": list(item.dash)} if item.dash else {}),
+                    **({"heads": item.heads} if item.heads != "none" else {}),
                 })
             elif isinstance(item, AnnotationItem):
                 texts.append({"id": iid, "text": item.source_text,

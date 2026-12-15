@@ -151,6 +151,11 @@ def _route_interior(wire) -> list[QPointF]:
     rounded corner at the port and pile up by two more on every
     transform. Coincident points are dropped too.
     """
+    if getattr(wire, "is_curve", False):
+        # A curve's route is samples of the curve; its shape is its
+        # waypoints (the tangents come from the ports, which turn with
+        # their parts), so those are what a rigid transform carries.
+        return [QPointF(w) for w in wire.vertices]
     route = wire.routed_points()
 
     def near(a: QPointF, b: QPointF) -> bool:
@@ -219,7 +224,7 @@ def _apply_internal_wire_shapes(undo_stack, snapshots, transform) -> None:
         EditWaypointsCommand,
         SetRoutingModeCommand,
     )
-    from diagrammer.items.connection_item import ROUTE_DIRECT
+    from diagrammer.items.connection_item import ROUTE_CURVE, ROUTE_DIRECT
 
     for wire, interior, pre_waypoints, orig_mode in snapshots:
         mapped = [transform(p) for p in interior]
@@ -228,7 +233,8 @@ def _apply_internal_wire_shapes(undo_stack, snapshots, transform) -> None:
         route = mapped if wire.closed else [
             wire.source_port.scene_center(), *mapped,
             wire.target_port.scene_center()]
-        if orig_mode != ROUTE_DIRECT and not _router_redraws(wire, route):
+        if (orig_mode not in (ROUTE_DIRECT, ROUTE_CURVE)
+                and not _router_redraws(wire, route)):
             undo_stack.push(SetRoutingModeCommand(wire, ROUTE_DIRECT))
 
 

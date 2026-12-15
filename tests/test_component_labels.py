@@ -27,7 +27,7 @@ from diagrammer.utils.text_size import scene_size
 
 COMPONENTS = Path(__file__).resolve().parent.parent / "src/diagrammer/components"
 RES1 = COMPONENTS / "PAPER_2pt/circuits/LCR/RES1.svg"
-PROCESS = COMPONENTS / "flowchart/process.svg"
+PROCESS = COMPONENTS / "FLOWCHART_2pt/shapes/process.svg"
 
 SLOTS_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 100">
   <style>.lbl { font-size: 9px; font-family: 'CMU Serif', serif; }</style>

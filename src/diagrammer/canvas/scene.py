@@ -659,10 +659,12 @@ class DiagramScene(QGraphicsScene):
     @default_routing_mode.setter
     def default_routing_mode(self, mode: str) -> None:
         self._default_routing_mode = mode
-        # Update all existing connections to the new mode
-        from diagrammer.items.connection_item import ConnectionItem
+        # Update all existing connections to the new mode. A curved wire
+        # is a deliberate choice (a style's or the user's), not the
+        # app-wide ortho / 45-degree preference: it stays a curve.
+        from diagrammer.items.connection_item import ConnectionItem, ROUTE_CURVE
         for item in self.items():
-            if isinstance(item, ConnectionItem):
+            if isinstance(item, ConnectionItem) and item.routing_mode != ROUTE_CURVE:
                 item.routing_mode = mode
 
     # -- Component placement via drop --
@@ -720,6 +722,7 @@ class DiagramScene(QGraphicsScene):
         if not isinstance(port, PortItem):
             return
         self._connecting_from_port = port
+        self._preview_routing = self._routing_for_new_wire(port)
 
         # Reveal candidate target ports per the "Show ports while wiring"
         # setting. Hover can't do this job: the view consumes mouse moves
@@ -732,6 +735,20 @@ class DiagramScene(QGraphicsScene):
         self._rubberband_path.setPen(_RUBBERBAND_PEN)
         self._rubberband_path.setZValue(100)
         self.addItem(self._rubberband_path)
+
+    def _routing_for_new_wire(self, port) -> str:
+        """The routing a wire started at *port* will get: its wire
+        style's, else the document default. For the rubber band only."""
+        try:
+            from diagrammer.commands.wire_style_command import new_wire_style_key
+            from diagrammer.modes.wire_styles import resolve
+            style = resolve(new_wire_style_key(self, port, None),
+                            getattr(self, "profile", None))
+            if style is not None and style.routing:
+                return style.routing
+        except Exception:  # a broken user manifest must not stop wiring
+            pass
+        return self._default_routing_mode
 
     def update_connection_rubberband(
         self, scene_pos: QPointF, trace_vertices: list[QPointF] | None = None,
@@ -785,8 +802,22 @@ class DiagramScene(QGraphicsScene):
         waypoints = trace_vertices or []
         key_pts = [start] + list(waypoints) + [end]
 
-        mode = self._default_routing_mode
-        if mode == "direct":
+        mode = getattr(self, "_preview_routing", None) or self._default_routing_mode
+        if mode == "curve":
+            from diagrammer.items.connection_item import ConnectionItem
+            from diagrammer.utils.geometry import curve_path, curve_pieces
+
+            def outward(port):
+                if port is None:
+                    return None
+                d = ConnectionItem._get_scene_approach(port)
+                return d if abs(d[0]) + abs(d[1]) > 0 else None
+            sdir = outward(self._connecting_from_port)
+            t = outward(nearest_port)
+            edir = (-t[0], -t[1]) if t else None
+            path = curve_path(curve_pieces(key_pts, sdir, edir))
+            expanded = []
+        elif mode == "direct":
             expanded = list(key_pts)
         else:
             use_45 = mode == "ortho_45"
@@ -799,7 +830,9 @@ class DiagramScene(QGraphicsScene):
                 else:
                     expanded.extend(seg)
 
-        if len(expanded) >= 3:
+        if mode == "curve":
+            pass
+        elif len(expanded) >= 3:
             # Render with rounded corners for realistic preview
             from diagrammer.panels.settings_dialog import app_settings
             is_closing = (nearest_port is not None
@@ -1546,6 +1579,15 @@ class DiagramScene(QGraphicsScene):
             half.style_deliberate = host.style_deliberate
             half.dash = host.dash
             half.wire_style = host.wire_style
+            # Each half keeps the end it inherits: the host's source arm
+            # and head go to the first, its target's to the second.
+            first = src_port is host.source_port
+            arms = host.curve_arms
+            half.curve_arms = (arms[0], None) if first else (None, arms[1])
+            h_src = host.heads in ("start", "both")
+            h_tgt = host.heads in ("end", "both")
+            keep = h_src if first else h_tgt
+            half.heads = ("start" if first else "end") if keep else "none"
             half._layer_index = getattr(host, '_layer_index', 0)
             if group_stack:
                 set_group_ids(half, list(group_stack))

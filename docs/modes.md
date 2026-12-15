@@ -67,7 +67,7 @@ as the top-level `"profile"` of a `.dgm` (format 2.6):
 | `show_other` | borrow every other mode's library, matching presentation only |
 
 **What the panel shows** (`panel_libraries`): the presentation's own
-libraries, then the shared ones (`shared: true`: flair, flowchart), then every
+libraries, then the shared ones (`shared: true`: flair), then every
 folder no manifest declares (the user's own), then the borrowed ones. Open
 (`show_all_libraries: true`) shows everything in the user's own order. Other
 modes are offered at the **matching presentation** (a Paper document borrows
@@ -127,7 +127,7 @@ field is written as `null` (`[]` for `dash`). Styles are not stored per
 document: the wires carry their concrete look, which is all a file needs.
 
 **Which set a wire offers**: the mode of the part it starts on. A junction,
-a shared part (flair, flowchart) or a folder no manifest declares defers to
+a shared part (flair) or a folder no manifest declares defers to
 the far end, then to the document's mode. A mode that declares no
 `wire_styles` (Cryo wiring today) offers the Open mode's set under its own
 id (`cryo_wiring/dashed`). Documents mix modes freely, so a wire keeps its
@@ -394,6 +394,48 @@ rest named by abbreviation (AH, ERV, VD, ZD, TXV). `LIBRARY_TABLE` in
 
 Not yet: double-line (true-to-size) ducts, a zone controller, humidifier.
 
+## The flowchart mode
+
+`flowchart.yaml` declares one twin set made by `tools/gen_flowchart.py`. It
+was a shared library (`flowchart/`, three shapes, offered in every mode)
+until 2026-12-15, when Joe made it a mode of its own; another mode reaches
+it like any other mode's library, through "show other". Old diagrams'
+`flowchart/process`, `decision` and `terminal` rebind on load to the Paper
+twins (`io/retired_parts.py`, `MOVED`).
+
+| Presentation | Library | Outline | Title label |
+| ------------ | ------- | ------- | ----------- |
+| Paper | `FLOWCHART_2pt` | 2 | 11 pt |
+| Slides | `FLOWCHART_3pt` | 3 | 15 pt |
+
+Fills are coloured by role and the same in both presentations (Joe's call).
+Folders: `shapes` (terminal, process, predefined process, decision, data,
+document, multiple documents, database, manual input, manual operation,
+preparation, loop limit, delay, display, on- and off-page connectors, merge,
+extract, annotation) and `graph CMT` (a graphulator-style node with eight
+compass ports, and the home-plate port glyph; an early try at graphs).
+
+**No leads**: a wire starts on the outline, which is inset by half its
+width so a port on the viewBox edge touches it. A port on a slanted or
+curved side sits on the drawn line and states its direction with
+`data-approach` (component spec, *ports*), so a curved wire still leaves
+square to the side. The boxes stretch sideways in steps of 40.
+
+**Wire styles**: *Flow* (default: curved, arrowhead at the end), *Flow
+(square)* (orthogonal, 8 pt corners), *Data* (dashed), *Link* (curved, no
+arrowhead), *Note* (grey, dotted, no arrowhead: an annotation's tie). All
+`#333333`, the outline colour, at the presentation's outline width. No port
+kinds.
+
+**Curved routing and arrowheads** are wire features, not this mode's: any
+wire may take `routing: curve` and `heads`, and any mode's styles may set
+them. The geometry is in `utils/geometry.py` ("Curved routing"); `.dgm` 2.8
+stores `"routing_mode": "curve"`, optional `"curve_arms"` and `"heads"`.
+
+Not yet: shapes that show their title when placed (labels are off by
+default everywhere), sliding perimeter ports, graphulator's angle and label
+tools.
+
 ## Fields
 
 ```yaml
@@ -401,7 +443,7 @@ id: circuits            # unique; a user manifest with this id replaces the ship
 name: Circuits          # shown to the user (mode menu, File ▸ New in Mode)
 version: 1              # manifest format version
 order: 10               # sort order; ties break on id
-shared: false           # true: offered in every mode, never hidden (flair, flowchart)
+shared: false           # true: offered in every mode, never hidden (flair)
 leads: required         # required | optional | none (read from phase 2)
 show_all_libraries: false   # the Open mode: offer everything
 
@@ -439,7 +481,8 @@ wire_styles:            # optional (phase 2); none: the Open mode's set
     width_scale: 1.5    # times the leads' width (width: 4 is absolute pt)
     color: "#1f6fb2"    # #rrggbb; quote it (an unquoted # starts a comment)
     corner_radius: 8
-    routing: ortho_45   # ortho | ortho_45 | direct; unset keeps the wire's
+    routing: ortho_45   # ortho | ortho_45 | direct | curve; unset keeps the wire's
+    heads: end          # arrowheads: none | end | start | both; unset keeps the wire's
 
 port_kinds:             # optional (phase 3): what attaches at a port
   kf25:                 # the id a part writes as data-kind="kf25"; no spaces

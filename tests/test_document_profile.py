@@ -24,8 +24,8 @@ from diagrammer.modes.profile import (
 PAPER = DocumentProfile(mode="circuits", presentation="paper")
 SLIDES = DocumentProfile(mode="circuits", presentation="slides")
 CRYO = DocumentProfile(mode="cryo_wiring", presentation="wiring")
-TOPS = ["CRYO_WIRING_6pt", "PAPER_2pt", "SLIDES_3pt", "flair", "flowchart",
-        "My_Parts"]
+TOPS = ["CRYO_WIRING_6pt", "PAPER_2pt", "SLIDES_3pt", "flair", "FLOWCHART_2pt",
+        "FLOWCHART_3pt", "My_Parts"]
 PAPER_CAP = "PAPER_2pt/circuits/LCR/CAP1"
 SLIDES_CAP = "SLIDES_3pt/circuits/LCR/CAP1"
 
@@ -79,27 +79,30 @@ def test_open_offers_everything():
 def test_own_then_shared_then_the_users_own_folders():
     # flair is declared as FLAIR: matched case-insensitively.
     assert panel_libraries(PAPER, TOPS) == [
-        "PAPER_2pt", "flair", "flowchart", "My_Parts"]
+        "PAPER_2pt", "flair", "My_Parts"]
     assert panel_libraries(CRYO, TOPS) == [
-        "CRYO_WIRING_6pt", "flair", "flowchart", "My_Parts"]
+        "CRYO_WIRING_6pt", "flair", "My_Parts"]
 
 
 def test_show_other_offers_only_the_matching_presentation():
     shown = panel_libraries(PAPER.with_changes(show_other=True), TOPS)
-    assert shown[-1] == "CRYO_WIRING_6pt"   # below the mode's own
+    # Below the mode's own; Flowchart (a mode of its own now) offers its
+    # Paper twin like any other mode.
+    assert shown[-2:] == ["CRYO_WIRING_6pt", "FLOWCHART_2pt"]
     assert "SLIDES_3pt" not in shown        # the twin is never borrowed
     # Cryo wiring has no "wiring" presentation elsewhere: all of them.
     assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt",
                                      "JOETEK_2pt", "JOETEK_3pt",
                                      "PLUMBING_2pt", "PLUMBING_3pt",
                                      "HVAC_2pt", "HVAC_3pt",
-                                     "ELECTRICAL_2pt", "ELECTRICAL_3pt"]
+                                     "ELECTRICAL_2pt", "ELECTRICAL_3pt",
+                                     "FLOWCHART_2pt", "FLOWCHART_3pt"]
 
 
 def test_borrowed_libraries_one_by_one():
     prof = CRYO.with_changes(libraries=("SLIDES_3pt", "Not_On_Disk"))
     assert panel_libraries(prof, TOPS) == [
-        "CRYO_WIRING_6pt", "flair", "flowchart", "My_Parts", "SLIDES_3pt"]
+        "CRYO_WIRING_6pt", "flair", "My_Parts", "SLIDES_3pt"]
 
 
 # --------------------------------------------------------------------------
@@ -290,7 +293,8 @@ def _place(win, key, x=0.0):
 
 def test_new_documents_use_the_remembered_profile(win, isolate_app_settings):
     assert win._scene.profile == SLIDES                 # factory default
-    assert _tops(win)[:3] == ["SLIDES_3pt", "flair", "flowchart"]
+    assert _tops(win)[:2] == ["SLIDES_3pt", "flair"]
+    assert "FLOWCHART_3pt" not in _tops(win)     # a mode of its own
     assert "PAPER_2pt" not in _tops(win)
     win._file_new_in_mode(CRYO)
     assert win._scene.profile == CRYO
@@ -363,5 +367,6 @@ def test_saved_profile_reopens(win, tmp_path):
     win._file_new_in_mode(CRYO)
     win._open_file(str(path))
     assert win._scene.profile == SLIDES.with_changes(show_other=True)
-    assert _tops(win)[-5:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
-                             "PLUMBING_3pt", "HVAC_3pt", "ELECTRICAL_3pt"]
+    assert _tops(win)[-6:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
+                             "PLUMBING_3pt", "HVAC_3pt", "ELECTRICAL_3pt",
+                             "FLOWCHART_3pt"]

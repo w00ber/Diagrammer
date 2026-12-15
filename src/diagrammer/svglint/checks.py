@@ -151,6 +151,8 @@ def check_port_on_edge(text: str, path: Path,
     w, h = cdef.width, cdef.height
     out: list[Finding] = []
     for p in cdef.ports:
+        if p.approach_override is not None:
+            continue  # data-approach says the direction outright
         dists = {
             "left": abs(p.x), "right": abs(p.x - w),
             "top": abs(p.y), "bottom": abs(p.y - h),
@@ -811,6 +813,43 @@ def check_label_slots(text: str, path: Path,
     return out
 
 
+def check_port_approach(text: str, path: Path,
+                        profile: LibraryProfile) -> list[Finding]:
+    """A port's ``data-approach`` is not a direction the app knows.
+
+    The app ignores an unknown value and infers the direction from the
+    viewBox edge instead, which for an interior port (the reason to write
+    the attribute) is no direction at all: a curved wire then leaves it
+    in a straight line instead of along the lead.
+    """
+    import xml.etree.ElementTree as ET
+
+    from diagrammer.models.component_def import PORT_APPROACHES
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return []
+    out: list[Finding] = []
+    for elem in root.iter():
+        eid = elem.get("id", "")
+        raw = elem.get("data-approach")
+        if not eid.startswith("port:") or raw is None:
+            continue
+        if raw.strip().lower() in PORT_APPROACHES:
+            continue
+        out.append(Finding(
+            check_id="port-bad-approach",
+            severity="error",
+            message=(f"{eid}: data-approach={raw!r} is not one of "
+                     + ", ".join(PORT_APPROACHES)),
+            detail=("The app ignores the value and infers the port's "
+                    "direction from the viewBox edge, so wires may leave "
+                    "the port the wrong way."),
+            element_id=eid,
+        ))
+    return out
+
+
 def check_port_kinds(text: str, path: Path,
                      profile: LibraryProfile) -> list[Finding]:
     """A port names a kind (``data-kind``) its library's mode does not
@@ -938,6 +977,7 @@ ALL_CHECKS = (
     check_port_on_edge,
     check_port_grid,
     check_port_names,
+    check_port_approach,
     check_port_kinds,
     check_lead_endpoints,
     check_lead_in_artwork,

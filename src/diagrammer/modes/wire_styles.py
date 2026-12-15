@@ -18,7 +18,7 @@ Resolving a key, most specific last:
    their own, or a deleted one; Settings resets them to factory.
 
 Which set a wire offers (:func:`context_mode`): the mode of the part it
-starts on; a junction or a shared part (flair, flowchart) defers to the far
+starts on; a junction or a shared part (flair) defers to the far
 end, then to the document's mode. A wire keeps its key when it crosses into
 another mode's part, and documents mix modes freely, so a Circuits document
 may hold ``cryo_wiring/…`` wires and the reverse.

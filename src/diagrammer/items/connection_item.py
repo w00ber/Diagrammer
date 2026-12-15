@@ -30,6 +30,10 @@ from diagrammer.utils.polarity import display_color
 from diagrammer.utils.geometry import (
     build_rounded_path,
     closest_point_on_segment,
+    curve_path,
+    curve_pieces,
+    curve_tangents,
+    sample_curve,
     fraction_at_point,
     is_redundant_bend,
     ortho_route,
@@ -43,6 +47,16 @@ from diagrammer.utils.geometry import (
 ROUTE_ORTHO = "ortho"        # H/V segments only
 ROUTE_ORTHO_45 = "ortho_45"  # H/V + 45-degree diagonals
 ROUTE_DIRECT = "direct"      # Straight lines between waypoints (for rotated groups)
+ROUTE_CURVE = "curve"        # Smooth cubic Beziers, tangent to the leads at the ports
+#: Every routing mode a wire may have, in the order menus offer them.
+ROUTINGS = (ROUTE_ORTHO, ROUTE_ORTHO_45, ROUTE_DIRECT, ROUTE_CURVE)
+
+#: Arrowheads at a wire's ends: none, at the target, at the source, both.
+HEADS_NONE = "none"
+HEADS_END = "end"
+HEADS_START = "start"
+HEADS_BOTH = "both"
+WIRE_HEADS = (HEADS_NONE, HEADS_END, HEADS_START, HEADS_BOTH)
 
 
 def dash_pen_pattern(dash) -> list[float]:
@@ -244,6 +258,16 @@ class ConnectionItem(QGraphicsPathItem):
         # find the wires that carry it. modes/wire_styles.py.
         self.wire_style: str | None = None
         self._routing_mode: str = ROUTE_ORTHO  # default; scene can override
+        # Curved routing: the arm (reach) at the source and target end,
+        # scene units along the port's direction; None = automatic
+        # (geometry.curve_reach). Kept when the routing changes, so
+        # switching back to curve restores the user's shape.
+        self._curve_arms: tuple[float | None, float | None] = (None, None)
+        # Arrowheads at the ends (HEADS_*). The painted wire stops at each
+        # head's base, so no line shows under the tip.
+        self._heads: str = HEADS_NONE
+        self._dragging_arm: int | None = None        # 0 = source, 1 = target
+        self._drag_start_arms: tuple | None = None
         self._closed: bool = False  # True for closed polygon (source == target)
 
         # Waypoints: the user's bends, in scene coordinates. The source
@@ -424,6 +448,52 @@ class ConnectionItem(QGraphicsPathItem):
         if value != self._closed:
             self._closed = value
             self.update_route()
+
+    @property
+    def is_curve(self) -> bool:
+        return self._routing_mode == ROUTE_CURVE
+
+    @property
+    def curve_arms(self) -> tuple[float | None, float | None]:
+        """``(source, target)`` arm lengths of a curved wire; None = automatic."""
+        return self._curve_arms
+
+    @curve_arms.setter
+    def curve_arms(self, arms) -> None:
+        a = tuple(None if v is None else float(v) for v in (arms or (None, None)))
+        if len(a) != 2:
+            a = (None, None)
+        if a != self._curve_arms:
+            self._curve_arms = a
+            self.update_route()
+
+    @property
+    def heads(self) -> str:
+        """Arrowheads at the wire's ends: one of :data:`WIRE_HEADS`."""
+        return self._heads
+
+    @heads.setter
+    def heads(self, value) -> None:
+        value = value if value in WIRE_HEADS else HEADS_NONE
+        if value != self._heads:
+            self._heads = value
+            self.update_route()
+            self._refresh_end_leads()
+
+    def _head_at(self, end: int) -> bool:
+        """Whether end *end* (0 = source, 1 = target) carries an arrowhead."""
+        if self._closed:
+            return False
+        return self._heads in ((HEADS_START, HEADS_BOTH) if end == 0
+                               else (HEADS_END, HEADS_BOTH))
+
+    def head_size(self) -> tuple[float, float]:
+        """``(length, width)`` of an end arrowhead: the app's arrow size,
+        grown with heavy wires so the head never reads thinner than the line."""
+        from diagrammer.panels.settings_dialog import app_settings
+        size = float(getattr(app_settings, "default_wire_arrow_size", 14.0))
+        length = max(size, 4.5 * self._line_width)
+        return length, length * 0.75
 
     # -- Direction arrows --------------------------------------------------
 
@@ -626,6 +696,11 @@ class ConnectionItem(QGraphicsPathItem):
 
         The caller is responsible for :meth:`update_route`.
         """
+        if self._routing_mode == ROUTE_CURVE:
+            # A curve bends at a waypoint even when it is collinear with
+            # its neighbours (the tangents come from the ports), so none
+            # is redundant.
+            return False
         removed_any = False
         floor = self._min_waypoints()
         while len(self._waypoints) > floor:
@@ -715,8 +790,10 @@ class ConnectionItem(QGraphicsPathItem):
         and the last is always *p2* so that consecutive expansions can be
         concatenated by dropping the duplicate junction point.
         """
-        if self._routing_mode == ROUTE_DIRECT:
-            return [QPointF(p1), QPointF(p2)]  # straight line, no auto-routing
+        if self._routing_mode in (ROUTE_DIRECT, ROUTE_CURVE):
+            # Straight (a curve is built whole by _curve_pieces; a key-point
+            # pair on its own has no tangents to bend by).
+            return [QPointF(p1), QPointF(p2)]
         if self._routing_mode == ROUTE_ORTHO_45:
             return ortho_route_45(p1, p2)
         return ortho_route(p1, p2)
@@ -729,6 +806,9 @@ class ConnectionItem(QGraphicsPathItem):
         work on it. The render-only approach stubs at the ports are
         added by :meth:`rebuild_path`.
         """
+        if self._routing_mode == ROUTE_CURVE:
+            return _dedup_points(sample_curve(self._curve_pieces()))
+
         kps = self._key_points()
         if len(kps) < 2:
             return list(kps)
@@ -760,6 +840,193 @@ class ConnectionItem(QGraphicsPathItem):
             else:
                 result.extend(seg)
         return _dedup_points(result)
+
+    # -- Curved routing --------------------------------------------------
+
+    def _end_dirs(self) -> tuple[tuple[float, float] | None,
+                                 tuple[float, float] | None]:
+        """Directions of travel at the two ends: out along the source
+        port's lead, and in against the target port's. None where a port
+        has no direction (a junction, an interior port)."""
+        def outward(port):
+            if port is None or getattr(port, "component", None) is None:
+                return None
+            d = self._get_scene_approach(port)
+            return d if abs(d[0]) + abs(d[1]) > 0 else None
+        s = outward(self._source_port)
+        t = outward(self._target_port)
+        return s, ((-t[0], -t[1]) if t else None)
+
+    def _curve_pieces(self, *, trim: bool = False):
+        """The Bezier pieces of a curved wire (geometry.curve_pieces).
+
+        With *trim*, each end carrying an arrowhead is moved back to the
+        head's base along the end tangent, keeping both control points
+        where they were: the painted curve is the same curve, stopping
+        where the head begins, so the head sits exactly on its tangent.
+        """
+        if self._closed:
+            pts = [QPointF(w) for w in self._waypoints]
+            return curve_pieces(pts, closed=True) if len(pts) >= 2 else []
+        kps = self._curve_key_points()
+        if len(kps) < 2:
+            return []
+        sdir, edir = self._end_dirs()
+        full = curve_pieces(kps, sdir, edir, arms=self._curve_arms)
+        if not (trim and full and (self._head_at(0) or self._head_at(1))):
+            return full
+        tans = curve_tangents(kps, sdir, edir)
+        length, _w = self.head_size()
+        kps = list(kps)
+        a0 = point_distance(full[0][0], full[0][1])
+        a1 = point_distance(full[-1][3], full[-1][2])
+        if self._head_at(0):
+            t = tans[0]
+            kps[0] = QPointF(kps[0].x() + length * t[0], kps[0].y() + length * t[1])
+            sdir, a0 = t, max(0.0, a0 - length)
+        if self._head_at(1):
+            t = tans[-1]
+            kps[-1] = QPointF(kps[-1].x() - length * t[0], kps[-1].y() - length * t[1])
+            edir, a1 = t, max(0.0, a1 - length)
+        return curve_pieces(kps, sdir, edir, arms=(a0, a1))
+
+    def _curve_key_points(self) -> list[QPointF]:
+        """Key points with any waypoint sitting on its neighbour dropped
+        (a traced wire keeps one on its junction end): a zero-length
+        piece has no direction to bend by."""
+        kps = self._key_points()
+        out = [kps[0]]
+        for p in kps[1:-1]:
+            if point_distance(p, out[-1]) > 0.5:
+                out.append(p)
+        if len(kps) > 1:
+            if len(out) > 1 and point_distance(out[-1], kps[-1]) <= 0.5:
+                out.pop()
+            out.append(kps[-1])
+        return out
+
+    def arm_handles(self) -> list[tuple[int, QPointF, QPointF]]:
+        """``[(end, port point, control point)]`` of a curved wire's two
+        arm handles (end 0 = source, 1 = target); empty otherwise."""
+        if not self.is_curve or self._closed:
+            return []
+        pieces = self._curve_pieces()
+        if not pieces:
+            return []
+        return [(0, QPointF(pieces[0][0]), QPointF(pieces[0][1])),
+                (1, QPointF(pieces[-1][3]), QPointF(pieces[-1][2]))]
+
+    def _find_arm_at(self, scene_pos: QPointF) -> int | None:
+        """Which arm handle (0 / 1) is under *scene_pos*, if any."""
+        if not self.isSelected():
+            return None
+        tolerance = self._pick_tolerance(VERTEX_HANDLE_SIZE * 1.5)
+        best = None
+        for end, _p, c in self.arm_handles():
+            d = point_distance(scene_pos, c)
+            if d < tolerance and (best is None or d < best[1]):
+                best = (end, d)
+        return None if best is None else best[0]
+
+    def _arm_for(self, end: int, scene_pos: QPointF) -> float:
+        """The arm length that puts handle *end* nearest *scene_pos*: its
+        projection on the end's tangent, never negative, snapped to half a
+        grid pitch when snapping is on."""
+        kps = self._curve_key_points()
+        sdir, edir = self._end_dirs()
+        tans = curve_tangents(kps, sdir, edir)
+        if end == 0:
+            p, t = kps[0], tans[0]
+            arm = (scene_pos.x() - p.x()) * t[0] + (scene_pos.y() - p.y()) * t[1]
+        else:
+            p, t = kps[-1], tans[-1]
+            arm = (p.x() - scene_pos.x()) * t[0] + (p.y() - scene_pos.y()) * t[1]
+        arm = max(0.0, arm)
+        spacing, enabled = self._grid_snap()
+        if enabled and spacing > 0:
+            step = spacing / 2.0
+            arm = round(arm / step) * step
+        return arm
+
+    def _set_arm(self, end: int, value: float | None) -> None:
+        arms = list(self._curve_arms)
+        arms[end] = value
+        self.curve_arms = tuple(arms)
+
+    def _push_arms_change(self, old, new) -> None:
+        """Apply + record a curve-arms change (undoable when on a scene)."""
+        scene = self.scene()
+        undo_stack = getattr(scene, 'undo_stack', None) if scene else None
+        if undo_stack is None:
+            self.curve_arms = new
+            return
+        from diagrammer.commands.style_command import ChangeStyleCommand
+        cmd = ChangeStyleCommand(self, 'curve_arms', tuple(old), tuple(new))
+        cmd.setText("Bend curve")
+        undo_stack.push(cmd)
+
+    # -- Arrowheads at the ends -------------------------------------------
+
+    def head_polygons(self) -> list[QPolygonF]:
+        """The end arrowheads as triangles, tip on the port."""
+        if self._heads == HEADS_NONE or self._closed:
+            return []
+        exp = self._expanded
+        if len(exp) < 2:
+            return []
+        length, width = self.head_size()
+        tans = None
+        if self.is_curve:
+            sdir, edir = self._end_dirs()
+            tans = curve_tangents(self._curve_key_points(), sdir, edir)
+        out = []
+        for end in (0, 1):
+            if not self._head_at(end):
+                continue
+            if end == 0:
+                tip = exp[0]
+                if tans is not None:
+                    ux, uy = -tans[0][0], -tans[0][1]
+                else:
+                    ux, uy = exp[0].x() - exp[1].x(), exp[0].y() - exp[1].y()
+            else:
+                tip = exp[-1]
+                if tans is not None:
+                    ux, uy = tans[-1]
+                else:
+                    ux, uy = exp[-1].x() - exp[-2].x(), exp[-1].y() - exp[-2].y()
+            n = (ux * ux + uy * uy) ** 0.5
+            if n < 1e-9:
+                continue
+            ux, uy = ux / n, uy / n
+            px, py = -uy, ux
+            base = QPointF(tip.x() - ux * length, tip.y() - uy * length)
+            hw = width / 2.0
+            out.append(QPolygonF([
+                QPointF(tip),
+                QPointF(base.x() + px * hw, base.y() + py * hw),
+                QPointF(base.x() - px * hw, base.y() - py * hw),
+            ]))
+        return out
+
+    def _trim_for_heads(self, pts: list[QPointF]) -> list[QPointF]:
+        """Pull a polyline's ends back to the base of their arrowheads."""
+        if len(pts) < 2:
+            return pts
+        length, _w = self.head_size()
+        pts = [QPointF(p) for p in pts]
+        for end in (0, 1):
+            if not self._head_at(end):
+                continue
+            i, j = (0, 1) if end == 0 else (-1, -2)
+            a, b = pts[j], pts[i]
+            seg = point_distance(a, b)
+            if seg < 1e-6:
+                continue
+            cut = min(length, seg - 0.01)
+            ux, uy = (b.x() - a.x()) / seg, (b.y() - a.y()) / seg
+            pts[i] = QPointF(b.x() - ux * cut, b.y() - uy * cut)
+        return pts
 
     @staticmethod
     def _get_scene_approach(port) -> tuple[float, float]:
@@ -960,6 +1227,11 @@ class ConnectionItem(QGraphicsPathItem):
         ``_expanded`` or the waypoints — so segment dragging and waypoint
         storage can never pick up hop artifacts.
         """
+        if self._routing_mode == ROUTE_CURVE:
+            # The exact curve; no crossover hops on a curve.
+            self.setPath(curve_path(self._curve_pieces(trim=True),
+                                    closed=self._closed))
+            return
         hops = self._compute_hops()
         path = build_rounded_path(
             self._painted_points(), self._corner_radius, closed=self._closed,
@@ -978,8 +1250,10 @@ class ConnectionItem(QGraphicsPathItem):
         """
         pts = list(self._expanded)
         ext = self._corner_radius
-        if self._closed or ext <= 0 or len(pts) < 2:
+        if self._closed or len(pts) < 2:
             return pts
+        if ext <= 0:
+            return self._trim_for_heads(pts)
         scene = self.scene()
         if scene:
             views = scene.views()
@@ -989,15 +1263,19 @@ class ConnectionItem(QGraphicsPathItem):
                 for port in (self._source_port, self._target_port):
                     comp = port.component if port else None
                     if comp is not None and id(comp) in drag_ids:
-                        return pts
-        self._add_lead_approach(pts, self._source_port, at_start=True, ext=ext)
-        self._add_lead_approach(pts, self._target_port, at_start=False, ext=ext)
+                        return self._trim_for_heads(pts)
+        if not self._head_at(0):
+            self._add_lead_approach(pts, self._source_port, at_start=True, ext=ext)
+        if not self._head_at(1):
+            self._add_lead_approach(pts, self._target_port, at_start=False, ext=ext)
         if scene:
-            self._add_wire_junction_approach(pts, self._source_port,
-                                             at_start=True, ext=ext, scene=scene)
-            self._add_wire_junction_approach(pts, self._target_port,
-                                             at_start=False, ext=ext, scene=scene)
-        return pts
+            if not self._head_at(0):
+                self._add_wire_junction_approach(pts, self._source_port,
+                                                 at_start=True, ext=ext, scene=scene)
+            if not self._head_at(1):
+                self._add_wire_junction_approach(pts, self._target_port,
+                                                 at_start=False, ext=ext, scene=scene)
+        return self._trim_for_heads(pts)
 
     def update_route(self) -> None:
         """Rebuild the expanded route and QPainterPath."""
@@ -1175,6 +1453,27 @@ class ConnectionItem(QGraphicsPathItem):
         # through paint() with selection chrome hidden, arrows must stay.
         if self._arrows:
             self._draw_direction_arrows(painter)
+        heads = self.head_polygons()
+        if heads:
+            col = display_color(self._line_color)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(col)
+            for tri in heads:
+                painter.drawPolygon(tri)
+
+        # Arm handles of a selected curve: a thin line from the port to a
+        # hollow dot at the control point, as in a vector editor.
+        if self.isSelected() and not self._group_id and self.is_curve:
+            r = VERTEX_HANDLE_SIZE / 2 + 0.5
+            guide = QPen(VERTEX_HANDLE_COLOR, 1.0, Qt.PenStyle.DashLine)
+            guide.setCosmetic(True)
+            for _end, p, c in self.arm_handles():
+                painter.setPen(guide)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawLine(p, c)
+                painter.setPen(QPen(VERTEX_HANDLE_COLOR, 1.5))
+                painter.setBrush(QColor(255, 255, 255))
+                painter.drawEllipse(c, r, r)
 
         # Draw waypoint handles when selected
         if self.isSelected():
@@ -1244,7 +1543,12 @@ class ConnectionItem(QGraphicsPathItem):
         # and the largest direction arrow.
         extra = max(self._line_width + HIT_TOLERANCE, VERTEX_HANDLE_SIZE) / 2 + 2
         extra = max(extra, self._max_arrow_extent())
-        return self.path().boundingRect().adjusted(-extra, -extra, extra, extra)
+        rect = self.path().boundingRect()
+        for tri in self.head_polygons():
+            rect = rect.united(tri.boundingRect())
+        for _end, p, c in self.arm_handles():
+            rect = rect.united(QRectF(c, c).normalized())
+        return rect.adjusted(-extra, -extra, extra, extra)
 
     def shape(self) -> QPainterPath:
         stroker = QPainterPathStroker()
@@ -1257,6 +1561,12 @@ class ConnectionItem(QGraphicsPathItem):
                 pt, _tang = point_at_fraction(self._expanded, a.t)
                 r = self._arrow_pick_radius(a)
                 stroke.addEllipse(pt, r, r)
+        for tri in self.head_polygons():
+            stroke.addPolygon(tri)
+        if self.isSelected():
+            r = VERTEX_HANDLE_SIZE
+            for _end, _p, c in self.arm_handles():
+                stroke.addEllipse(c, r, r)
         return stroke
 
     # =====================================================================
@@ -1629,6 +1939,17 @@ class ConnectionItem(QGraphicsPathItem):
         if self._group_id:
             super().mousePressEvent(event)
             return
+        # Arm handles of a selected curve: drag one along its tangent.
+        if (event.button() == Qt.MouseButton.LeftButton and self.is_curve
+                and not (event.modifiers() & (Qt.KeyboardModifier.ShiftModifier
+                                              | Qt.KeyboardModifier.ControlModifier))):
+            ai = self._find_arm_at(event.scenePos())
+            if ai is not None:
+                self._dragging_arm = ai
+                self._drag_start_arms = self._curve_arms
+                self._drag_start_pos = QPointF(event.scenePos())
+                event.accept()
+                return
         # Direction arrows respond regardless of selection state (they are
         # always visible, unlike waypoint handles). Waypoint handles win
         # ties on a selected wire — a large arrow's pick radius can
@@ -1675,7 +1996,7 @@ class ConnectionItem(QGraphicsPathItem):
             # makes a run refuse to straighten onto the grid. Skipped
             # when a handle is under the cursor: the user is reaching for
             # a specific waypoint, and the prune would renumber the rest.
-            if wi is None and self.simplify_waypoints():
+            if wi is None and not self.is_curve and self.simplify_waypoints():
                 self.update_route()
 
             # Ctrl+Shift+click on waypoint → delete it
@@ -1716,8 +2037,8 @@ class ConnectionItem(QGraphicsPathItem):
                 self._selected_waypoints.clear()
                 self.update()
 
-            # Segment drag
-            si = self._find_segment_at(pos)
+            # Segment drag (not on a curve: its "segments" are samples)
+            si = None if self.is_curve else self._find_segment_at(pos)
             if si is not None:
                 self.begin_segment_drag(si, pos)
                 event.accept()
@@ -1727,6 +2048,14 @@ class ConnectionItem(QGraphicsPathItem):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: ANN001
         pos = event.scenePos()
+
+        # --- Arm-handle drag (curved wires) ---
+        if self._dragging_arm is not None:
+            self._set_arm(self._dragging_arm,
+                          self._arm_for(self._dragging_arm, pos))
+            self.update()
+            event.accept()
+            return
 
         # --- Direction-arrow drag (constrained to the wire path) ---
         if self._dragging_arrow is not None:
@@ -1780,8 +2109,11 @@ class ConnectionItem(QGraphicsPathItem):
         elif self.isSelected():
             # Segment drag / waypoint drag only work on a selected wire —
             # advertise them with directional cursors.
-            if self._find_waypoint_at(pos) is not None:
+            if (self._find_waypoint_at(pos) is not None
+                    or self._find_arm_at(pos) is not None):
                 cursor = Qt.CursorShape.SizeAllCursor
+            elif self.is_curve:
+                pass
             else:
                 seg = self._find_segment_at(pos)
                 if seg is not None:
@@ -1813,6 +2145,15 @@ class ConnectionItem(QGraphicsPathItem):
         super().hoverLeaveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: ANN001
+        if self._dragging_arm is not None:
+            old = self._drag_start_arms
+            self._dragging_arm = None
+            self._drag_start_arms = None
+            self._drag_start_pos = None
+            if old is not None and old != self._curve_arms:
+                self._push_arms_change(old, self._curve_arms)
+            event.accept()
+            return
         if self._dragging_arrow is not None:
             old = self._drag_start_arrows
             self._dragging_arrow = None
@@ -1942,6 +2283,17 @@ class ConnectionItem(QGraphicsPathItem):
         # (Double-click on a direction arrow is handled at the view level —
         # DiagramView.mouseDoubleClickEvent flips it before items see the
         # event, alongside the hop-cycle and trace-mode double-clicks.)
+        if event.button() == Qt.MouseButton.LeftButton and self.is_curve:
+            ai = self._find_arm_at(event.scenePos())
+            if ai is not None:
+                # Back to the automatic reach.
+                self._dragging_arm = None
+                if self._curve_arms[ai] is not None:
+                    new = list(self._curve_arms)
+                    new[ai] = None
+                    self._push_arms_change(self._curve_arms, tuple(new))
+                event.accept()
+                return
         if event.button() == Qt.MouseButton.LeftButton and self.isSelected():
             pos = event.scenePos()
             # Only select-all when double-clicking a segment, not a waypoint

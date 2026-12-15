@@ -30,6 +30,11 @@ class PortDef:
     y: float
     approach_dx: float = 0.0  # set after viewBox is known
     approach_dy: float = 0.0
+    # An explicit direction (``data-approach="ne"`` on the port circle),
+    # as a unit vector in viewBox axes (y down), or None to infer it from
+    # the viewBox edge. Needed for a port off the edges, such as the
+    # diagonal ports round a graph node.
+    approach_override: tuple[float, float] | None = None
     # The lead that ends on this port, as drawn (models/lead_style.py).
     # None when no lead ends here or the SVG does not say.
     lead_width: float | None = None
@@ -365,6 +370,18 @@ def _parse_viewbox(vb_str: str) -> tuple[float, float, float, float]:
     return tuple(float(p) for p in parts)  # type: ignore[return-value]
 
 
+_DIAG = 0.5 ** 0.5
+#: ``data-approach`` values: the compass direction a port's lead points
+#: (and a wire leaves it), screen axes, y down. svglint rejects others.
+PORT_APPROACHES: dict[str, tuple[float, float]] = {
+    "n": (0.0, -1.0), "ne": (_DIAG, -_DIAG), "e": (1.0, 0.0),
+    "se": (_DIAG, _DIAG), "s": (0.0, 1.0), "sw": (-_DIAG, _DIAG),
+    "w": (-1.0, 0.0), "nw": (-_DIAG, -_DIAG),
+    "up": (0.0, -1.0), "down": (0.0, 1.0), "left": (-1.0, 0.0),
+    "right": (1.0, 0.0),
+}
+
+
 def _parse_ports(root: ET.Element) -> list[PortDef]:
     """Extract port definitions from the 'ports' group."""
     ports_group = _find_group_by_id(root, "ports")
@@ -392,9 +409,12 @@ def _parse_ports(root: ET.Element) -> list[PortDef]:
             continue
 
         kind = (elem.get("data-kind") or "").strip() or None
+        approach = PORT_APPROACHES.get(
+            (elem.get("data-approach") or "").strip().lower())
         mode = (elem.get("data-stretch") or "follow").strip().lower()
         ports.append(PortDef(name=port_name, x=x, y=y, kind=kind,
-                             stretch="center" if mode == "center" else "follow"))
+                             stretch="center" if mode == "center" else "follow",
+                             approach_override=approach))
 
     return ports
 
@@ -874,6 +894,9 @@ def _assign_approach_directions(
 
     for port in ports:
         dx, dy = 0.0, 0.0
+        if port.approach_override is not None:
+            port.approach_dx, port.approach_dy = port.approach_override
+            continue
 
         # Horizontal edge detection
         if port.x <= EDGE_TOLERANCE:

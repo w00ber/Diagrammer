@@ -263,6 +263,8 @@ class CreateConnectionCommand(QUndoCommand):
             conn.corner_radius = style.corner_radius
         if style.routing is not None:
             conn.routing_mode = style.routing
+        if style.heads is not None:
+            conn.heads = style.heads
         # Not deliberate: the wiring check measures a styled wire against
         # its style (wirecheck: style_width / style_color), so a wire still
         # looking as its style says is clean, and one resized by hand later

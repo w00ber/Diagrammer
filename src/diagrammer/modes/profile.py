@@ -6,7 +6,7 @@ wiring, ...) and the **presentation** (Paper, Slides). The profile decides
 
 * which libraries the library panel offers, and in what order
   (:func:`panel_libraries`): the presentation's own first, then the shared
-  ones (flair, flowchart), then anything no manifest declares (the user's
+  ones (flair), then anything no manifest declares (the user's
   own folders), then whatever the document borrows from other modes;
 * which weight the wiring checks measure against (:func:`weight_library`),
   instead of the majority guess;
@@ -149,7 +149,7 @@ def label(profile: DocumentProfile | None,
 
 def selectable_modes(modes: Iterable[Mode] | None = None) -> tuple[Mode, ...]:
     """Modes a document can be drawn in: every mode that is not shared
-    (flair and flowchart go with any of them), Open last by its order."""
+    (flair goes with any of them), Open last by its order."""
     return tuple(m for m in _modes(modes) if not m.shared)
 
 
