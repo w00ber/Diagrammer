@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsView, QWidget
 from diagrammer.canvas.grid import (
     DEFAULT_GRID_SPACING,
     draw_grid,
+    fine_grid_step,
     snap_to_grid,
 )
 from diagrammer.canvas.scene import DiagramScene
@@ -77,6 +78,9 @@ class DiagramView(QGraphicsView):
         self._selected_waypoint_conns: dict = {}  # conn instance_id → ConnectionItem
         self._trace_routing = False
         self._trace_vertices: list[QPointF] = []
+        # Last cursor position of a wire in progress, for redrawing it
+        # when a modifier changes or an anchor is taken back.
+        self._last_wire_cursor: QPointF | None = None
         self._extending_wire = None      # ConnectionItem being extended
         self._extending_end: str = ""    # "source" or "target"
         self._rubber_band_active = False
@@ -418,35 +422,117 @@ class DiagramView(QGraphicsView):
                 best_port = port
         return best_port
 
-    def _constrain_to_angle(self, pos: QPointF, origin: QPointF, shift_held: bool) -> QPointF:
-        """Constrain pos relative to origin to the nearest angle increment.
+    # Modifiers while a wire is being drawn. Shift asks for the fine grid
+    # (``fine_grid_step``); Ctrl (Cmd on macOS) locks the segment to
+    # horizontal or vertical. Not Alt: on Windows a bare Alt press and
+    # release hands focus to the menu bar.
+    _WIRE_FINE_MOD = Qt.KeyboardModifier.ShiftModifier
+    _WIRE_HV_MOD = Qt.KeyboardModifier.ControlModifier
 
-        If shift_held, constrains to H or V only.
-        Otherwise, if angle snap is enabled, snaps to the nearest angle increment.
+    def _wire_origin(self) -> QPointF | None:
+        """The fixed end of the segment being drawn: the last anchor, or
+        the port the wire started from."""
+        if self._trace_vertices:
+            return self._trace_vertices[-1]
+        port = self._diagram_scene._connecting_from_port
+        return port.scene_center() if port is not None else None
+
+    def wire_landing_point(self, cursor: QPointF, modifiers) -> QPointF:
+        """Where an anchor placed with the cursor at *cursor* lands.
+
+        This one point is both what the rubber band draws as the wire's
+        free end and what a click puts down, so the preview never lies.
+        With grid snapping on it is a grid point (the fine grid with
+        Shift). A Ctrl lock or an angle-snap ray keeps the segment on its
+        line and snaps the distance along it instead, so a wire leaving an
+        off-grid port horizontally stays straight. Port and wire targets
+        are decided by the scene and win over all of this.
         """
         import math
-        dx = pos.x() - origin.x()
-        dy = pos.y() - origin.y()
-        dist = math.hypot(dx, dy)
-        if dist < 1.0:
-            return pos
+        step = self._grid_spacing
+        if modifiers & self._WIRE_FINE_MOD:
+            step = fine_grid_step(step)
+        snap = self._snap_enabled and step > 0
 
-        if shift_held:
+        def q(v: float) -> float:
+            return round(v / step) * step if snap else v
+
+        origin = self._wire_origin()
+        if origin is None:
+            return QPointF(q(cursor.x()), q(cursor.y()))
+        dx = cursor.x() - origin.x()
+        dy = cursor.y() - origin.y()
+
+        if modifiers & self._WIRE_HV_MOD:
             if abs(dx) >= abs(dy):
-                return QPointF(pos.x(), origin.y())
-            else:
-                return QPointF(origin.x(), pos.y())
+                return QPointF(q(cursor.x()), origin.y())
+            return QPointF(origin.x(), q(cursor.y()))
 
-        if self._angle_snap:
-            angle = math.atan2(dy, dx)
-            inc_rad = math.radians(self._angle_snap_increment)
-            snapped_angle = round(angle / inc_rad) * inc_rad
-            return QPointF(
-                origin.x() + dist * math.cos(snapped_angle),
-                origin.y() + dist * math.sin(snapped_angle),
-            )
+        if self._angle_snap and math.hypot(dx, dy) >= 1.0:
+            inc = self._angle_snap_increment or 90.0
+            ang = round(math.degrees(math.atan2(dy, dx)) / inc) * inc
+            quarter = ang / 90.0
+            if abs(quarter - round(quarter)) < 1e-6:
+                # Horizontal or vertical ray.
+                if round(quarter) % 2 == 0:
+                    return QPointF(q(cursor.x()), origin.y())
+                return QPointF(origin.x(), q(cursor.y()))
+            if abs(quarter * 2 - round(quarter * 2)) < 1e-6:
+                # Diagonal: equal steps on both axes, snapped per axis.
+                rad = math.radians(ang)
+                sx = 1.0 if math.cos(rad) > 0 else -1.0
+                sy = 1.0 if math.sin(rad) > 0 else -1.0
+                d = q((dx * sx + dy * sy) / 2.0)
+                return QPointF(origin.x() + sx * d, origin.y() + sy * d)
+            # Any other ray can't meet the grid: keep the snapped
+            # point's distance along it, as anchors always have.
+            sp = QPointF(q(cursor.x()), q(cursor.y()))
+            dist = math.hypot(sp.x() - origin.x(), sp.y() - origin.y())
+            rad = math.radians(ang)
+            return QPointF(origin.x() + dist * math.cos(rad),
+                           origin.y() + dist * math.sin(rad))
 
-        return pos
+        return QPointF(q(cursor.x()), q(cursor.y()))
+
+    def _refresh_wire_preview(self, modifiers=None) -> None:
+        """Redraw the in-progress wire at the last cursor position, e.g.
+        after a modifier changed or an anchor was taken back."""
+        if not self._diagram_scene.is_connecting:
+            return
+        pos = self._last_wire_cursor
+        if pos is None:
+            port = self._diagram_scene._connecting_from_port
+            if port is None:
+                return
+            pos = port.scene_center()
+        if modifiers is None:
+            from PySide6.QtGui import QGuiApplication
+            modifiers = QGuiApplication.queryKeyboardModifiers()
+        self._diagram_scene.update_connection_rubberband(
+            pos,
+            trace_vertices=self._trace_vertices if self._trace_routing else None,
+            free_end=self.wire_landing_point(pos, modifiers),
+        )
+
+    def take_back_wire_anchor(self) -> bool:
+        """Esc / Backspace while drawing a wire: remove the last anchor,
+        or, with none left, drop the wire (trace mode stays on, so a
+        second Esc returns to Select). False when no wire is in progress.
+        """
+        scene = self._diagram_scene
+        if not scene.is_connecting:
+            return False
+        if self._trace_routing and self._trace_vertices:
+            self._trace_vertices.pop()
+            self._refresh_wire_preview()
+            return True
+        self._trace_vertices.clear()
+        self._extending_wire = None
+        self._extending_end = ""
+        scene._cancel_connection()
+        self._last_wire_cursor = None
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        return True
 
     def zoom_centered(self, factor: float) -> None:
         """Zoom by factor, centered on the current view center."""
@@ -747,6 +833,16 @@ class DiagramView(QGraphicsView):
         from PySide6.QtCore import QEvent
         if event.type() == QEvent.Type.Gesture:
             return self._handle_gesture(event)
+        # While a wire is being drawn, Esc and Backspace / Delete take back
+        # anchors. Claim them before the window's Delete action sees them,
+        # or Backspace would delete the selection mid-wire.
+        if (event.type() == QEvent.Type.ShortcutOverride
+                and self._diagram_scene.is_connecting
+                and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace,
+                                    Qt.Key.Key_Delete)
+                and not event.modifiers()):
+            event.accept()
+            return True
         return super().event(event)
 
     def viewportEvent(self, event) -> bool:
@@ -981,7 +1077,7 @@ class DiagramView(QGraphicsView):
                     pass  # fall through to the port handler below
                 elif item is None or not isinstance(item, (PortItem, ComponentItem)):
                     # Check if we're near an existing wire's endpoint
-                    snapped = self._snap_if_enabled(scene_pos)
+                    snapped = self.wire_landing_point(scene_pos, event.modifiers())
                     ext_conn, ext_end, ext_port = self._find_wire_endpoint_for_extend(snapped)
                     if ext_port is not None:
                         # Enter continuation mode: extend the existing wire
@@ -1031,14 +1127,9 @@ class DiagramView(QGraphicsView):
                     event.accept()
                     return
                 else:
-                    # Click on empty space → add a waypoint
-                    snapped = self._snap_if_enabled(scene_pos)
-                    if self._trace_vertices:
-                        origin = self._trace_vertices[-1]
-                    else:
-                        origin = self._diagram_scene._connecting_from_port.scene_center()
-                    shift_held = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-                    snapped = self._constrain_to_angle(snapped, origin, shift_held)
+                    # Click on empty space → add a waypoint where the
+                    # preview showed the free end.
+                    snapped = self.wire_landing_point(scene_pos, event.modifiers())
                     self._trace_vertices.append(snapped)
                     event.accept()
                     return
@@ -1378,19 +1469,14 @@ class DiagramView(QGraphicsView):
         # Update rubber-band polyline during connection drag
         if self._diagram_scene.is_connecting:
             scene_pos = self.mapToScene(event.position().toPoint())
-            # Apply angle/shift constraint for visual preview
-            if self._trace_routing:
-                if self._trace_vertices:
-                    origin = self._trace_vertices[-1]
-                elif self._diagram_scene._connecting_from_port:
-                    origin = self._diagram_scene._connecting_from_port.scene_center()
-                else:
-                    origin = scene_pos
-                shift_held = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-                scene_pos = self._constrain_to_angle(scene_pos, origin, shift_held)
+            # The free end is drawn where a click would put the anchor
+            # (grid, fine grid with Shift, H/V lock with Ctrl); ports and
+            # wires are still found from the raw cursor.
+            self._last_wire_cursor = QPointF(scene_pos)
             self._diagram_scene.update_connection_rubberband(
                 scene_pos,
                 trace_vertices=self._trace_vertices if self._trace_routing else None,
+                free_end=self.wire_landing_point(scene_pos, event.modifiers()),
             )
             self._diagram_scene.cursor_scene_pos_changed.emit(scene_pos.x(), scene_pos.y())
             event.accept()
@@ -1653,6 +1739,16 @@ class DiagramView(QGraphicsView):
             self.cancel_library_placement()
             event.accept()
             return
+        # Mid-wire, Esc (and Backspace / Delete) step back one anchor at
+        # a time, then drop the wire; only an Esc with no wire in
+        # progress leaves trace mode.
+        if self._diagram_scene.is_connecting and (
+                (ev_portable and ev_portable == escape_seq)
+                or (event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete)
+                    and not event.modifiers())):
+            self.take_back_wire_anchor()
+            event.accept()
+            return
         if ev_portable and ev_portable == escape_seq:
             self._enter_select_mode()
             event.accept()
@@ -1697,12 +1793,18 @@ class DiagramView(QGraphicsView):
         if self._zoom_window_mode and event.key() == Qt.Key.Key_Shift:
             self.setCursor(self._make_zoom_cursor(zoom_in=False))
 
+        # A wire's snap modifiers change the free end without a mouse move.
+        if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Meta):
+            self._refresh_wire_preview()
+
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:
         # Update zoom cursor when Shift is released
         if self._zoom_window_mode and event.key() == Qt.Key.Key_Shift:
             self.setCursor(self._make_zoom_cursor(zoom_in=True))
+        if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Meta):
+            self._refresh_wire_preview()
         super().keyReleaseEvent(event)
 
     def _select_with_group(self, item) -> None:
@@ -2155,7 +2257,7 @@ class DiagramView(QGraphicsView):
                 and self._trace_routing
                 and self._diagram_scene.is_connecting):
             scene_pos = self.mapToScene(event.position().toPoint())
-            snapped = self._snap_if_enabled(scene_pos)
+            snapped = self.wire_landing_point(scene_pos, event.modifiers())
             # Place an invisible endpoint junction (just for connectivity, not shown)
             from diagrammer.items.junction_item import JunctionItem
             junction = JunctionItem()
