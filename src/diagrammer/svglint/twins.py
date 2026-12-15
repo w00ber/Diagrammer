@@ -43,8 +43,8 @@ from diagrammer.svglint.model import Finding, Marker
 #: HVAC_3pt) and House electrical
 #: (ELECTRICAL_2pt, ELECTRICAL_3pt). Parts are paired only inside one mode's set
 #: (``diagrammer.modes.twin_partners``).
-#: CRYO_WIRING_6pt is a mode of its own with one presentation, so it has no
-#: twins and is not checked.
+#: CRYO_WIRING_6pt is Circuits' Lab presentation, marked ``twin: false``: its
+#: parts are its own, so it has no twins and is not checked.
 TWIN_LIBRARIES: dict[str, float] = twin_libraries()
 
 #: Port positions closer than this are the same position (viewBox units).

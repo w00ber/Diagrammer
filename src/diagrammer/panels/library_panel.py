@@ -347,7 +347,10 @@ class LibraryPanel(QDockWidget):
                 act.setActionGroup(pgroup)
                 act.setStatusTip(
                     "Change this diagram's presentation: parts with a twin "
-                    "are swapped for it, as one undo step")
+                    "are swapped for it, as one undo step"
+                    if pres.twin and cur_pres.twin else
+                    "Change this diagram's presentation. Its library has "
+                    "parts of its own, not twins: nothing is converted")
                 act.triggered.connect(
                     lambda _c=False, p=pres: self.profile_requested.emit(
                         prof.with_changes(presentation=p.id)))

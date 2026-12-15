@@ -11,6 +11,7 @@ from diagrammer.modes import ManifestError, builtin_modes, mode_from_data
 from diagrammer.modes.profile import DocumentProfile
 from diagrammer.modes.wire_styles import (
     DASH_PATTERNS,
+    canonical_key,
     context_mode,
     default_key,
     pattern_name,
@@ -20,7 +21,7 @@ from diagrammer.modes.wire_styles import (
 
 PAPER = DocumentProfile(mode="circuits", presentation="paper")
 SLIDES = DocumentProfile(mode="circuits", presentation="slides")
-CRYO = DocumentProfile(mode="cryo_wiring", presentation="wiring")
+LAB = DocumentProfile(mode="circuits", presentation="lab")
 PAPER_CAP = "PAPER_2pt/circuits/LCR/CAP1"
 
 
@@ -46,9 +47,26 @@ def test_shipped_styles():
 
 
 def test_a_mode_without_styles_offers_opens_under_its_own_id():
-    keys = [k for k, _s in styles_for("cryo_wiring", CRYO, builtin_modes())]
-    assert keys[:2] == ["cryo_wiring/solid", "cryo_wiring/dashed"]
-    assert resolve("cryo_wiring/dashed", CRYO, builtin_modes()).dash == (3, 2)
+    m = mode_from_data({"id": "m", "presentations": {"a": {"libraries": {}}}})
+    o = next(x for x in builtin_modes() if x.id == "open")
+    keys = [k for k, _s in styles_for("m", None, [m, o])]
+    assert keys[:2] == ["m/solid", "m/dashed"]
+    assert resolve("m/dashed", None, [m, o]).dash == (3, 2)
+
+
+def test_lab_uses_circuits_styles_at_its_leads_width():
+    keys = [k for k, _s in styles_for("circuits", LAB, builtin_modes())]
+    assert keys[:2] == ["circuits/solid", "circuits/dashed"]
+    # No width set: a Lab wire takes its 6 pt leads' width.
+    assert resolve("circuits/solid", LAB, builtin_modes()).width is None
+
+
+def test_cryo_wiring_keys_read_as_circuits():
+    """Cryo wiring was folded into Circuits' Lab presentation: a wire saved
+    with a cryo_wiring/ key resolves to the Circuits style of that id."""
+    assert canonical_key("cryo_wiring/dashed") == "circuits/dashed"
+    assert canonical_key("vacuum/pumping") == "vacuum/pumping"
+    assert resolve("cryo_wiring/dashed", LAB, builtin_modes()).dash == (3, 2)
 
 
 def test_the_property_panel_patterns_match_the_shipped_styles():
@@ -91,9 +109,10 @@ def test_resolving_the_presentation_override():
 def test_context_mode():
     modes = builtin_modes()
     # The start part decides; a junction (None) or a shared library defers.
-    assert context_mode(["CRYO_WIRING_6pt", "PAPER_2pt"], PAPER, modes) == "cryo_wiring"
-    assert context_mode([None, "PAPER_2pt"], CRYO, modes) == "circuits"
-    assert context_mode(["FLAIR", None], CRYO, modes) == "cryo_wiring"
+    assert context_mode(["JOETEK_2pt", "PAPER_2pt"], PAPER, modes) == "vacuum"
+    assert context_mode(["CRYO_WIRING_6pt"], PAPER, modes) == "circuits"
+    assert context_mode([None, "PAPER_2pt"], LAB, modes) == "circuits"
+    assert context_mode(["FLAIR", None], LAB, modes) == "circuits"
     assert context_mode(["My_Parts"], None, modes) == "open"
 
 
