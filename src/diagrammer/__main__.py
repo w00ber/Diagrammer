@@ -10,6 +10,7 @@ def main() -> int:
 
     app, window = create_app()
     window.show()
+    window.start_tour()  # first launch only; Help ▸ Show Tour replays it
     return app.exec()
 
 

@@ -86,3 +86,43 @@ def test_help_window_renders_tokens(monkeypatch):
         assert shortcuts.get_shortcut("routing.trace").display_text in text
     finally:
         win.deleteLater()
+
+
+def test_tutorials_menu_lists_getting_started_then_sub_tutorials():
+    from diagrammer.panels.help_window import tutorials
+    entries = tutorials()
+    assert entries[0] == ("tutorial.md", "Getting Started")
+    rest = [f for f, _ in entries[1:]]
+    assert rest == sorted(rest) and all(f.startswith("tutorials/") for f in rest)
+    assert all(title and not title.endswith(".md") for _, title in entries)
+
+
+def test_links_between_docs_open_in_help_windows():
+    """A relative .md link opens that doc, from the top level or a subfolder."""
+    from PySide6.QtCore import QUrl
+    from diagrammer.panels.help_window import HelpWindow
+    HelpWindow._instances.clear()
+    win = HelpWindow(filename="tutorial.md", show_shortcuts=False)
+    sub = None
+    try:
+        win._on_anchor_clicked(QUrl("tutorials/10-wiring.md"))
+        sub = HelpWindow._instances.get("tutorials/10-wiring.md")
+        assert sub is not None and sub.windowTitle() == "Wiring in Depth"
+        sub._on_anchor_clicked(QUrl("../help.md"))
+        assert "help.md" in HelpWindow._instances
+    finally:
+        for w in list(HelpWindow._instances.values()) + [win]:
+            w.close()
+            w.deleteLater()
+        HelpWindow._instances.clear()
+
+
+def test_every_doc_link_resolves():
+    import re
+    docs = Path(str(files("diagrammer") / "docs"))
+    for doc in docs.rglob("*.md"):
+        for target in re.findall(r"\]\(([^)#\s]+\.md)", doc.read_text(encoding="utf-8")):
+            if "://" in target:
+                continue
+            assert (doc.parent / target).resolve().is_file(), (
+                f"{doc.relative_to(docs)} links to {target}, which does not exist")

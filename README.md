@@ -240,7 +240,13 @@ The app bundle or executable will be created in the `dist/` directory. For macOS
 - [src/diagrammer/docs/help.md](src/diagrammer/docs/help.md) — in-app help
   and complete shortcut reference.
 - [src/diagrammer/docs/tutorial.md](src/diagrammer/docs/tutorial.md) — a
-  walk-through building a first circuit (also Help ▸ Tutorial).
+  walk-through building a first circuit (also Help ▸ Tutorials ▸
+  Getting Started), and [src/diagrammer/docs/tutorials/](src/diagrammer/docs/tutorials/),
+  the shorter tutorials on wiring, labels, modes, arranging, exporting and
+  your own parts that follow it.
+- [docs/guides/](docs/guides/README.md) — using Diagrammer with Claude:
+  making components with the bundled skill, turning a sketch into a `.dgm`,
+  and drawing schematics in a Claude chat.
 - [docs/mcp.md](docs/mcp.md) — the experimental MCP server.
 
 ## License

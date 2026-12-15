@@ -71,6 +71,7 @@ diagrammer = [
     "components/**/*.svg",
     "examples/*.dgm",
     "docs/*.md",
+    "docs/tutorials/*.md",
     "docs/*.png",
     "docs/figures/*.png",
     "docs/figures/*.dgm",

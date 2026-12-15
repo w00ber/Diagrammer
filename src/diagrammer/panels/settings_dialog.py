@@ -245,6 +245,9 @@ class AppSettings:
         # choosing a weight) have been handed back to the document profile.
         # See apply_library_defaults.
         self.library_hides_migrated: bool = False
+        # The first-launch tour (panels/coachmarks.py). Cleared once it has
+        # been seen or skipped; Help ▸ Show Tour plays it regardless.
+        self.show_coach_marks: bool = True
         # Per-library convention overrides, keyed by profile name, holding
         # ONLY the fields the user changed. Storing a full profile would
         # freeze the shipped defaults, so a later correction to one — a
@@ -380,6 +383,7 @@ class AppSettings:
                 "sync_library_panel_on_convert": self.sync_library_panel_on_convert,
                 "new_document_profile": self.new_document_profile,
                 "library_hides_migrated": self.library_hides_migrated,
+                "show_coach_marks": self.show_coach_marks,
                 "user_compound_files": self.user_compound_files,
                 "library_profiles": self.library_profiles,
                 "user_wire_styles": self.user_wire_styles,
@@ -497,6 +501,8 @@ class AppSettings:
                     self.new_document_profile = dict(raw_new)
                 self.library_hides_migrated = bool(data.get(
                     "library_hides_migrated", self.library_hides_migrated))
+                self.show_coach_marks = bool(data.get(
+                    "show_coach_marks", self.show_coach_marks))
                 raw_styles = data.get("user_wire_styles", {})
                 if isinstance(raw_styles, dict):
                     from diagrammer.modes.wire_styles import (

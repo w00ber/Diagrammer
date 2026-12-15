@@ -110,6 +110,36 @@ def doc_chapters(md_text: str) -> list[str]:
     return chapters
 
 
+def doc_title(md_text: str, fallback: str = "") -> str:
+    """A doc's ``#`` heading, its title in menus and the window bar."""
+    for line in md_text.splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return fallback
+
+
+#: The tutorials folder under docs/. Each ``*.md`` in it is one
+#: sub-tutorial, listed in Help ▸ Tutorials in file-name order after
+#: Getting Started (tutorial.md), so a numeric prefix sets the order.
+TUTORIALS_DIR = "tutorials"
+
+
+def tutorials() -> list[tuple[str, str]]:
+    """``(doc filename, title)`` for Help ▸ Tutorials: Getting Started
+    first, then every sub-tutorial."""
+    out = []
+    first = find_doc("tutorial.md")
+    if first is not None:
+        out.append(("tutorial.md",
+                    doc_title(first.read_text(encoding="utf-8"), "Tutorial")))
+    if first is not None:
+        folder = first.parent / TUTORIALS_DIR
+        for p in sorted(folder.glob("*.md")) if folder.is_dir() else ():
+            out.append((f"{TUTORIALS_DIR}/{p.name}",
+                        doc_title(p.read_text(encoding="utf-8"), p.stem)))
+    return out
+
+
 def help_chapters() -> list[str]:
     """Help's chapters, for the Help menu, without opening a window."""
     path = find_doc("help.md")
@@ -140,6 +170,18 @@ class HelpWindow(QWidget):
         """Open (or raise) the Tutorial window."""
         cls._show_doc("tutorial.md", "Diagrammer Tutorial",
                       show_shortcuts=False, parent=parent)
+
+    @classmethod
+    def show_doc(cls, filename: str, parent=None) -> None:
+        """Open (or raise) any doc under docs/, such as a sub-tutorial
+        (``tutorials/10-wiring.md``), titled by its ``#`` heading."""
+        if filename.endswith("help.md"):
+            cls.show_help(parent)
+            return
+        path = find_doc(filename)
+        title = (doc_title(path.read_text(encoding="utf-8"), filename)
+                 if path is not None else filename)
+        cls._show_doc(filename, title, show_shortcuts=False, parent=parent)
 
     @classmethod
     def _show_doc(cls, filename: str, title: str,
@@ -442,13 +484,21 @@ class HelpWindow(QWidget):
         if url.scheme() in ("http", "https", "mailto"):
             QDesktopServices.openUrl(url)
             return
-        target = url.toString()
-        if target.endswith("help.md"):
-            HelpWindow.show_help(self.parent())
-            return
-        if target.endswith("tutorial.md"):
-            HelpWindow.show_tutorial(self.parent())
-            return
+        target = url.toString().split("#", 1)[0]
+        if target.endswith(".md"):
+            # A link between docs, relative to the doc it is in
+            # ("help.md" from a tutorial is "../help.md").
+            here = self._find_help_file()
+            docs = find_doc("help.md")
+            if here is not None and docs is not None:
+                resolved = (here.parent / target).resolve()
+                try:
+                    rel = resolved.relative_to(docs.parent.resolve())
+                except ValueError:
+                    rel = None
+                if rel is not None and resolved.is_file():
+                    HelpWindow.show_doc(rel.as_posix(), self.parent())
+                    return
         # Unknown local link — hand off to the OS so users at least see something
         QDesktopServices.openUrl(url)
 

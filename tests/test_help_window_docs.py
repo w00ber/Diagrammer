@@ -21,7 +21,12 @@ from PySide6.QtGui import QTextDocument
 
 from diagrammer.panels.help_window import HelpWindow
 
-DOCS = ["help.md", "tutorial.md"]
+def _tutorial_docs() -> list[str]:
+    folder = Path(str(files("diagrammer") / "docs" / "tutorials"))
+    return [f"tutorials/{p.name}" for p in sorted(folder.glob("*.md"))]
+
+
+DOCS = ["help.md", "tutorial.md", *_tutorial_docs()]
 
 # Markdown images, ![alt](target) — skip URLs and anchors.
 _IMG = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
@@ -78,3 +83,7 @@ def test_tutorial_references_images():
     # would pass vacuously.
     text = (_package_docs_dir() / "tutorial.md").read_text(encoding="utf-8")
     assert len(_local_images(text)) >= 4
+
+
+def test_sub_tutorials_exist():
+    assert len(_tutorial_docs()) >= 6
