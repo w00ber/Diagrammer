@@ -472,15 +472,7 @@ class HelpWindow(QWidget):
         except ImportError:
             html = self._basic_md_to_html(md_text)
 
-        # Cap image width so high-res screenshots fit the window. Qt's text
-        # engine preserves aspect ratio when only width is set. We skip imgs
-        # that already specify a width.
-        import re
-        html = re.sub(
-            r'<img(?![^>]*\bwidth=)',
-            '<img width="560"',
-            html,
-        )
+        html = self._size_images(html, help_path.parent)
 
         # Add some basic styling. The help window is rendered as a
         # "paper" document with an explicit white background and black
@@ -521,6 +513,40 @@ class HelpWindow(QWidget):
             styled = styled.replace("</body>", f"{shortcuts_html}</body>")
 
         self._browser.setHtml(styled)
+
+    #: Widest an image is shown, in px. Wider ones are scaled down to fit.
+    IMAGE_MAX_WIDTH = 560
+
+    @classmethod
+    def _size_images(cls, html: str, base: Path) -> str:
+        """Give each ``<img>`` without a width an explicit width and height.
+
+        Images wider than :attr:`IMAGE_MAX_WIDTH` are scaled down to it. Both
+        dimensions are written: given a width alone, Qt draws the image
+        scaled but still reserves its full original height, which leaves a
+        tall blank gap under every large figure.
+        """
+        from PySide6.QtGui import QImageReader
+
+        def _sub(m: re.Match) -> str:
+            tag = m.group(0)
+            if re.search(r"\bwidth=", tag):
+                return tag
+            src = re.search(r'\bsrc="([^"]+)"', tag)
+            size = (QImageReader(str(base / src.group(1))).size()
+                    if src and "://" not in src.group(1) else None)
+            if size is None or not size.isValid() or size.width() <= 0:
+                return tag.replace("<img", f'<img width="{cls.IMAGE_MAX_WIDTH}"', 1)
+            w = min(size.width(), cls.IMAGE_MAX_WIDTH)
+            h = round(size.height() * w / size.width())
+            return tag.replace("<img", f'<img width="{w}" height="{h}"', 1)
+
+        html = re.sub(r"<img\b[^>]*>", _sub, html)
+        # The body's line-height (1.5) applies to a line holding only an
+        # image too, so a 400 px figure would sit on a 600 px line. A
+        # paragraph that is just an image gets single spacing.
+        return re.sub(r"<p>(\s*<img\b[^>]*>\s*)</p>",
+                      r'<p style="line-height:100%;">\1</p>', html)
 
     @staticmethod
     def _generate_shortcuts_html() -> str:
