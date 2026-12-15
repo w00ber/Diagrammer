@@ -173,8 +173,9 @@ Start short, as above, and add detail only where the result is wrong:
 - **Point at specific problems**, for example "C2 should be to the right of
   L1" or "one ground under the bottom rail", rather than saying "tidy it up".
   Claude checks its work by rendering the diagram and looking at it.
-- **Name the library** (`PAPER_2pt`, `SLIDES_3pt`, `CRYO_WIRING_6pt`) if you
-  want a different one from the one Claude picked. It sets the line weight of
+- **Name the library or presentation** (`PAPER_2pt` for Circuits · Paper,
+  `SLIDES_3pt` for Slides, `CRYO_WIRING_6pt` for Lab, the 6 pt fridge and lab
+  wiring) if you want a different one from the one Claude picked. It sets the line weight of
   the whole diagram. The server's instructions list the libraries from the
   mode manifests ([modes.md](modes.md)), so a library added there is offered
   to Claude without a code change.

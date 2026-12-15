@@ -1,10 +1,17 @@
 # Circuits: schematics in the superconducting / microwave style.
 #
-# The two presentations are hand-tuned twin libraries, not one library
-# rescaled: each SVG is its own design, and a part in PAPER_2pt and its twin
-# in SLIDES_3pt share port names and positions so Convert to Library can
-# swap one for the other. A mode with two or more presentations is a twin
+# Paper and Slides are hand-tuned twin libraries, not one library rescaled:
+# each SVG is its own design, and a part in PAPER_2pt and its twin in
+# SLIDES_3pt share port names and positions so Convert to Library can swap
+# one for the other. A mode with two or more twin presentations is a twin
 # set; svglint --twins checks it.
+#
+# Lab is the third presentation: large-format dilution-fridge and lab
+# wiring at 6 pt (CRYO_WIRING_6pt). Its parts are its own, drawn for the
+# fridge, so it is not a twin of Paper or Slides (twin: false): switching a
+# diagram to or from Lab changes the libraries offered and converts
+# nothing. New fridge and lab-wiring libraries are designed at 6 pt and
+# join this presentation.
 #
 # Field reference: docs/modes.md. The app reads the library profiles, twin
 # sets and label defaults (phase 0) and the wire styles (phase 2) below.
@@ -66,3 +73,15 @@ presentations:
       size: 14
       font: null
       port_sizes: [26, 18]
+  lab:
+    name: Lab
+    purpose: fridge and lab wiring
+    twin: false
+    libraries:
+      CRYO_WIRING_6pt:
+        display_name: Lab (6 pt)
+        grid: 20
+        lead_width: 6
+        corner_radius: 1.9
+        linecap: butt
+        linejoin: round
