@@ -19,10 +19,11 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing**, **HVAC** or
-**House electrical** — and, where the mode has more than one, a
-**presentation**: where it will be shown, such as **Paper** (2 pt lines) or
-**Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
+**Circuits**, **Vacuum**, **Plumbing**, **HVAC** or **House electrical** —
+and, where the mode has more than one, a **presentation**: where it will be
+shown, such as **Paper** (2 pt lines) or **Slides** (3 pt lines). Circuits
+has a third, **Lab (6 pt)**, for large-format dilution-fridge and lab wiring
+diagrams. The diagram remembers both in its `.dgm` file.
 
 - **The library panel offers the diagram's own library first**, then the
   shared ones (flair, flowchart), then any folders of your own. Libraries of
@@ -32,6 +33,9 @@ Every diagram is drawn in a **mode** — what you are drawing, such as
   another mode, or another presentation of the same mode. Changing the
   presentation also swaps every part that has a twin (Paper ⇄ Slides), the
   same as **Routing → Convert Diagram to Library**. Either is one undo step.
+  Circuits' **Lab (6 pt)** has parts of its own rather than twins, so moving
+  a diagram to or from Lab changes the libraries offered and converts
+  nothing.
 - **Borrowing parts from another mode**: a diagram may mix modes freely. Under
   **Other libraries** in the same menu, tick the libraries you want to show,
   or **Show All Other Libraries**. They are listed below the diagram's own,
@@ -496,8 +500,8 @@ part's lead, so in this mode:
   lead on that one placed part (see *Lead overrides*); **Use 2 pt** /
   **Use 3 pt** for the wire, which marks it as set on purpose; or
   **Ignore**. The choice that matches the diagram's presentation comes
-  first, in bold (in Open, or a mode without twins, the library most of the
-  diagram uses).
+  first, in bold (in Open, Circuits' Lab, or a mode without twins, the
+  library most of the diagram uses).
 - **Setting a wire's width or color by hand** in the Properties panel shows a
   note under the fields when it no longer matches its leads. Keeping it marks
   the wire as set on purpose, so it is not flagged; **Match Leads** puts it
@@ -614,7 +618,7 @@ Select a wire to edit in the Properties panel: style, line pattern, width, color
 
 Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, **Long dash**, **Dash-dot** and **Dotted**. Pick one under **Style** in the Properties panel (for one wire or a whole selection; one undo step), or right-click a wire and choose **Wire Style**. The settings in the outlined box under **Style** (line pattern, width, corner radius, colour, routing) belong to the style. **Line → Custom…** takes your own dash and gap lengths in wire widths (`4, 1`; `0` draws round dots).
 
-- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair/flowchart part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
+- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Vacuum part offers Vacuum's. A wire from a junction or a flair/flowchart part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
 - **New wires** get the mode's default style, which is solid and takes its leads' width and colour, the same as before styles existed.
 - **Dashes** are drawn with round caps, and pattern lengths are measured in wire widths, so a dash reads the same on a 2 pt and a 3 pt wire.
 - **Changing a setting by hand** marks the style modified: it shows as **Dashed\***, with *\* Style modified. Not saved.* under the settings. Pick the style again to drop your changes.

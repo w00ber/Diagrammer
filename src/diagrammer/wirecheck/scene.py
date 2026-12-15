@@ -562,7 +562,8 @@ def hidden_after_convert(categories, hidden: set[str],
     the other weight libraries was showing, the target is left as the user
     set it, unless it too was wholly hidden, in which case all of it shows.
     Every category outside the weight libraries (FLAIR, CRYO_WIRING_6pt,
-    flowchart, custom paths) keeps its state.
+    which is Circuits' Lab and has no twins, flowchart, custom paths)
+    keeps its state.
     """
     if library_name not in WEIGHT_LIBRARIES:
         raise ValueError(f"not a weight library: {library_name!r}")
