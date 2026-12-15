@@ -75,7 +75,7 @@ PORT_SIZES: dict[str, tuple[float, float]] = {
     lib: s.port_sizes for lib, s in _LABELS.items() if s.port_sizes}
 
 #: Size of the "G" on an "amp" placement: the letter fills the triangle as
-#: the baked-in G of AMPG1a did. Same in both twins (same geometry).
+#: the baked-in G of the retired AMPG1a did. Same in both twins (same geometry).
 AMP_SIZE = 32.0
 
 #: (file-name pattern, name default, value default or None for no value slot
@@ -108,7 +108,6 @@ TABLE: list[tuple] = [
     # µwave
     (r"^AMPG_(HEMT|TWPA)", "", "G = 20 dB"),  # lettering is baked in
     (r"^AMPG1$", "G", "20 dB", "amp"),       # the G is a label, not lettering
-    (r"^AMP", "AMP", "G = 20 dB"),
     (r"^JPA", "", None),                    # lettering is baked in
     (r"^90degHYBRID", "90° hybrid", None),
     (r"^ATTENUATOR", "ATT", "−20 dB"),

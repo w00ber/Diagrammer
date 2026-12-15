@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 120 100">
   <!-- Amplifier with its "G" as a label (labels layer), so the letter stays
-       readable under rotation/flip. Replaces the baked-in G of AMPG1a and the
-       separate vertical AMPGrot1a. Slots from tools/gen_labels.py. -->
+       readable under rotation/flip. With the label off it is the plain
+       amplifier. Replaced AMP1a, AMPG1a (baked-in G) and the vertical
+       AMPGrot1a; old diagrams are rebound by io/retired_parts.py.
+       Slots from tools/gen_labels.py. -->
   <defs>
     <style>
       .st0 {

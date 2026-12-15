@@ -438,7 +438,9 @@ class DiagramSerializer:
         embedded_fallback_keys: list[str] = []
         # instance id -> {saved port name: current port name}
         port_aliases: dict[str, dict[str, str]] = {}
+        from diagrammer.io.retired_parts import migrate_component
         for cd in data.get("components", []):
+            cd = migrate_component(cd, library)
             comp_def = library.get(cd["def_key"]) if library else None
             if comp_def is None and "embedded_svg" in cd:
                 try:
