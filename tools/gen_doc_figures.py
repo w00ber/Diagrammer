@@ -81,7 +81,12 @@ def isolate_home() -> Path:
 # Diagram figures
 # ---------------------------------------------------------------------------
 
-GS_STAGES = ("parts", "rotated", "wired", "labeled")
+GS_STAGES = ("parts", "stretched", "rotated", "wired", "labeled")
+
+#: The coax lead-in: the cut-end coax, so the line reads as continuing off
+#: the figure, and how far step 2 stretches it.
+GS_COAX = "SLIDES_3pt/circuits/µwave/coax and twp/COAX1_MED_LCUT"
+GS_COAX_STRETCH = 80.0
 
 
 def build_lcr_coupled(stage: str = "wired"):
@@ -89,7 +94,7 @@ def build_lcr_coupled(stage: str = "wired"):
     coupling capacitor, grounded at the bottom.
 
     *stage* is how far the tutorial has got: ``parts`` (placed, nothing
-    wired), ``rotated`` (the coupling capacitor copied and turned on its
+    wired), ``stretched`` (the coax lengthened), ``rotated`` (the coupling capacitor copied and turned on its
     side), ``wired`` and ``labeled``. Every stage puts each part in the same
     place, so the step figures line up. Returns the Diagram.
     """
@@ -110,8 +115,8 @@ def build_lcr_coupled(stage: str = "wired"):
     if at >= GS_STAGES.index("rotated"):
         d.add(f"{lib}/LCR/CAP1", (140, -40), anchor="bottom", rotation=270,
               id="Cc")
-    d.add(f"{lib}/µwave/coax and twp/COAX1_MED", (0, -40), anchor="right",
-          id="coax")
+    stretch = GS_COAX_STRETCH if at >= GS_STAGES.index("stretched") else None
+    d.add(GS_COAX, (0, -40), anchor="right", stretch=stretch, id="coax")
     if at < GS_STAGES.index("wired"):
         return d
     # A top and a bottom rail: a node over and under each branch, joined
@@ -162,6 +167,12 @@ def _write_diagram(d, out: Path, name: str, dpi: int = 144,
 def fig_gs_parts(out: Path) -> None:
     """Getting Started step 2: the parts placed, nothing wired."""
     _write_diagram(build_lcr_coupled("parts"), out, "gs-parts")
+
+
+@figure("gs-stretched", "diagram")
+def fig_gs_stretched(out: Path) -> None:
+    """Getting Started step 2: the coax stretched to length."""
+    _write_diagram(build_lcr_coupled("stretched"), out, "gs-stretched")
 
 
 @figure("gs-rotated", "diagram")
@@ -222,6 +233,44 @@ def fig_main_window(out: Path) -> None:
             _settle(app)
             out.mkdir(parents=True, exist_ok=True)
             win.grab().save(str(out / "main-window.png"))
+        finally:
+            win.close()
+            win.deleteLater()
+            _settle(app)
+
+
+@figure("gs-stretch-handles", "ui")
+def fig_gs_stretch_handles(out: Path) -> None:
+    """The coax selected on the canvas, showing its stretch handles."""
+    from PySide6.QtCore import QRectF, Qt
+    with tempfile.TemporaryDirectory() as tmp:
+        build_lcr_coupled("stretched").save(Path(tmp) / "lcr.dgm")
+        app, win = _main_window()
+        try:
+            win._open_file(str(Path(tmp) / "lcr.dgm"))
+            _settle(app)
+            coax = next(it for it in win._scene.items()
+                        if getattr(getattr(it, "component_def", None), "name",
+                                   "") == Path(GS_COAX).name)
+            coax.setSelected(True)
+            _settle(app)
+            # Render the scene around the coax ourselves: the selection
+            # outline and the stretch handles are scene items, so they are
+            # drawn, and the result does not depend on the window's layout.
+            from PySide6.QtGui import QImage, QPainter, QColor
+            r = coax.sceneBoundingRect()
+            src = QRectF(r.left() - 40, r.top() - 25, r.width() + 80,
+                         r.height() + 50)
+            scale = 3.0
+            img = QImage(int(src.width() * scale), int(src.height() * scale),
+                         QImage.Format.Format_ARGB32)
+            img.fill(QColor("white"))
+            p = QPainter(img)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            win._scene.render(p, QRectF(img.rect()), src)
+            p.end()
+            out.mkdir(parents=True, exist_ok=True)
+            img.save(str(out / "gs-stretch-handles.png"))
         finally:
             win.close()
             win.deleteLater()

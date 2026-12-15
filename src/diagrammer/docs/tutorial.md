@@ -42,8 +42,9 @@ opens a copy, if you would rather look than build.
 
 Open *SLIDES 3pt ▸ circuits ▸ LCR* in the library and drag `IND1`, `CAP1` and
 `RES1` onto the canvas in a row, about five grid squares apart. Then drag
-`GND3` from *circuits ▸ gnds* below them, and `COAX1_MED` from
-*circuits ▸ µwave ▸ coax and twp* off to the upper left.
+`GND3` from *circuits ▸ gnds* below them, and `COAX1_MED_LCUT` from
+*circuits ▸ µwave ▸ coax and twp* off to the upper left. That is the coax
+with a cut left end, which reads as a line coming in from off the page.
 
 ![The parts placed](figures/gs-parts.png)
 
@@ -56,7 +57,20 @@ Parts snap to the grid as you drag. The port nearest to where you grabbed a
 part is the point that snaps, so grab a part by the end of a lead to put
 that lead exactly on a grid line.
 
-Getting around:
+### Stretch the coax
+
+Some parts stretch, coax among them. Click the coax to
+select it, and an orange diamond appears at each end.
+
+![The coax selected, with its stretch handles](figures/gs-stretch-handles.png)
+
+Drag the diamond on the cut end to the left to make the line longer. The
+connector end stays where it is, so anything wired to it stays wired. The
+length snaps to the grid like everything else.
+
+![The coax stretched](figures/gs-stretched.png)
+
+### Getting around
 
 | Do this | Key |
 |---------|-----|
@@ -161,6 +175,7 @@ scale.
 | <kbd data-key="view.fit_all">A</kbd> | Fit the diagram in the view |
 | <kbd data-key="view.zoom_window">Z</kbd> | Zoom to a rectangle |
 | <kbd data-key="view.toggle_grid">G</kbd> | Grid on / off |
+| Drag an orange diamond | Stretch a part |
 | Alt-drag (Option-drag) | Copy what you drag |
 | <kbd data-key="edit.rotate_ccw">Space</kbd> | Rotate 90° |
 | <kbd data-key="edit.fine_ccw">R</kbd> | Rotate 15° |
