@@ -168,7 +168,7 @@ class MenuMixin:
 
         edit_menu.addSeparator()
 
-        # -- Rotation (90°, center) --
+        # -- Rotation (90°, hovered port or center) --
         rotate_ccw_act = QAction("Rotate CCW (&90\u00b0)", self)
         self._register_shortcut(rotate_ccw_act, "edit.rotate_ccw")
         rotate_ccw_act.triggered.connect(lambda: self._rotate_selected(-90))
@@ -179,7 +179,7 @@ class MenuMixin:
         rotate_cw_act.triggered.connect(lambda: self._rotate_selected(90))
         edit_menu.addAction(rotate_cw_act)
 
-        # -- Fine rotation (15°, around first port) --
+        # -- Fine rotation (15°, hovered port or center) --
         fine_cw_act = QAction("Fine Rotate C&W (15\u00b0)", self)
         self._register_shortcut(fine_cw_act, "edit.fine_cw")
         fine_cw_act.triggered.connect(lambda: self._fine_rotate_selected(15))

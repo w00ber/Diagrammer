@@ -156,6 +156,9 @@ class PortItem(QGraphicsEllipseItem):
         if not self._is_target_highlighted and not self._is_alignment_selected:
             self.setBrush(self._hover_brush)
         self.setCursor(Qt.CursorShape.CrossCursor)
+        scene = self.scene()
+        if hasattr(scene, "note_port_hover"):
+            scene.note_port_hover(self, True)
         super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event) -> None:
@@ -164,4 +167,7 @@ class PortItem(QGraphicsEllipseItem):
         # Unset rather than set an arrow: a port that keeps an arrow cursor
         # forces the arrow over itself even while Wiring.
         self.unsetCursor()
+        scene = self.scene()
+        if hasattr(scene, "note_port_hover"):
+            scene.note_port_hover(self, False)
         super().hoverLeaveEvent(event)

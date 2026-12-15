@@ -104,6 +104,10 @@ it between the coax and the LCR.
 | Undo / redo | <kbd data-key="edit.undo">Ctrl+Z</kbd> / <kbd data-key="edit.redo">Ctrl+Y</kbd> |
 | Delete | <kbd data-key="edit.delete">Del</kbd> or Backspace |
 
+A part turns about its centre. To turn it about one of its ports instead,
+hover over that port until its dot turns orange and press the key: the port
+stays put, and so does any wire attached to it.
+
 To select several parts, Shift-click them or drag a box around them. They
 then move, rotate and flip together.
 
