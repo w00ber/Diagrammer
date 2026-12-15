@@ -773,7 +773,8 @@ def restore_wire_pattern(conn, cd: dict) -> None:
         conn.dash = dash
     key = cd.get("wire_style")
     if isinstance(key, str) and key:
-        conn.wire_style = key
+        from diagrammer.modes.wire_styles import canonical_key
+        conn.wire_style = canonical_key(key)
 
 
 def _deliberate_by_preset(scene, conn) -> bool:

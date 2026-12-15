@@ -57,7 +57,7 @@ def _hvac_widths(pipe, duct):
 LEGACY_PROFILES = {
     "PAPER_2pt": _profile("PAPER_2pt", "Paper (2 pt)", 2.0, 4.0),
     "SLIDES_3pt": _profile("SLIDES_3pt", "Slides (3 pt)", 3.0, 4.0),
-    "CRYO_WIRING_6pt": _profile("CRYO_WIRING_6pt", "Cryo Wiring (6 pt)", 6.0, 1.9),
+    "CRYO_WIRING_6pt": _profile("CRYO_WIRING_6pt", "Lab (6 pt)", 6.0, 1.9),
     # phase 4: the vacuum mode
     "JOETEK_2pt": _profile("JOETEK_2pt", "JOETEK Paper (2 pt)", 2.0, None,
                            "miter", VACUUM_KINDS),
@@ -89,15 +89,22 @@ LEGACY_PROFILES = {
 
 def test_shipped_modes():
     got = {m.id: m for m in modes.builtin_modes()}
-    assert list(got) == ["circuits", "cryo_wiring", "vacuum", "plumbing",
+    assert list(got) == ["circuits", "vacuum", "plumbing",
                          "hvac", "electrical", "flowchart", "flair", "open"]
     assert got["electrical"].is_twin_set
     assert got["hvac"].is_twin_set
     assert got["vacuum"].is_twin_set
     assert got["plumbing"].is_twin_set
-    assert [p.id for p in got["circuits"].presentations] == ["paper", "slides"]
+    assert [p.id for p in got["circuits"].presentations] == [
+        "paper", "slides", "lab"]
     assert got["circuits"].is_twin_set
-    assert not got["cryo_wiring"].is_twin_set
+    # Lab (6 pt) is a presentation of Circuits, but not a twin of the others.
+    lab = got["circuits"].presentations[2]
+    assert lab.name == "Lab" and not lab.twin
+    assert [lib.name for lib in lab.libraries] == ["CRYO_WIRING_6pt"]
+    assert lab.libraries[0].display_name == "Lab (6 pt)"
+    assert [p.id for p in got["circuits"].twin_presentations] == [
+        "paper", "slides"]
     assert got["flair"].shared and not got["flowchart"].shared
     assert got["flowchart"].is_twin_set
     assert not got["circuits"].shared
@@ -239,7 +246,7 @@ def test_user_overlay_replaces_by_id_and_skips_broken(tmp_path, caplog):
     (tmp_path / "circuits.yaml").write_text(_USER_CIRCUITS, encoding="utf-8")
     (tmp_path / "broken.yaml").write_text("id: [\n", encoding="utf-8")
     got = modes.load_modes(tmp_path)
-    assert [m.id for m in got][:2] == ["circuits", "cryo_wiring"]
+    assert [m.id for m in got][:2] == ["circuits", "vacuum"]
     circuits = got[0]
     assert circuits.origin == "user" and circuits.name == "My circuits"
     assert modes.twin_libraries(got) == {"MY_PAPER": 1.5, "MY_SLIDES": 2.5,
@@ -290,7 +297,7 @@ def test_mcp_instructions_list_libraries_from_manifests():
     from diagrammer import mcp_server
     guide = mcp_server._library_guide()
     assert ("Pick ONE per diagram: Circuits: PAPER_2pt (papers), SLIDES_3pt "
-            "(talks); Cryo wiring: CRYO_WIRING_6pt (fridge wiring); Vacuum: "
+            "(talks), CRYO_WIRING_6pt (fridge and lab wiring); Vacuum: "
             "JOETEK_2pt (papers), JOETEK_3pt (talks); Plumbing: PLUMBING_2pt "
             "(papers), PLUMBING_3pt (talks); HVAC: HVAC_2pt (papers), HVAC_3pt "
             "(talks); House electrical: ELECTRICAL_2pt "

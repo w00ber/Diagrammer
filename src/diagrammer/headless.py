@@ -678,9 +678,12 @@ class Diagram:
         are not converted: choose them from the presentation's library."""
         from diagrammer.modes.profile import (
             DocumentProfile,
+            canonical_mode,
             default_presentation,
             find_mode,
         )
+        mode, renamed = canonical_mode(mode, presentation or "")
+        presentation = renamed or presentation
         m = find_mode(mode)
         if m is None or m.shared:
             ids = [x["id"] for x in self.modes() if not x.get("shared")]

@@ -1,8 +1,8 @@
 # Drawing modes: the manifest
 
-A **mode** is a drawing domain: Circuits, Cryo wiring, Vacuum, Plumbing,
-HVAC, House electrical, and later others. A mode has one or more **presentations** (Circuits has
-Paper and Slides), and each presentation lists the component libraries drawn
+A **mode** is a drawing domain: Circuits, Vacuum, Plumbing, HVAC, House
+electrical, and later others. A mode has one or more **presentations**
+(Circuits has Paper, Slides and Lab), and each presentation lists the component libraries drawn
 for it, with each library's house conventions. One YAML file per mode is the
 single place those facts live.
 
@@ -21,7 +21,7 @@ then **HVAC**, with the HVAC library.
 
 | Location | Who | Notes |
 | -------- | --- | ----- |
-| `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `cryo_wiring`, `vacuum`, `plumbing`, `hvac`, `electrical`, `flair`, `flowchart`, `open` |
+| `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `vacuum`, `plumbing`, `hvac`, `electrical`, `flair`, `flowchart`, `open` |
 | `~/.diagrammer/modes/*.yaml` | the user | Same `id` as a shipped one replaces it whole; a broken file is logged and skipped |
 
 The loader is `diagrammer.modes` (no Qt, and it falls back to a small built-in
@@ -40,7 +40,7 @@ the pre-commit hook). Two entry points:
 | Was hardcoded in | Now | Manifest field |
 | ---------------- | --- | -------------- |
 | `svglint/profiles.py` `BUILTIN_PROFILES` | `modes.library_profiles()` | each library's `grid`, `lead_width`, `corner_radius`, `linecap`, `linejoin`, `display_name` |
-| `svglint/twins.py` `TWIN_LIBRARIES`, `wirecheck/scene.py` `WEIGHT_LIBRARIES` | `modes.twin_libraries()` | a mode with two or more presentations is a twin set |
+| `svglint/twins.py` `TWIN_LIBRARIES`, `wirecheck/scene.py` `WEIGHT_LIBRARIES` | `modes.twin_libraries()` | a mode with two or more twin presentations (not `twin: false`) is a twin set |
 | `tools/gen_labels.py` `LABEL_SIZE`, `LABEL_FONT`, `PORT_SIZES`, `LIBRARIES` | `modes.label_defaults()` | a presentation's `labels` |
 | `mcp_server.py` instructions ("Pick ONE per diagram: …") | `_library_guide()` | every library, its presentation's `purpose`, and `shared` |
 
@@ -85,8 +85,8 @@ presentation too when the document is in the library's mode.
 
 **Wiring checks** (`wirecheck.scene.diagram_library`) take the weight from the
 profile's presentation when it is a twin library, instead of the majority
-of the parts. Open, or a mode without twins (Cryo wiring), falls back to the
-majority guess.
+of the parts. Open, or a presentation without twins (Circuits' Lab), falls
+back to the majority guess.
 
 **Files without a profile** (saved before 2.6, or by the headless API with no
 mode set) get one inferred on load (`infer_profile`): the library holding the
@@ -129,9 +129,9 @@ document: the wires carry their concrete look, which is all a file needs.
 **Which set a wire offers**: the mode of the part it starts on. A junction,
 a shared part (flair) or a folder no manifest declares defers to
 the far end, then to the document's mode. A mode that declares no
-`wire_styles` (Cryo wiring today) offers the Open mode's set under its own
-id (`cryo_wiring/dashed`). Documents mix modes freely, so a wire keeps its
-key when it runs into another mode's part.
+`wire_styles` offers the Open mode's set under its own id (`<mode>/dashed`).
+Documents mix modes freely, so a wire keeps its key when it runs into
+another mode's part.
 
 **Unset means "as without a style"**: the width and colour the leads agree
 on (else the app defaults), the default corner radius, the wire's own
@@ -468,6 +468,10 @@ presentations:
         width: 4
   slides:
     ...
+  lab:
+    name: Lab
+    twin: false         # its library has parts of its own, not twins of the
+    libraries: ...      # others: left out of the twin set and never converted
 
 wire_styles:            # optional (phase 2); none: the Open mode's set
   solid:                # style id: no '/'; the key is circuits/solid
@@ -499,16 +503,28 @@ manifest parses the same both ways.
 
 ## Twins
 
-A mode with two or more presentations is a twin set. Each presentation's
-first library joins the set, and parts are matched across it by relative
+A mode with two or more twin presentations is a twin set. Each twin
+presentation's first library joins the set, and parts are matched across it by relative
 path, else by a unique file name, and must agree on port names, positions and
 label slots (see the component spec). Twins are **hand-tuned redraws**, not
 rescales: each SVG is its own design, and a cheap second presentation for a
 new mode is generated as real files by a `tools/gen_*.py` script, never
 scaled at render time.
 
-Cryo wiring is a mode of its own with one presentation, so it has no twins.
+A presentation marked `twin: false` stays out of its mode's set. Circuits'
+**Lab (6 pt)** is one: `CRYO_WIRING_6pt`, large-format dilution-fridge and
+lab wiring, whose parts are drawn for the fridge and share none with Paper
+or Slides. Changing a diagram to or from Lab changes the libraries offered
+and converts nothing; the twin check and Convert to Library leave it out,
+and the wiring checks fall back to the majority guess. New fridge and
+lab-wiring libraries are designed at 6 pt and join this presentation.
 Each twin-set mode is its own set: parts are never paired across modes.
+
+**Folded modes.** Cryo wiring used to be a mode of its own (`cryo_wiring`).
+It is now Circuits · Lab: a `.dgm` or setting that names `cryo_wiring` is
+read as `circuits` / `lab`, and a wire key `cryo_wiring/<style>` as
+`circuits/<style>` (`modes.profile.RENAMED_MODES`, which also takes
+`new_diagram(mode="cryo_wiring")` from the MCP server).
 
 ## Adding a library or a mode
 

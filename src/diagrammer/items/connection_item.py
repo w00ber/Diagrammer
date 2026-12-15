@@ -286,6 +286,10 @@ class ConnectionItem(QGraphicsPathItem):
 
         # Multi-waypoint selection (Shift+click to toggle) ----------------
         self._selected_waypoints: set[int] = set()
+        # Direct Select (canvas/segment_select.py): selected segments as
+        # (start, end) spans, and the segment under the cursor.
+        self._selected_segment_spans: list[tuple[QPointF, QPointF]] = []
+        self._direct_hover_span: tuple[QPointF, QPointF] | None = None
 
         # Hover state ------------------------------------------------------
         self._hovered: bool = False
@@ -1443,6 +1447,26 @@ class ConnectionItem(QGraphicsPathItem):
             painter.setPen(seg_pen)
             painter.drawLine(*self.segment_endpoints(self._hover_segment))
 
+        # Direct Select: hovered and selected segments, beneath the wire.
+        # Only on screen: an export renders with no widget, and the
+        # direct selection is not part of the scene's selection that
+        # exports clear.
+        on_screen = widget is not None
+        if on_screen and self._direct_hover_span is not None:
+            hover_pen = QPen(QColor(SEGMENT_HOVER_COLOR),
+                             self._line_width + SELECTION_HALO_EXTRA)
+            hover_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(hover_pen)
+            painter.drawLine(*self._direct_hover_span)
+        direct = self._direct_selected_lines() if on_screen else []
+        if direct:
+            seg_pen = QPen(QColor(SELECTION_COLOR),
+                           self._line_width + SELECTION_HALO_EXTRA)
+            seg_pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            painter.setPen(seg_pen)
+            for a, b in direct:
+                painter.drawLine(a, b)
+
         # The wire itself, always in its own colour — selection never
         # hides it.
         painter.setPen(self.wire_pen())
@@ -1474,6 +1498,16 @@ class ConnectionItem(QGraphicsPathItem):
                 painter.setPen(QPen(VERTEX_HANDLE_COLOR, 1.5))
                 painter.setBrush(QColor(255, 255, 255))
                 painter.drawEllipse(c, r, r)
+
+        # Direct Select: hollow anchors at each selected segment's ends.
+        if direct:
+            r = VERTEX_HANDLE_SIZE / 2
+            painter.setPen(QPen(QColor(SELECTION_COLOR), 1.5))
+            painter.setBrush(QColor(255, 255, 255))
+            for a, b in direct:
+                for p in (a, b):
+                    painter.drawRect(QRectF(p.x() - r, p.y() - r,
+                                            VERTEX_HANDLE_SIZE, VERTEX_HANDLE_SIZE))
 
         # Draw waypoint handles when selected
         if self.isSelected():
@@ -1607,6 +1641,15 @@ class ConnectionItem(QGraphicsPathItem):
             if point_distance(scene_pos, w) < tolerance:
                 return i
         return None
+
+    def _direct_selected_lines(self) -> list[tuple[QPointF, QPointF]]:
+        """Segments of the current route that are direct-selected."""
+        if not self._selected_segment_spans:
+            return []
+        from diagrammer.canvas.segment_select import indices_on_spans
+        idxs = indices_on_spans(self._expanded, self._selected_segment_spans,
+                                self._closed)
+        return [self.segment_endpoints(i) for i in sorted(idxs)]
 
     def segment_count(self, points: list[QPointF] | None = None) -> int:
         """How many drawn segments the route has.

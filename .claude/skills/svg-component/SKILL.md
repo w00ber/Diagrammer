@@ -38,7 +38,7 @@ ships once per library so a figure reads correctly at its final size:
 | ------- | ----- |
 | `PAPER_2pt` | 2 px |
 | `SLIDES_3pt` | 3 px |
-| `CRYO_WIRING_6pt` | 6 px |
+| `CRYO_WIRING_6pt` | 6 px (Circuits · Lab) |
 | `JOETEK_2pt` | 2 px (body outline 1.5) |
 | `JOETEK_3pt` | 3 px (body outline 2) |
 | `PLUMBING_2pt` | 2 px (body outline 1.5) |
@@ -49,7 +49,7 @@ ships once per library so a figure reads correctly at its final size:
 | `ELECTRICAL_3pt` | 3 px (body outline 2) |
 
 The table mirrors the **mode manifests**, `src/diagrammer/modes/*.yaml`, which
-are the source of truth: each mode (Circuits, Cryo wiring, Flair, Flowchart)
+are the source of truth: each mode (Circuits, Vacuum, Flair, Flowchart, ...)
 lists its presentations and their libraries with `lead_width`, `grid`,
 `corner_radius` and label defaults, and svglint validates against them. Read
 the manifest for the library you are drawing into rather than trusting this
@@ -120,7 +120,7 @@ sit beside, read its body weight, and match that.
 ### 0. Settle the mode and presentations
 
 Every library belongs to one **presentation** of one **mode** (Circuits ·
-Paper is `PAPER_2pt`, Circuits · Slides is `SLIDES_3pt`, Cryo wiring is
+Paper is `PAPER_2pt`, Circuits · Slides is `SLIDES_3pt`, Circuits · Lab is
 `CRYO_WIRING_6pt`, Flowchart · Paper is `FLOWCHART_2pt`), or is **shared**
 (flair, offered in every mode).
 A document records its mode and presentation, and the app's library panel
@@ -132,9 +132,15 @@ panel of the diagrams that need it.
 Before drawing, ask (or state, when it is obvious) which mode the part belongs
 to and which of that mode's presentations it should exist in. A mode with two
 or more presentations is a twin set, so the answer is usually "all of them":
-a new Circuits part ships in both `PAPER_2pt` and `SLIDES_3pt`. A part useful
-in several modes (a coax line in Circuits and Cryo wiring) goes in each, at
-each library's weight. A new library needs a manifest entry in
+a new Circuits part ships in both `PAPER_2pt` and `SLIDES_3pt`. Circuits'
+third presentation, **Lab (6 pt)** (`CRYO_WIRING_6pt`), is marked `twin:
+false`: its parts are drawn for dilution-fridge and lab wiring diagrams, not
+as twins of Paper and Slides, so a part goes there when it is useful on a
+fridge diagram (a coax line, an attenuator, a circulator), redrawn at 6 px,
+with no obligation to match Paper's ports. Any new fridge or lab-wiring
+library is designed at 6 px and declared under Circuits' `lab`
+presentation, not as a mode of its own. A part useful in several modes
+goes in each, at each library's weight. A new library needs a manifest entry in
 `src/diagrammer/modes/` (see `docs/modes.md`), or it shows up in every mode as
 one of the user's own folders and validates with no lead-weight check.
 

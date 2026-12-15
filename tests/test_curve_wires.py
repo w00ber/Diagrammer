@@ -238,3 +238,14 @@ class TestStyles:
         assert st.to_data()["heads"] == "end"
         with pytest.raises(ManifestError):
             _wire_style("bad", {"heads": "sideways"}, "t")
+
+
+
+def test_direct_select_passes_over_curves(d):
+    """Direct Select edits drawn runs; a curve's samples are not runs."""
+    from diagrammer.canvas.view import DiagramView
+    conn, _a, _b = _curve_between_caps(d)
+    view = DiagramView(d.scene)
+    assert conn not in view._direct_wires()
+    conn.routing_mode = "ortho"
+    assert conn in view._direct_wires()

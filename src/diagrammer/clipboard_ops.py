@@ -22,6 +22,11 @@ class ClipboardMixin:
     # ---------------------------------------------------------- delete
 
     def _delete_selected(self) -> None:
+        if getattr(self._view, "direct_select", False):
+            # The Direct Select tool deletes segments, never whole items.
+            from diagrammer.canvas.segment_select import delete_selected_segments
+            delete_selected_segments(self._scene)
+            return
         selected = self._scene.selectedItems()
         if selected:
             # Cascades to attached wires and stranded junctions so no

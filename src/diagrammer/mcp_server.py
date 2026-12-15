@@ -305,8 +305,8 @@ async def new_diagram(mode: str | None = None,
 @mcp.tool()
 @_quiet
 async def list_modes() -> str:
-    """The drawing modes (Circuits, Cryo wiring, ...), each with its
-    presentations (Paper, Slides) and their libraries and lead widths, and
+    """The drawing modes (Circuits, Vacuum, ...), each with its
+    presentations (Paper, Slides, and Circuits' Lab for 6 pt fridge wiring) and their libraries and lead widths, and
     the shared libraries (flair) that go with any of them. A mode
     may list port_kinds: what attaches at its parts' ports, the wire style
     a wire from one starts with, and the other kinds it mates with."""

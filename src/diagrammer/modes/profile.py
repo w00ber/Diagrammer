@@ -36,6 +36,21 @@ from diagrammer.modes import Mode, Presentation
 #: The mode that hides nothing: every library is offered, as before modes.
 OPEN_MODE = "open"
 
+#: Modes that were folded into another, as ``{old id: (mode, presentation)}``.
+#: Cryo wiring was a mode of its own until it became Circuits' Lab (6 pt)
+#: presentation; a file or setting that still names it opens as Lab.
+RENAMED_MODES: dict[str, tuple[str, str]] = {
+    "cryo_wiring": ("circuits", "lab"),
+}
+
+
+def canonical_mode(mode: str, presentation: str = "") -> tuple[str, str]:
+    """*mode* and *presentation* with a :data:`RENAMED_MODES` id replaced
+    by what it became; anything else unchanged."""
+    if mode in RENAMED_MODES:
+        return RENAMED_MODES[mode]
+    return mode, presentation
+
 
 @dataclass(frozen=True)
 class DocumentProfile:
@@ -67,7 +82,9 @@ class DocumentProfile:
 
         An unknown mode id is kept as written: the file may come from a
         machine with a user mode this one lacks, and saving it again must
-        not lose that. It behaves as Open here (:func:`resolve`).
+        not lose that. It behaves as Open here (:func:`resolve`). A mode
+        that was folded into another (:data:`RENAMED_MODES`) is read as
+        what it became.
         """
         if not isinstance(data, Mapping):
             return None
@@ -75,6 +92,7 @@ class DocumentProfile:
         if not isinstance(mode, str) or not mode:
             return None
         pres = data.get("presentation", "")
+        mode, pres = canonical_mode(mode, pres if isinstance(pres, str) else "")
         libs = data.get("libraries", ())
         if not isinstance(libs, (list, tuple)):
             libs = ()
@@ -194,14 +212,24 @@ def other_libraries(profile: DocumentProfile | None,
                     modes: Iterable[Mode] | None = None) -> list[str]:
     """Libraries of other modes this document could borrow, in mode order:
     the matching presentation's only (see :func:`_matching_presentation`).
-    Empty for Open, which hides nothing."""
+    Empty for Open, which hides nothing.
+
+    The document's own mode offers its presentations that are not twins of
+    the document's: a Circuits · Paper document may borrow Lab's 6 pt parts
+    (``twin: false``), and a Lab document Paper's and Slides', but Paper
+    never borrows its own twin, Slides."""
     all_modes = _modes(modes)
     own_mode, pres = resolve(profile, all_modes)
     if own_mode is None:
         return []
     out: list[str] = []
     for mode in all_modes:
-        if mode.id == own_mode.id or mode.shared or mode.show_all_libraries:
+        if mode.shared or mode.show_all_libraries:
+            continue
+        if mode.id == own_mode.id:
+            for p in mode.presentations:
+                if p.id != pres.id and not (p.twin and pres.twin):
+                    out.extend(lib.name for lib in p.libraries)
             continue
         for p in _matching_presentation(mode, pres):
             out.extend(lib.name for lib in p.libraries)
@@ -295,8 +323,8 @@ def weight_library(profile: DocumentProfile | None,
                    modes: Iterable[Mode] | None = None) -> str | None:
     """The library of *weight_libraries* (the twin libraries, which the
     wiring checks measure against) this document is drawn in, or None when
-    the profile does not say (Open, or a mode with no twins such as Cryo
-    wiring: the checks then fall back to the majority guess).
+    the profile does not say (Open, or a presentation with no twins such as
+    Circuits' Lab: the checks then fall back to the majority guess).
 
     The profile's own presentation, if it is one; else, for a document of a
     mode without twins, nothing.
@@ -321,7 +349,8 @@ def library_owner(name: str, modes: Iterable[Mode] | None = None
 
 
 __all__ = [
-    "OPEN_MODE", "DocumentProfile", "declared_libraries",
+    "OPEN_MODE", "RENAMED_MODES", "DocumentProfile", "canonical_mode",
+    "declared_libraries",
     "default_presentation", "find_mode", "infer_profile", "is_open", "label",
     "library_owner", "other_libraries", "own_libraries", "panel_libraries",
     "resolve", "selectable_modes", "shared_libraries", "weight_library",

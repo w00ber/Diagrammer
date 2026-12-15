@@ -19,19 +19,25 @@ Diagrammer is a tool for building diagrams using SVG components. Drag components
 ### Modes and presentations
 
 Every diagram is drawn in a **mode** — what you are drawing, such as
-**Circuits**, **Cryo wiring**, **Vacuum**, **Plumbing**, **HVAC**,
-**House electrical** or **Flowchart** — and, where the mode has more than one, a
-**presentation**: where it will be shown, such as **Paper** (2 pt lines) or
-**Slides** (3 pt lines). The diagram remembers both in its `.dgm` file.
+**Circuits**, **Vacuum**, **Plumbing**, **HVAC**, **House electrical** or
+**Flowchart** —
+and, where the mode has more than one, a **presentation**: where it will be
+shown, such as **Paper** (2 pt lines) or **Slides** (3 pt lines). Circuits
+has a third, **Lab (6 pt)**, for large-format dilution-fridge and lab wiring
+diagrams. The diagram remembers both in its `.dgm` file.
 
 - **The library panel offers the diagram's own library first**, then the
   shared one (flair), then any folders of your own. Libraries of
   other modes are hidden, so parts come in at the right weight without you
   having to think about it.
-- **Change it** with the **Mode** button at the top of the library panel. Pick
+- **Change it** with the **Mode** button at the top of the library panel
+  (under *Drawing mode*, showing e.g. *Circuits · Slides*). Pick
   another mode, or another presentation of the same mode. Changing the
   presentation also swaps every part that has a twin (Paper ⇄ Slides), the
   same as **Routing → Convert Diagram to Library**. Either is one undo step.
+  Circuits' **Lab (6 pt)** has parts of its own rather than twins, so moving
+  a diagram to or from Lab changes the libraries offered and converts
+  nothing.
 - **Borrowing parts from another mode**: a diagram may mix modes freely. Under
   **Other libraries** in the same menu, tick the libraries you want to show,
   or **Show All Other Libraries**. They are listed below the diagram's own,
@@ -136,7 +142,7 @@ can add your own in `~/.diagrammer/modes/`.
 | Pan | Middle-click drag, or two-finger scroll on trackpad |
 | Zoom at cursor | Scroll wheel (pinch on trackpad) |
 | Zoom in/out (centered) | <kbd data-key="view.zoom_in">Ctrl++</kbd> / <kbd data-key="view.zoom_out">Ctrl+-</kbd> |
-| Zoom to fit all | <kbd data-key="view.fit_all">A</kbd> or <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
+| Zoom to fit all | <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
 | Zoom to rectangle | <kbd data-key="view.zoom_window">Z</kbd>, then click-drag a rectangle (click to zoom in, Shift+click to zoom out) |
 | Show / hide grid | <kbd data-key="view.toggle_grid">G</kbd> |
 
@@ -375,7 +381,16 @@ For precise port alignment instead of center alignment:
 
 ## Wiring
 
-The cursor changes to a **crosshair** when in wiring mode for clear visual feedback.
+What the mouse does on the canvas is the **tool**: **Select**, **Direct
+Select**, **Wiring** or **Zoom** ("mode" always means the diagram's drawing
+mode above). The **Tool** chip at the top right of the canvas names it. Select
+is drawn quietly; while Direct Select
+(<kbd data-key="routing.direct_select">A</kbd>), Wiring
+(<kbd data-key="routing.trace">W</kbd>) or Zoom
+(<kbd data-key="view.zoom_window">Z</kbd>) is on, the chip is filled in a soft
+colour and a thin frame of the same colour runs around the canvas, so you can
+tell at a glance. <kbd data-key="canvas.escape">Esc</kbd> goes back to Select.
+The cursor is a **crosshair** while Wiring.
 
 While a wire is being drawn, ports are shown on the part you started from and on parts near the cursor; the port the wire will snap to pulses. **Settings → Line Styles → Show ports while wiring** changes this to every part on the canvas, or to the snap target only. Snapping works the same in every mode.
 
@@ -431,7 +446,8 @@ between, the way wires leave the ports of a node editor.
   automatic. Each drag is one undo step.
 - **Waypoints** work as on any wire (**Ctrl+click** to add one, drag to
   move it): the curve passes through each one smoothly.
-- A curved wire has no segments to drag and draws no crossover hops.
+- A curved wire has no segments to drag (Direct Select passes over it) and
+  draws no crossover hops.
 - Curves are offered in every mode, and export to SVG and PDF as true
   curves.
 
@@ -450,6 +466,32 @@ at the arrowhead's base, so no line shows under the tip, and the head points
 along the wire's last stretch (on a curve, square into the shape). Its size
 follows the direction-arrow size in **Settings → Line Styles**, and grows
 with a heavy wire. Flowchart's styles set it for you.
+
+### Selecting wire segments (Direct Select, A)
+
+The **Direct Select** tool works on the segments of wires rather than on whole
+wires, like the direct-selection tool in Illustrator. Press
+<kbd data-key="routing.direct_select">A</kbd> (or **Routing › Direct Select
+Tool**); the pointer becomes a hollow arrow and the Tool chip reads
+**Direct Select**.
+
+- **Click** a segment to select it. A straight run is one segment, even where an
+  old bend point sits in the middle of it.
+- **Shift+click** adds a segment to the selection, or takes a selected one out.
+- **Drag a box** from empty canvas to select every segment the box touches, on
+  any wire. Shift+drag adds to what is already selected.
+- **Drag** any selected segment to move all of them together, on the grid.
+  Segments next to them stretch, or gain a corner, so every wire stays
+  horizontal and vertical and stays connected. A wire end on a part stays where
+  it is; a free end on a selected segment moves with it.
+- **Arrow keys** nudge the selected segments (Shift for a finer step).
+- <kbd data-key="edit.delete">Del</kbd> removes the selected segments. Each
+  wire splits at the gaps; every new loose end is a free wire end you can wire
+  to later, and a piece with nothing left goes. One undo puts it all back.
+
+<kbd data-key="canvas.escape">Esc</kbd> or
+<kbd data-key="canvas.select_mode">V</kbd> goes back to Select. Parts can't be
+selected with this tool.
 
 ### Free wire endpoints
 
@@ -517,7 +559,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 
 | Option | Description |
 |--------|-------------|
-| Trace Routing Mode | Click-to-place waypoints (W key) |
+| Wiring Tool | Click-to-place waypoints (W key) |
 | Snap to Grid | Waypoints snap to grid |
 | Snap to Port | Wire endpoints snap to nearby ports |
 | Snap to Angle | Waypoints snap to angle increments |
@@ -544,8 +586,8 @@ part's lead, so in this mode:
   lead on that one placed part (see *Lead overrides*); **Use 2 pt** /
   **Use 3 pt** for the wire, which marks it as set on purpose; or
   **Ignore**. The choice that matches the diagram's presentation comes
-  first, in bold (in Open, or a mode without twins, the library most of the
-  diagram uses).
+  first, in bold (in Open, Circuits' Lab, or a mode without twins, the
+  library most of the diagram uses).
 - **Setting a wire's width or color by hand** in the Properties panel shows a
   note under the fields when it no longer matches its leads. Keeping it marks
   the wire as set on purpose, so it is not flagged; **Match Leads** puts it
@@ -662,7 +704,7 @@ Select a wire to edit in the Properties panel: style, line pattern, width, color
 
 Each mode comes with named **wire styles**: Circuits has **Solid**, **Dashed**, **Long dash**, **Dash-dot** and **Dotted**. Pick one under **Style** in the Properties panel (for one wire or a whole selection; one undo step), or right-click a wire and choose **Wire Style**. The settings in the outlined box under **Style** (line pattern, width, corner radius, colour, routing) belong to the style. **Line → Custom…** takes your own dash and gap lengths in wire widths (`4, 1`; `0` draws round dots).
 
-- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Cryo wiring part offers Cryo wiring's. A wire from a junction or a flair part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
+- **Which styles are offered** depends on the part the wire starts on: a wire from a Circuits part offers Circuits' styles, a wire from a Vacuum part offers Vacuum's. A wire from a junction or a flair part offers the diagram's mode's. A wire keeps its style when it runs into another mode's part.
 - **New wires** get the mode's default style, which is solid and takes its leads' width and colour, the same as before styles existed.
 - **Dashes** are drawn with round caps, and pattern lengths are measured in wire widths, so a dash reads the same on a 2 pt and a 3 pt wire.
 - **Changing a setting by hand** marks the style modified: it shows as **Dashed\***, with *\* Style modified. Not saved.* under the settings. Pick the style again to drop your changes.

@@ -95,7 +95,14 @@ class LibraryPanel(QDockWidget):
         self._profile_menu = QMenu(self._profile_btn)
         self._profile_menu.aboutToShow.connect(self._build_profile_menu)
         self._profile_btn.setMenu(self._profile_menu)
+        # The document's drawing mode is central state, not a setting:
+        # a caption, larger bold text and an accent stripe make it the
+        # most prominent thing in the panel (style_profile_button).
+        self._profile_caption = QLabel("DRAWING MODE")
+        layout.addWidget(self._profile_caption)
         layout.addWidget(self._profile_btn)
+        self._profile_dark: bool | None = None
+        self._style_profile_button()
         self._update_profile_button()
 
         # Search bar
@@ -298,7 +305,39 @@ class LibraryPanel(QDockWidget):
 
     def _update_profile_button(self) -> None:
         from diagrammer.modes.profile import label
-        self._profile_btn.setText(f"Mode: {label(self._profile)}")
+        self._profile_btn.setText(label(self._profile))
+
+    def refresh_theme(self) -> None:
+        """Re-apply the theme-dependent styling (after a theme switch)."""
+        self._style_profile_button()
+
+    def _style_profile_button(self) -> None:
+        """Theme-aware look of the drawing-mode selector and its caption."""
+        dark = chrome_is_dark()
+        self._profile_dark = dark
+        muted = "#9a9a9a" if dark else "#6b6b6b"
+        border = "#5a5a5a" if dark else "#b8b8b8"
+        accent = "#6EB4FF" if dark else "#1F6FD1"
+        self._profile_caption.setStyleSheet(
+            f"color: {muted}; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1px; padding-left: 2px;")
+        self._profile_btn.setStyleSheet(
+            "QToolButton { font-size: 15px; font-weight: 700;"
+            f" padding: 6px 22px 6px 8px; border: 1px solid {border};"
+            f" border-left: 5px solid {accent}; border-radius: 4px; }}"
+            " QToolButton::menu-indicator { subcontrol-position: right center;"
+            " right: 8px; }")
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        # Follow a theme switch; the cached flag stops a stylesheet-caused
+        # palette change from looping.
+        from PySide6.QtCore import QEvent
+        if (event.type() in (QEvent.Type.PaletteChange,
+                             QEvent.Type.ApplicationPaletteChange)
+                and hasattr(self, "_profile_caption")
+                and chrome_is_dark() != self._profile_dark):
+            self._style_profile_button()
+        super().changeEvent(event)
 
     def _build_profile_menu(self) -> None:
         """The profile menu: modes, the mode's presentations, and the
@@ -347,7 +386,10 @@ class LibraryPanel(QDockWidget):
                 act.setActionGroup(pgroup)
                 act.setStatusTip(
                     "Change this diagram's presentation: parts with a twin "
-                    "are swapped for it, as one undo step")
+                    "are swapped for it, as one undo step"
+                    if pres.twin and cur_pres.twin else
+                    "Change this diagram's presentation. Its library has "
+                    "parts of its own, not twins: nothing is converted")
                 act.triggered.connect(
                     lambda _c=False, p=pres: self.profile_requested.emit(
                         prof.with_changes(presentation=p.id)))

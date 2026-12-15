@@ -693,7 +693,7 @@ relevant to, drawn at that library's weight** — not in one library only.
 | ------- | ----------- | ------------ |
 | `PAPER_2pt` | 2 px | figures in papers |
 | `SLIDES_3pt` | 3 px | presentation slides |
-| `CRYO_WIRING_6pt` | 6 px | large-format fridge wiring diagrams |
+| `CRYO_WIRING_6pt` | 6 px | Circuits · Lab: large-format fridge and lab wiring diagrams |
 | `JOETEK_2pt` | 2 px (outline 1.5) | vacuum diagrams in papers |
 | `JOETEK_3pt` | 3 px (outline 2) | vacuum diagrams on slides |
 | `PLUMBING_2pt` | 2 px (outline 1.5) | plumbing plans in papers |
@@ -708,7 +708,7 @@ relevant to, drawn at that library's weight** — not in one library only.
 The table mirrors the **mode manifests** in `src/diagrammer/modes/`, which are
 the source of truth for each library's lead weight, grid, corner radius and
 label defaults, and for which libraries are twins. A *mode* is a drawing
-domain (Circuits, Cryo wiring); its *presentations* (Paper, Slides) are its
+domain (Circuits, Vacuum); its *presentations* (Paper, Slides, Lab) are its
 libraries. A new library folder must be declared in a manifest, or it is
 validated against the generic profile with no lead-weight check. The field
 reference is `docs/modes.md` in the repository.
@@ -748,9 +748,10 @@ Renaming a port on a shipped part also needs an entry in `RENAMED_PORTS`
 position anyway, but one without the embed reconnects by name and would lose
 its wires.
 Which libraries are twins is declared, not inferred: the presentations of a
-mode with more than one (Circuits: Paper and Slides). `CRYO_WIRING_6pt` is a
-mode of its own with one presentation, shares no parts with the other two, and
-has no twins.
+mode with more than one (Circuits: Paper and Slides). `CRYO_WIRING_6pt` is
+Circuits' third presentation, **Lab (6 pt)**, marked `twin: false`: it shares
+no parts with the other two and has no twins. New fridge and lab-wiring
+libraries are designed at 6 px and join the Lab presentation.
 
 ### The vacuum library (JOETEK)
 

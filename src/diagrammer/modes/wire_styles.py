@@ -10,7 +10,7 @@ style can find the wires that carry it.
 Resolving a key, most specific last:
 
 1. the mode's own style (a mode with no ``wire_styles`` uses the Open
-   mode's set under its own id: ``cryo_wiring/dashed``);
+   mode's set under its own id: ``vacuum/dashed`` if Vacuum had none);
 2. the presentation's override of it (a heavier Slides width, say), for the
    document's presentation, or the matching one for another mode's wire;
 3. the user's saved styles (Properties ▸ Save Style…, kept in the app's
@@ -21,7 +21,9 @@ Which set a wire offers (:func:`context_mode`): the mode of the part it
 starts on; a junction or a shared part (flair) defers to the far
 end, then to the document's mode. A wire keeps its key when it crosses into
 another mode's part, and documents mix modes freely, so a Circuits document
-may hold ``cryo_wiring/…`` wires and the reverse.
+may hold ``vacuum/…`` wires and the reverse. A key naming a mode that was
+folded into another (``cryo_wiring/dashed``, now Circuits' Lab) is read as
+the one it became (:func:`canonical_key`).
 
 No Qt here, like the rest of :mod:`diagrammer.modes`.
 """
@@ -40,6 +42,7 @@ from diagrammer.modes import (
 )
 from diagrammer.modes.profile import (
     OPEN_MODE,
+    RENAMED_MODES,
     DocumentProfile,
     _matching_presentation,
     _modes,
@@ -78,6 +81,7 @@ def set_user_styles(data: Mapping[str, Any] | None) -> None:
     for key, fields in (data or {}).items():
         if split_key(key) is None:
             continue
+        key = canonical_key(key)
         if fields is None:
             out[key] = None
         elif isinstance(fields, Mapping):
@@ -94,6 +98,17 @@ def user_styles() -> dict[str, dict | None]:
 
 def style_key(mode_id: str, style_id: str) -> str:
     return f"{mode_id}/{style_id}"
+
+
+def canonical_key(key: str) -> str:
+    """*key* with a mode that was folded into another
+    (:data:`~diagrammer.modes.profile.RENAMED_MODES`) replaced by the mode
+    it became: ``cryo_wiring/dashed`` is ``circuits/dashed``. The style ids
+    match, because Cryo wiring offered the Open set, which Circuits' is."""
+    parts = split_key(key)
+    if parts is None or parts[0] not in RENAMED_MODES:
+        return key
+    return style_key(RENAMED_MODES[parts[0]][0], parts[1])
 
 
 def split_key(key: str | None) -> tuple[str, str] | None:
@@ -257,6 +272,8 @@ def resolve(key: str | None, profile: DocumentProfile | None = None,
     parts = split_key(key)
     if parts is None:
         return None
+    key = canonical_key(key)
+    parts = split_key(key)
     return dict(styles_for(parts[0], profile, modes)).get(key)
 
 

@@ -23,7 +23,7 @@ from diagrammer.modes.profile import (
 
 PAPER = DocumentProfile(mode="circuits", presentation="paper")
 SLIDES = DocumentProfile(mode="circuits", presentation="slides")
-CRYO = DocumentProfile(mode="cryo_wiring", presentation="wiring")
+LAB = DocumentProfile(mode="circuits", presentation="lab")
 TOPS = ["CRYO_WIRING_6pt", "PAPER_2pt", "SLIDES_3pt", "flair", "FLOWCHART_2pt",
         "FLOWCHART_3pt", "My_Parts"]
 PAPER_CAP = "PAPER_2pt/circuits/LCR/CAP1"
@@ -55,6 +55,15 @@ def test_an_unknown_mode_is_kept_but_behaves_as_open():
     assert "optics" in label(prof)
 
 
+def test_a_cryo_wiring_file_opens_as_circuits_lab():
+    """Cryo wiring was folded into Circuits as the Lab (6 pt) presentation."""
+    prof = DocumentProfile.from_data(
+        {"mode": "cryo_wiring", "presentation": "wiring",
+         "libraries": ["PAPER_2pt"]})
+    assert prof == LAB.with_changes(libraries=("PAPER_2pt",))
+    assert label(prof) == "Circuits · Lab"
+
+
 def test_an_unknown_presentation_falls_back_to_the_first():
     mode, pres = resolve(DocumentProfile(mode="circuits", presentation="poster"))
     assert (mode.id, pres.id) == ("circuits", "paper")
@@ -62,7 +71,7 @@ def test_an_unknown_presentation_falls_back_to_the_first():
 
 def test_labels():
     assert label(PAPER) == "Circuits · Paper"
-    assert label(CRYO) == "Cryo wiring"
+    assert label(LAB) == "Circuits · Lab"
     assert label(DocumentProfile(mode=OPEN_MODE)) == "Open"
     assert label(None) == "Open"
 
@@ -80,7 +89,7 @@ def test_own_then_shared_then_the_users_own_folders():
     # flair is declared as FLAIR: matched case-insensitively.
     assert panel_libraries(PAPER, TOPS) == [
         "PAPER_2pt", "flair", "My_Parts"]
-    assert panel_libraries(CRYO, TOPS) == [
+    assert panel_libraries(LAB, TOPS) == [
         "CRYO_WIRING_6pt", "flair", "My_Parts"]
 
 
@@ -90,8 +99,10 @@ def test_show_other_offers_only_the_matching_presentation():
     # Paper twin like any other mode.
     assert shown[-2:] == ["CRYO_WIRING_6pt", "FLOWCHART_2pt"]
     assert "SLIDES_3pt" not in shown        # the twin is never borrowed
-    # Cryo wiring has no "wiring" presentation elsewhere: all of them.
-    assert other_libraries(CRYO) == ["PAPER_2pt", "SLIDES_3pt",
+    # Lab is not Paper's twin, so a Paper diagram may borrow it.
+    assert other_libraries(PAPER)[0] == "CRYO_WIRING_6pt"
+    # No other mode has a "lab" presentation: all of them.
+    assert other_libraries(LAB) == ["PAPER_2pt", "SLIDES_3pt",
                                      "JOETEK_2pt", "JOETEK_3pt",
                                      "PLUMBING_2pt", "PLUMBING_3pt",
                                      "HVAC_2pt", "HVAC_3pt",
@@ -100,7 +111,7 @@ def test_show_other_offers_only_the_matching_presentation():
 
 
 def test_borrowed_libraries_one_by_one():
-    prof = CRYO.with_changes(libraries=("SLIDES_3pt", "Not_On_Disk"))
+    prof = LAB.with_changes(libraries=("SLIDES_3pt", "Not_On_Disk"))
     assert panel_libraries(prof, TOPS) == [
         "CRYO_WIRING_6pt", "flair", "My_Parts", "SLIDES_3pt"]
 
@@ -135,7 +146,7 @@ def test_folder_case_does_not_matter_to_inference():
 def test_weight_library_comes_from_the_presentation():
     weights = ["PAPER_2pt", "SLIDES_3pt"]
     assert weight_library(SLIDES, weights) == "SLIDES_3pt"
-    assert weight_library(CRYO, weights) is None     # no twins: no say
+    assert weight_library(LAB, weights) is None      # no twins: no say
     assert weight_library(None, weights) is None
 
 
@@ -216,8 +227,10 @@ def test_headless_rejects_unknown_modes(d):
         d.set_mode("circuits", "poster")
     with pytest.raises(DiagramError, match="unknown mode"):
         d.set_mode("flair")                  # shared, not a document mode
-    assert d.set_mode("cryo_wiring")["label"] == "Cryo wiring"
+    assert d.set_mode("circuits", "lab")["label"] == "Circuits · Lab"
     assert d.summary()["mode"]["libraries"] == ["CRYO_WIRING_6pt"]
+    # The old Cryo wiring mode is read as what it became.
+    assert d.set_mode("cryo_wiring")["label"] == "Circuits · Lab"
     d.clear()
     assert "mode" not in d.summary()
 
@@ -230,7 +243,7 @@ def test_wiring_checks_measure_against_the_profile(d):
     assert diagram_library(d.scene) == "SLIDES_3pt"     # majority
     d.set_mode("circuits", "paper")
     assert diagram_library(d.scene) == "PAPER_2pt"      # the document says
-    d.set_mode("cryo_wiring")
+    d.set_mode("circuits", "lab")
     assert diagram_library(d.scene) == "SLIDES_3pt"     # no say: majority
 
 
@@ -296,13 +309,21 @@ def test_new_documents_use_the_remembered_profile(win, isolate_app_settings):
     assert _tops(win)[:2] == ["SLIDES_3pt", "flair"]
     assert "FLOWCHART_3pt" not in _tops(win)     # a mode of its own
     assert "PAPER_2pt" not in _tops(win)
-    win._file_new_in_mode(CRYO)
-    assert win._scene.profile == CRYO
+    win._file_new_in_mode(LAB)
+    assert win._scene.profile == LAB
     assert _tops(win)[0] == "CRYO_WIRING_6pt"
     assert isolate_app_settings.new_document_profile == {
+        "mode": "circuits", "presentation": "lab"}
+    win._file_new()
+    assert win._scene.profile == LAB
+
+
+def test_a_remembered_cryo_wiring_profile_opens_as_lab(win,
+                                                      isolate_app_settings):
+    isolate_app_settings.new_document_profile = {
         "mode": "cryo_wiring", "presentation": "wiring"}
     win._file_new()
-    assert win._scene.profile == CRYO
+    assert win._scene.profile == LAB
 
 
 def test_the_panel_follows_the_active_tab(win):
@@ -329,7 +350,8 @@ def test_borrowing_libraries(win):
     win._library_panel._build_profile_menu()
     texts = [a.text() for a in win._library_panel._profile_menu.actions()]
     assert "Show All Other Libraries" in texts
-    assert "Paper (2 pt)" in texts and "Cryo wiring" in texts
+    assert "Paper (2 pt)" in texts and "Lab (6 pt)" in texts
+    assert "Cryo wiring" not in texts           # a presentation now
 
 
 def test_changing_presentation_converts_the_parts(win):
@@ -350,6 +372,23 @@ def test_changing_presentation_converts_the_parts(win):
     assert win._scene.profile == SLIDES
 
 
+def test_changing_to_lab_converts_nothing(win):
+    """Lab (6 pt) is not a twin of Paper and Slides: moving a diagram there
+    and back changes the libraries offered, never the parts."""
+    _place(win, SLIDES_CAP)
+    stack = win._scene.undo_stack
+    before = stack.count()
+    win._set_document_profile(LAB)
+    keys = [i.library_key for i in win._scene.items()
+            if hasattr(i, "library_key")]
+    assert keys == [SLIDES_CAP]
+    assert win._scene.profile == LAB
+    assert _tops(win)[0] == "CRYO_WIRING_6pt"
+    assert stack.count() == before + 1
+    stack.undo()
+    assert win._scene.profile == SLIDES
+
+
 def test_convert_menu_changes_the_presentation(win):
     _place(win, SLIDES_CAP)
     win._convert_diagram("PAPER_2pt")
@@ -364,7 +403,7 @@ def test_saved_profile_reopens(win, tmp_path):
     path = tmp_path / "p.dgm"
     from diagrammer.io.serializer import DiagramSerializer
     DiagramSerializer.save(win._scene, path)
-    win._file_new_in_mode(CRYO)
+    win._file_new_in_mode(LAB)
     win._open_file(str(path))
     assert win._scene.profile == SLIDES.with_changes(show_other=True)
     assert _tops(win)[-6:] == ["CRYO_WIRING_6pt", "JOETEK_3pt",
