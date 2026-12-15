@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from diagrammer.panels.color_swatches import get_color, swatch_css
+
 
 logger = logging.getLogger(__name__)
 
@@ -1345,13 +1347,13 @@ class PropertiesPanel(QDockWidget):
         if is_none:
             btn.setStyleSheet(self._NONE_SWATCH_STYLE)
         else:
-            btn.setStyleSheet(f"background-color: {color.name()}; border: 1px solid #888;")
+            btn.setStyleSheet(swatch_css(color))
 
         def pick():
             opts = QColorDialog.ColorDialogOption.ShowAlphaChannel if alpha else QColorDialog.ColorDialogOption(0)
-            c = QColorDialog.getColor(color, self, "Choose Color", opts)
+            c = get_color(color, self, "Choose Color", opts)
             if c.isValid():
-                btn.setStyleSheet(f"background-color: {c.name()}; border: 1px solid #888;")
+                btn.setStyleSheet(swatch_css(c))
                 callback(c)
 
         btn.clicked.connect(pick)
