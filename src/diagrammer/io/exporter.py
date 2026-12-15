@@ -75,7 +75,7 @@ class DiagramExporter:
 
         generator = QSvgGenerator()
         generator.setFileName(path)
-        generator.setSize(QSize(int(out_w), int(out_h)))
+        _set_svg_page(generator, int(out_w), int(out_h))
         generator.setViewBox(QRectF(0, 0, out_w, out_h))
         generator.setTitle("Diagrammer Export")
         generator.setDescription("Exported from Diagrammer")
@@ -264,6 +264,25 @@ class DiagramExporter:
 # ----------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------
+
+def _set_svg_page(generator, width: float, height: float) -> None:
+    """Give *generator* a page of *width* x *height* points.
+
+    QSvgGenerator is the one paint device that converts font points itself,
+    at its own resolution (72 by default), while the canvas sizes text for
+    the screen's DPI (see ``utils/text_size.py``). Where those differ, on
+    Windows and Linux, text would come out 72/96 the size it is on the canvas.
+    Matching the resolution to the screen fixes the text; the page size is
+    scaled with it so the file's physical width and height stay in points.
+    On macOS the DPI is 72 and this is what the generator did anyway.
+    """
+    from diagrammer.utils.text_size import SCENE_DPI, font_dpi
+
+    dpi = font_dpi()
+    k = dpi / SCENE_DPI
+    generator.setResolution(round(dpi))
+    generator.setSize(QSize(max(1, round(width * k)), max(1, round(height * k))))
+
 
 def _items_rect_with_margin(scene: QGraphicsScene, margin: float) -> QRectF:
     """Return the bounding rect of all scene items, expanded by *margin*.
@@ -862,7 +881,7 @@ def _render_svg_bytes(
 
         generator = QSvgGenerator()
         generator.setOutputDevice(buf)
-        generator.setSize(QSize(max(1, round(out_w)), max(1, round(out_h))))
+        _set_svg_page(generator, max(1, round(out_w)), max(1, round(out_h)))
         generator.setViewBox(QRectF(0, 0, out_w, out_h))
         generator.setTitle("Diagrammer Export")
         generator.setDescription("Exported from Diagrammer")

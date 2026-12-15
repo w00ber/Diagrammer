@@ -47,6 +47,10 @@ def _ensure_qapp():
     app = QApplication.instance()
     if app is None:
         app = QApplication(sys.argv[:1])
+    # The fonts the app registers at startup, so labels are measured in the
+    # default font (STIX Two Text) and not a platform's substitute for it.
+    from diagrammer.utils.bundled_fonts import register_qt_fonts
+    register_qt_fonts()
 
     # Move everything allocated so far — Qt's own global state included — into
     # the permanent generation, where the cyclic collector never looks.

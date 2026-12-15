@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from diagrammer.utils.polarity import display_color
+from diagrammer.utils.text_size import scene_size, set_scene_size
 
 logger = logging.getLogger(__name__)
 
@@ -284,10 +285,10 @@ import sys as _sys
 # "math-friendly" set) are what the typical user reaches for in
 # annotated diagrams, so they sit at the top regardless of OS.
 #
-# CMU Serif / CMU Sans Serif / STIX Two Text are not bundled with macOS
-# or Windows by default — the README points at install commands. Until
-# they're installed, Qt substitutes a fallback and we log a one-time
-# warning via ``_warn_font_fallback``.
+# CMU Serif / CMU Sans Serif and STIX Two Text ship in diagrammer/fonts and
+# are registered at startup (utils/bundled_fonts.py), so they exist on every
+# platform. For any other family that is missing, Qt substitutes a fallback
+# and we log a one-time warning via ``_warn_font_fallback``.
 #
 # Only the trailing monospace block varies by OS, since Menlo/Monaco
 # only exist on macOS, Consolas/Lucida Console only on Windows, etc.
@@ -873,6 +874,11 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
         logger.warning("matplotlib import failed", exc_info=True)
         return None
 
+    # matplotlib keeps its own font list: give it the bundled STIX Two Text
+    # and CMU faces, or text around the math falls back to DejaVu Sans.
+    from diagrammer.utils.bundled_fonts import register_matplotlib_fonts
+    register_matplotlib_fonts()
+
     # Make sure any user-configured LaTeX bin directory is on PATH
     # *before* matplotlib spawns its usetex subprocess. Without this,
     # matplotlib's `latex` invocation inherits the parent process's PATH
@@ -1114,7 +1120,8 @@ class AnnotationItem(QGraphicsTextItem):
         self._intrinsic_anchor: QPointF = QPointF(0, 0)
 
         # Default font
-        font = QFont(DEFAULT_FONT_FAMILY, int(DEFAULT_FONT_SIZE))
+        font = QFont(DEFAULT_FONT_FAMILY)
+        set_scene_size(font, DEFAULT_FONT_SIZE)
         self.setFont(font)
         self.setDefaultTextColor(DEFAULT_TEXT_COLOR)
 
@@ -1183,12 +1190,12 @@ class AnnotationItem(QGraphicsTextItem):
 
     @property
     def font_size(self) -> float:
-        return self.font().pointSizeF()
+        return scene_size(self.font())
 
     @font_size.setter
     def font_size(self, size: float) -> None:
         f = self.font()
-        f.setPointSizeF(size)
+        set_scene_size(f, size)
         self.setFont(f)
         if _has_any_math(self._source_text):
             self._try_render_math()

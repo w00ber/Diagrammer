@@ -1013,4 +1013,8 @@ class TestClipboardRoundtrip:
         assert len(all_comps) == 4
         assert len(all_conns) == 2
         pasted_conn = next(c for c in all_conns if c is not conn)
-        assert _rel(pasted_conn) == pytest.approx(original_offsets, abs=0.5)
+        # Flattened: pytest.approx does not compare nested sequences.
+        got = [v for xy in _rel(pasted_conn) for v in xy]
+        want = [v for xy in original_offsets for v in xy]
+        assert len(_rel(pasted_conn)) == len(original_offsets)
+        assert got == pytest.approx(want, abs=0.5)
