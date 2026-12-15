@@ -812,10 +812,19 @@ polarity independently. The same checkbox is in **Settings → Appearance**.
 Exports and **Copy Selection as Image** come out as the canvas shows them.
 SVG, PDF and the clipboard keep a transparent page (white ink, ready for a
 dark slide); PNG gets a black page. Nothing in the diagram changes — the
-switch is not an undo step, Properties still shows the colours you chose, and
-the file opens normally in either mode. **Create Component from Selection**
+switch is not an undo step, and the file opens normally in either mode. **Create Component from Selection**
 always saves the normal colours, so the new part inverts like any other.
 Text coloured with an inline rich-text colour keeps that colour.
+
+**Picking colours while inverted.** Every colour picker — the swatch buttons
+in Properties and Edit Part, their swatch grids and **Custom…**, the shape
+dialog and Settings — shows colours as the canvas paints them, and the popup
+says so. The swatch grid swaps to a palette tuned for a black page (white
+to black neutrals, brighter hues). Pick the colour you want to *see*: Diagrammer stores the colour that
+inverts to it, so it lands on the canvas, and in exports, exactly as picked.
+The catch is the other polarity: a colour picked while inverted looks
+mirrored once you turn polarity off (a dark brown becomes a pale tan). Only
+strong mid-tone colours and mid grey look the same both ways.
 
 ### Examples and sessions
 

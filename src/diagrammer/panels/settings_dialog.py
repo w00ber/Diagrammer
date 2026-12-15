@@ -10,7 +10,6 @@ import logging
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QColorDialog,
     QComboBox,
     QDialog,
     QDoubleSpinBox,
@@ -1579,11 +1578,25 @@ class SettingsDialog(QDialog):
                 logger.debug("Failed to restore appearance snapshot on cancel", exc_info=True)
         super().done(result)
 
+    def _inverted(self) -> bool:
+        """The polarity the colour buttons show: the dialog's working copy,
+        which the canvas previews live, not the setting as saved."""
+        edit = getattr(self, "_appearance_edit", None)
+        if edit is not None:
+            return bool(edit["invert_polarity"])
+        from diagrammer.utils import polarity
+        return polarity.is_inverted()
+
     def _update_color_btn(self, btn: QPushButton, color: QColor) -> None:
-        btn.setStyleSheet(f"background-color: {color.name()}; border: 1px solid #888;")
+        from diagrammer.panels.color_swatches import swatch_css
+        btn.setStyleSheet(swatch_css(color, self._inverted()))
+
+    def _get_color(self, initial: QColor, title: str) -> QColor:
+        from diagrammer.panels.color_swatches import get_color
+        return get_color(initial, self, title, inverted=self._inverted())
 
     def _pick_line_color(self) -> None:
-        c = QColorDialog.getColor(self._line_color, self, "Default Line Color")
+        c = self._get_color(self._line_color, "Default Line Color")
         if c.isValid():
             self._line_color = c
             self._update_color_btn(self._line_color_btn, c)
@@ -1681,6 +1694,12 @@ class SettingsDialog(QDialog):
             self._update_color_btn(btn, QColor(colors[key]))
             btn.setEnabled(custom)
         self._canvas_reset_btn.setEnabled(custom)
+        # Every colour button shows the colour as painted in the previewed
+        # polarity, so the default line and annotation colours follow too.
+        for btn, attr in (("_line_color_btn", "_line_color"),
+                          ("_annot_color_btn", "_annot_color")):
+            if hasattr(self, btn) and hasattr(self, attr):
+                self._update_color_btn(getattr(self, btn), getattr(self, attr))
 
     def _edit_appearance(self, **changes) -> None:
         e = self._appearance_edit
@@ -1702,7 +1721,7 @@ class SettingsDialog(QDialog):
 
     def _pick_canvas_color(self, key: str, title: str) -> None:
         cur = QColor(self._appearance_edit["custom_canvas_colors"][key])
-        c = QColorDialog.getColor(cur, self, title)
+        c = self._get_color(cur, title)
         if c.isValid():
             custom = dict(self._appearance_edit["custom_canvas_colors"])
             custom[key] = c.name()
@@ -1976,7 +1995,7 @@ class SettingsDialog(QDialog):
             invert_polarity=self._settings.invert_polarity)
 
     def _pick_annot_color(self) -> None:
-        c = QColorDialog.getColor(self._annot_color, self, "Default Annotation Color")
+        c = self._get_color(self._annot_color, "Default Annotation Color")
         if c.isValid():
             self._annot_color = c
             self._update_color_btn(self._annot_color_btn, c)

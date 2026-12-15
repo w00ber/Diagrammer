@@ -677,6 +677,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                 self._refresh_library_tables()
             except Exception:
                 logger.debug("Failed to refresh library for polarity", exc_info=True)
+            # Colour buttons show colours as painted, so rebuild them.
+            try:
+                self._props_panel.update_for_selection(self._scene)
+            except Exception:
+                logger.debug("Failed to refresh properties for polarity", exc_info=True)
         self._reassert_light_surfaces()
         for doc in self._documents():
             overlay = getattr(doc, "shortcut_overlay", None)
