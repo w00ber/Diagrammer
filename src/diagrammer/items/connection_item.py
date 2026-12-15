@@ -135,6 +135,16 @@ def _dedup_points(points: list[QPointF]) -> list[QPointF]:
     return out if len(out) >= 2 else [points[0], points[-1]]
 
 
+def _shared_port(port) -> bool:
+    """True if two or more wires end on *port* (a tee at that point)."""
+    if port is None:
+        return False
+    scene = port.scene()
+    if scene is None or not hasattr(scene, 'connections_on_port'):
+        return False
+    return len(scene.connections_on_port(port)) > 1
+
+
 def _near(a: QPointF, b: QPointF) -> bool:
     return abs(a.x() - b.x()) <= 0.5 and abs(a.y() - b.y()) <= 0.5
 
@@ -778,8 +788,13 @@ class ConnectionItem(QGraphicsPathItem):
         the lead used to be.  The port becomes an intermediate bend point
         that build_rounded_path can round.
 
-        Only added when the wire arrives perpendicular to the lead.
+        Only added when the wire arrives perpendicular to the lead, and
+        only when it is the one wire on that port: two or more wires on a
+        lead end make a tee there, which must stay square (the lead is
+        left whole for it; see ComponentItem._compute_lead_shortening).
         """
+        if _shared_port(port):
+            return
         adx, ady = ConnectionItem._get_scene_approach(port)
         if abs(adx) + abs(ady) == 0:
             return

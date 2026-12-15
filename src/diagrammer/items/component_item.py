@@ -1393,7 +1393,16 @@ class ComponentItem(QGraphicsItem):
         shortening: dict[str, float] = {}
         from diagrammer.items.connection_item import ConnectionItem
 
+        # Two or more wires on one lead end make a tee there: the lead
+        # stays whole and every wire stops square on its end, instead of
+        # each rounding into the lead as if it were the only one.
+        per_port: dict[int, int] = {}
+        for _item, port in ends:
+            per_port[id(port)] = per_port.get(id(port), 0) + 1
+
         for item, port in ends:
+            if per_port[id(port)] > 1:
+                continue
             is_source = item.source_port is port
             is_target = item.target_port is port
 

@@ -160,3 +160,54 @@ class TestMergeOnlyAtFreeEnd:
         assert not joined
         assert w1.scene() is scene and w2.scene() is scene
         scene._cancel_connection()
+
+
+class TestTeeAtLeadEnd:
+    """Two wires on one part's lead end: each used to round into the lead
+    as if it were alone, drawing two fillets where a tee should be."""
+
+    @pytest.fixture
+    def parts(self, scene, library):
+        from diagrammer.items.component_item import ComponentItem
+
+        cdef = library.get("PAPER_2pt/circuits/LCR/RES1")
+        if cdef is None:
+            pytest.skip("RES1 not in bundled library")
+
+        def place(x, y):
+            part = ComponentItem(cdef)
+            scene.addItem(part)
+            offset = part.port_by_name("top").scene_center() - part.pos()
+            part.setPos(QPointF(x, y) - offset)
+            return part
+
+        left, middle = place(0, 0), place(100, 0)
+        right = place(200, -120)
+        corner = _connect(scene, right.port_by_name("bottom"),
+                          middle.port_by_name("top"), [(200, 0)])
+        scene.update_connections()
+        return left, middle, corner
+
+    def test_single_wire_rounds_into_lead(self, scene, parts):
+        _left, middle, corner = parts
+        assert _is_rounded(corner)
+        assert middle._cached_lead_shortening.get("top", 0) > 0
+
+    def test_second_wire_makes_square_tee(self, scene, parts):
+        left, middle, corner = parts
+        branch = _connect(scene, left.port_by_name("top"),
+                          middle.port_by_name("top"))
+        scene.update_connections()
+        assert _drawn_route(corner)[-1] == (100.0, 0.0)
+        assert _drawn_route(branch)[-1] == (100.0, 0.0)
+        # The lead reaches the tee instead of stopping short for a fillet.
+        assert "top" not in middle._cached_lead_shortening
+
+    def test_undo_brings_the_corner_back(self, scene, parts):
+        left, middle, corner = parts
+        _connect(scene, left.port_by_name("top"), middle.port_by_name("top"))
+        scene.update_connections()
+        scene.undo_stack.undo()
+        scene.update_connections()
+        assert _is_rounded(corner)
+        assert middle._cached_lead_shortening.get("top", 0) > 0
