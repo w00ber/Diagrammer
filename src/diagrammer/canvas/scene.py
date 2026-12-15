@@ -226,6 +226,21 @@ class DiagramScene(QGraphicsScene):
         """Return all connections attached to *port* (O(1) lookup)."""
         return list(self._port_connections.get(id(port), []))
 
+    def is_free_end(self, port) -> bool:
+        """True if *port* is a junction that exactly one wire ends on.
+
+        Only such an end may be extended or merged into another wire.
+        A junction two wires already share is a corner join or a tee:
+        rewiring one of them through it would leave the others ending
+        on a junction that no longer connects to anything, so a wire
+        started or finished there must branch instead, making a real
+        three-way tee.
+        """
+        from diagrammer.items.junction_item import JunctionItem
+        if port is None or not isinstance(port.component, JunctionItem):
+            return False
+        return len(self._port_connections.get(id(port), [])) == 1
+
     def clear(self) -> None:
         """Clear scene and reset port-connections index."""
         self._band_tops = {}
@@ -1139,10 +1154,11 @@ class DiagramScene(QGraphicsScene):
             if item.source_port is source or item.target_port is source:
                 continue
 
+            # Only a free end joins; a shared junction gets a branch.
             # Check distance to source endpoint
             src_pos = item.source_port.scene_center()
             d = point_distance(cursor_pos, src_pos)
-            if d < best_dist:
+            if d < best_dist and self.is_free_end(item.source_port):
                 best_dist = d
                 best_conn = item
                 best_end = "source"
@@ -1150,7 +1166,7 @@ class DiagramScene(QGraphicsScene):
             # Check distance to target endpoint
             tgt_pos = item.target_port.scene_center()
             d = point_distance(cursor_pos, tgt_pos)
-            if d < best_dist:
+            if d < best_dist and self.is_free_end(item.target_port):
                 best_dist = d
                 best_conn = item
                 best_end = "target"
@@ -1229,16 +1245,24 @@ class DiagramScene(QGraphicsScene):
         the two wires are merged into one continuous path.  The shared port
         position becomes a waypoint so build_rounded_path rounds the corner.
         """
-        from diagrammer.items.connection_item import ConnectionItem
         source_port = new_conn.source_port
         other = None
         other_end = None  # "source" or "target"
 
-        for item in self.items():
-            if not isinstance(item, ConnectionItem):
-                continue
-            if item is new_conn:
-                continue
+        # Merge only onto a free end. If the source junction already joins
+        # two wires (a corner or a tee), the new wire is a branch: merging
+        # it into one of them would carry that wire away through the
+        # junction and leave the other dangling — a fake tee drawn with
+        # the old corner's radius.
+        from diagrammer.items.junction_item import JunctionItem
+        if not isinstance(source_port.component, JunctionItem):
+            return
+        others = [c for c in self.connections_on_port(source_port)
+                  if c is not new_conn]
+        if len(others) != 1:
+            return
+
+        for item in others:
             if item.source_port is source_port:
                 other = item
                 other_end = "source"

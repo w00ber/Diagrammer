@@ -376,10 +376,16 @@ class DiagramView(QGraphicsView):
         best_end = ""
         best_port = None
         best_dist = self.pick_tolerance(ENDPOINT_SNAP)
-        for item in self._diagram_scene.items():
+        scene = self._diagram_scene
+        for item in scene.items():
             if not isinstance(item, ConnectionItem):
                 continue
             for end_name, port in [("source", item.source_port), ("target", item.target_port)]:
+                # Only a free end extends. Extending one wire out of a
+                # corner join or tee would detach the others from it;
+                # the caller branches from that junction instead.
+                if not scene.is_free_end(port):
+                    continue
                 d = point_distance(scene_pos, port.scene_center())
                 if d < best_dist:
                     best_dist = d
@@ -387,6 +393,30 @@ class DiagramView(QGraphicsView):
                     best_end = end_name
                     best_port = port
         return best_conn, best_end, best_port
+
+    def _shared_junction_port_at(self, scene_pos: QPointF):
+        """The port of a junction near *scene_pos* that two or more wires
+        already share (a corner join or a tee), or None.
+
+        A trace started there branches from it, so the junction becomes
+        a real tee instead of a second junction stacked on top of it.
+        """
+        from diagrammer.items.junction_item import JunctionItem
+        from diagrammer.utils.geometry import point_distance
+        scene = self._diagram_scene
+        best_port = None
+        best_dist = self.pick_tolerance(15.0)
+        for item in scene.items():
+            if not isinstance(item, JunctionItem):
+                continue
+            port = item.port
+            if len(scene.connections_on_port(port)) < 2:
+                continue
+            d = point_distance(scene_pos, port.scene_center())
+            if d < best_dist:
+                best_dist = d
+                best_port = port
+        return best_port
 
     def _constrain_to_angle(self, pos: QPointF, origin: QPointF, shift_held: bool) -> QPointF:
         """Constrain pos relative to origin to the nearest angle increment.
@@ -959,6 +989,14 @@ class DiagramView(QGraphicsView):
                         self._extending_end = ext_end
                         self._trace_vertices.clear()
                         self._diagram_scene.begin_connection(ext_port)
+                        self.setDragMode(QGraphicsView.DragMode.NoDrag)
+                        event.accept()
+                        return
+                    # A corner join or tee: branch from its junction
+                    shared = self._shared_junction_port_at(snapped)
+                    if shared is not None:
+                        self._trace_vertices.clear()
+                        self._diagram_scene.begin_connection(shared)
                         self.setDragMode(QGraphicsView.DragMode.NoDrag)
                         event.accept()
                         return
