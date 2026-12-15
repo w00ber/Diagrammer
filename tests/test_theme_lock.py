@@ -74,11 +74,20 @@ def light_os(monkeypatch):
 
 
 @pytest.fixture
-def make_win(isolate_component_overlay, isolate_app_settings, _ensure_qapp,
-             light_os):
-    from PySide6.QtWidgets import QApplication
+def applied(monkeypatch):
+    """Record theme switches instead of restyling the QApplication. A real
+    apply_theme repolishes every widget alive, including the windows earlier
+    tests left hidden, which late in a full run takes minutes per call."""
+    import diagrammer.app
+    calls: list[str] = []
+    monkeypatch.setattr(diagrammer.app, "apply_theme",
+                        lambda _app, mode: calls.append(mode))
+    return calls
 
-    from diagrammer.app import apply_theme
+
+@pytest.fixture
+def make_win(isolate_component_overlay, isolate_app_settings, _ensure_qapp,
+             light_os, applied):
     from diagrammer.main_window import MainWindow
     made = []
 
@@ -90,8 +99,6 @@ def make_win(isolate_component_overlay, isolate_app_settings, _ensure_qapp,
     for w in made:
         w.hide()
         w.deleteLater()
-    # apply_theme restyles the whole QApplication, which outlives the test.
-    apply_theme(QApplication.instance(), "system")
 
 
 def _state(w):
@@ -138,12 +145,20 @@ def test_turning_it_on_brings_the_theme_into_line(make_win):
     assert _state(w) == ("dark", True, ["dark"], True)
 
 
-def test_startup_matches_the_theme_to_the_saved_polarity(make_win):
+def test_startup_matches_the_theme_to_the_saved_polarity(make_win, applied):
     from diagrammer.panels.settings_dialog import app_settings
     app_settings.theme = "light"
     app_settings.invert_polarity = True
     w = make_win()
     assert _state(w) == ("dark", True, ["dark"], True)
+    assert applied == ["dark"]
+
+
+def test_lock_switches_really_restyle_the_app(make_win, applied):
+    w = make_win()
+    w._polarity_act.setChecked(True)
+    w._polarity_act.setChecked(False)
+    assert applied == ["dark", "light"]
 
 
 def test_settings_dialog_couples_both_ways_and_cancel_restores(make_win):
