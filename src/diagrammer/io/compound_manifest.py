@@ -260,7 +260,9 @@ def instantiate_compound(
     # -- Components --
     from diagrammer.io.serializer import _bind_saved_ports
     port_aliases: dict[str, dict[str, str]] = {}  # manifest id -> aliases
+    from diagrammer.io.retired_parts import migrate_component
     for cd in manifest.get("components", []):
+        cd = migrate_component(cd, library)
         comp_def = library.get(cd["def_key"]) if library else None
         if comp_def is None:
             continue
