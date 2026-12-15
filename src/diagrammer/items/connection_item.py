@@ -135,6 +135,34 @@ def _dedup_points(points: list[QPointF]) -> list[QPointF]:
     return out if len(out) >= 2 else [points[0], points[-1]]
 
 
+def _shared_port(port) -> bool:
+    """True if two or more wires end on *port* (a tee at that point)."""
+    if port is None:
+        return False
+    scene = port.scene()
+    if scene is None or not hasattr(scene, 'connections_on_port'):
+        return False
+    return len(scene.connections_on_port(port)) > 1
+
+
+def _near(a: QPointF, b: QPointF) -> bool:
+    return abs(a.x() - b.x()) <= 0.5 and abs(a.y() - b.y()) <= 0.5
+
+
+def _direction_away(points: list[QPointF]) -> tuple[float, float] | None:
+    """Unit direction from ``points[0]`` toward the first later point that
+    is not on top of it, or None if every point coincides with it."""
+    if not points:
+        return None
+    x0, y0 = points[0].x(), points[0].y()
+    for p in points[1:]:
+        dx, dy = p.x() - x0, p.y() - y0
+        length = (dx * dx + dy * dy) ** 0.5
+        if length > 0.5:
+            return dx / length, dy / length
+    return None
+
+
 def _corners_only(points: list[QPointF]) -> list[QPointF]:
     """*points* with every interior point that adds no bend removed."""
     pts = _dedup_points(list(points))
@@ -760,8 +788,13 @@ class ConnectionItem(QGraphicsPathItem):
         the lead used to be.  The port becomes an intermediate bend point
         that build_rounded_path can round.
 
-        Only added when the wire arrives perpendicular to the lead.
+        Only added when the wire arrives perpendicular to the lead, and
+        only when it is the one wire on that port: two or more wires on a
+        lead end make a tee there, which must stay square (the lead is
+        left whole for it; see ComponentItem._compute_lead_shortening).
         """
+        if _shared_port(port):
+            return
         adx, ady = ConnectionItem._get_scene_approach(port)
         if abs(adx) + abs(ady) == 0:
             return
@@ -844,37 +877,40 @@ class ConnectionItem(QGraphicsPathItem):
         if other_conn is None:
             return
 
-        # Get the other wire's direction at this shared port
-        other_kps = other_conn._key_points()
-        if len(other_kps) < 2:
+        # Get the other wire's direction at this shared port, from its
+        # routed points. A wire split at a junction carries a grab-handle
+        # waypoint on the junction itself, so the first step can be zero
+        # length: walk out to the first point that is somewhere else.
+        other_pts = other_conn.all_points() or other_conn._key_points()
+        if other_conn.source_port is not port:
+            other_pts = list(reversed(other_pts))
+        away = _direction_away(other_pts)
+        if away is None:
             return
-
-        if other_conn.source_port is port:
-            # Other wire starts at this port — its direction goes toward kps[1]
-            dx = other_kps[1].x() - other_kps[0].x()
-            dy = other_kps[1].y() - other_kps[0].y()
-        else:
-            # Other wire ends at this port — its direction comes from kps[-2]
-            dx = other_kps[-2].x() - other_kps[-1].x()
-            dy = other_kps[-2].y() - other_kps[-1].y()
-
-        length = max((dx * dx + dy * dy) ** 0.5, 1e-9)
-        ux, uy = dx / length, dy / length
+        ux, uy = away
 
         # Check if this wire's terminal segment is perpendicular to the other wire
-        if at_start and len(points) >= 2:
-            seg_dx = points[1].x() - points[0].x()
-            seg_dy = points[1].y() - points[0].y()
-        elif not at_start and len(points) >= 2:
-            seg_dx = points[-1].x() - points[-2].x()
-            seg_dy = points[-1].y() - points[-2].y()
-        else:
+        if len(points) < 2:
             return
-
-        seg_len = max((seg_dx ** 2 + seg_dy ** 2) ** 0.5, 1e-9)
-        dot = abs(ux * (seg_dx / seg_len) + uy * (seg_dy / seg_len))
+        if at_start:
+            mine = _direction_away(points)
+        else:
+            mine = _direction_away(list(reversed(points)))
+        if mine is None:
+            return
+        dot = abs(ux * mine[0] + uy * mine[1])
         if dot > 0.5:
             return  # Already aligned — no corner needed
+
+        # Drop any zero-length step at this end (the grab-handle waypoint
+        # on the junction): the bend is rounded between the stub and the
+        # first real segment, and a duplicate point there leaves it sharp.
+        if at_start:
+            while len(points) > 2 and _near(points[1], points[0]):
+                del points[1]
+        else:
+            while len(points) > 2 and _near(points[-2], points[-1]):
+                del points[-2]
 
         # Add a point along the other wire's direction to create a bend
         reach = ext * 2.0
