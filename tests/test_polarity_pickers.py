@@ -81,14 +81,14 @@ def test_inverted_swatch_stores_the_pre_image_of_what_was_clicked(anchor) -> Non
 
 
 def test_diagram_row_shows_painted_colours_and_skips_palette_lookalikes(anchor) -> None:
-    from diagrammer.panels.color_swatches import PALETTE, ColorSwatchPopup
+    from diagrammer.panels.color_swatches import PALETTE_DARK, ColorSwatchPopup
     pale = QColor("#cce0ff")
     shown = P.display_color(pale, True).name()
-    # #ffffff paints as #000000, which the palette already offers.
+    # #ffffff paints as #000000, which the dark palette already offers.
     popup = ColorSwatchPopup(None, anchor, in_diagram=["#ffffff", pale.name()],
                              inverted=True)
     names = [b.property("swatch") for b in popup.swatch_buttons()]
-    assert names[len(PALETTE):] == [shown]
+    assert names[len(PALETTE_DARK):] == [shown]
     popup.close()
 
 
@@ -116,3 +116,17 @@ def test_swatch_css_shows_the_painted_colour() -> None:
     from diagrammer.panels.color_swatches import swatch_css
     assert "#ffffff" in swatch_css(QColor("#ffffff"), False)
     assert "#000000" in swatch_css(QColor("#ffffff"), True)
+
+
+def test_inverted_popup_offers_the_dark_palette(anchor) -> None:
+    from diagrammer.panels import color_swatches as cs
+    assert len(cs.PALETTE_DARK) == len(cs.PALETTE)
+    P.set_inverted(True)
+    popup = cs.pick_color(anchor, None, lambda c: None)
+    names = [b.property("swatch") for b in popup.swatch_buttons()]
+    assert names == list(cs.PALETTE_DARK)
+    got = []
+    popup.picked.connect(got.append)
+    _click(popup, "#4da6ff")
+    # Stored as the pre-image, painted as the bright blue that was clicked.
+    assert P.display_color(got[0]).name() == "#4da6ff"

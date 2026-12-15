@@ -15,7 +15,8 @@ swatch, and the Custom… dialog, shows the colour as the canvas paints it, and
 a choice is stored as its pre-image (``polarity.canonical_color``), so what
 you pick is what you see. The popup's interface stays canonical — ``initial``,
 ``in_diagram`` and ``picked`` are colours as stored — and the fixed palette
-means "this colour on screen" in either polarity.
+means "this colour on screen". While inverted the popup offers
+:data:`PALETTE_DARK`, the same roles tuned for a black page.
 """
 
 from __future__ import annotations
@@ -42,6 +43,15 @@ from diagrammer.utils import polarity
 PALETTE: tuple[str, ...] = (
     "#000000", "#404040", "#808080", "#c0c0c0", "#ffffff", "#8c564b", "#e377c2", "#9467bd",
     "#d62728", "#ff7f0e", "#f2c500", "#2ca02c", "#17becf", "#1f77b4", "#004080", "#7030a0",
+)
+#: The same sixteen roles, tuned for a black page: neutrals run white to
+#: black, and every hue is a lighter, brighter cousin of the one above so it
+#: reads on dark slides (the dark-text navy becomes a pale periwinkle). The
+#: popup offers these while polarity is inverted. Like the swatches above,
+#: they are colours *as seen*; what gets stored is their pre-image.
+PALETTE_DARK: tuple[str, ...] = (
+    "#ffffff", "#c0c0c0", "#808080", "#404040", "#000000", "#d2a679", "#ff9ed8", "#c3a6ff",
+    "#ff5c5c", "#ffa040", "#ffe14d", "#5fd35f", "#4fe0f0", "#4da6ff", "#a6c8ff", "#d08cff",
 )
 COLUMNS = 8
 MAX_RECENT = COLUMNS
@@ -141,10 +151,11 @@ class ColorSwatchPopup(QFrame):
             note = QLabel("<small>Colors as shown in inverted polarity</small>")
             note.setObjectName("invertedNote")
             lay.addWidget(note)
-        lay.addLayout(self._grid(PALETTE))
+        palette = PALETTE_DARK if self._inverted else PALETTE
+        lay.addLayout(self._grid(palette))
         # The palette already offers these on screen; drop them from the rows
         # below by what they *look* like, so nothing is offered twice.
-        on_screen = {QColor(n).name() for n in PALETTE}
+        on_screen = {QColor(n).name() for n in palette}
         in_diagram = [n for n in (self._shown(n) for n in in_diagram)
                       if n not in on_screen][:MAX_DIAGRAM]
         if in_diagram:

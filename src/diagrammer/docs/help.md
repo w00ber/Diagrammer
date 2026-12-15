@@ -763,7 +763,8 @@ Text coloured with an inline rich-text colour keeps that colour.
 **Picking colours while inverted.** Every colour picker — the swatch buttons
 in Properties and Edit Part, their swatch grids and **Custom…**, the shape
 dialog and Settings — shows colours as the canvas paints them, and the popup
-says so. Pick the colour you want to *see*: Diagrammer stores the colour that
+says so. The swatch grid swaps to a palette tuned for a black page (white
+to black neutrals, brighter hues). Pick the colour you want to *see*: Diagrammer stores the colour that
 inverts to it, so it lands on the canvas, and in exports, exactly as picked.
 The catch is the other polarity: a colour picked while inverted looks
 mirrored once you turn polarity off (a dark brown becomes a pale tan). Only
