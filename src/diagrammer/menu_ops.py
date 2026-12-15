@@ -437,6 +437,15 @@ class MenuMixin:
         self._trace_mode_act.toggled.connect(self._toggle_trace_mode)
         routing_menu.addAction(self._trace_mode_act)
 
+        self._direct_select_act = QAction("&Direct Select Tool", self)
+        self._direct_select_act.setCheckable(True)
+        self._direct_select_act.setToolTip(
+            "Select wire segments: click, Shift-click or drag a box; "
+            "then drag or Delete them")
+        self._register_shortcut(self._direct_select_act, "routing.direct_select")
+        self._direct_select_act.toggled.connect(self._toggle_direct_select)
+        routing_menu.addAction(self._direct_select_act)
+
         routing_menu.addSeparator()
 
         self._snap_grid_act = QAction("Snap to &Grid", self)

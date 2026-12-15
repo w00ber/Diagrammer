@@ -78,6 +78,13 @@ class DiagramView(QGraphicsView):
         self._selected_waypoint_conns: dict = {}  # conn instance_id → ConnectionItem
         self._trace_routing = False
         self._trace_vertices: list[QPointF] = []
+        # Direct Select tool (canvas/segment_select.py): segments, not wires.
+        self._direct_select = False
+        self._direct_press = None      # (scene pos, anchor) of a press on a selected segment
+        self._direct_drag = None       # DragSession while dragging segments
+        self._direct_box_start: QPointF | None = None
+        self._direct_box_item = None   # QGraphicsRectItem while box-selecting
+        self._direct_hover_conn = None
         # Last cursor position of a wire in progress, for redrawing it
         # when a modifier changes or an anchor is taken back.
         self._last_wire_cursor: QPointF | None = None
@@ -252,6 +259,8 @@ class DiagramView(QGraphicsView):
 
     @zoom_window_mode.setter
     def zoom_window_mode(self, value: bool) -> None:
+        if value and self._direct_select:
+            self.direct_select = False
         self._zoom_window_mode = value
         if value:
             self.setDragMode(QGraphicsView.DragMode.NoDrag)
@@ -300,11 +309,41 @@ class DiagramView(QGraphicsView):
 
     @trace_routing.setter
     def trace_routing(self, value: bool) -> None:
+        if value and self._direct_select:
+            self.direct_select = False
         self._trace_routing = value
         self._trace_vertices.clear()
         if not value and self._diagram_scene.is_connecting:
             self._diagram_scene._cancel_connection()
         self._update_cursor()
+
+    @property
+    def direct_select(self) -> bool:
+        """True while the Direct Select tool (wire segments) is on."""
+        return self._direct_select
+
+    @direct_select.setter
+    def direct_select(self, value: bool) -> None:
+        from diagrammer.canvas.segment_select import clear_segment_selection
+        value = bool(value)
+        if value == self._direct_select:
+            return
+        self._cancel_direct_gesture()
+        if value:
+            self._enter_select_mode()
+            # The tool works on segments; a whole-wire selection left
+            # standing would take Delete and arrow keys away from them.
+            self._diagram_scene.clearSelection()
+            self._direct_select = True
+            self.setDragMode(QGraphicsView.DragMode.NoDrag)
+        else:
+            self._direct_select = False
+            clear_segment_selection(self._diagram_scene)
+            self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        self._set_direct_hover(None)
+        self._update_cursor()
+        # The Tool chip and the menu check follow the scene's signal.
+        self._diagram_scene.mode_changed.emit(self._diagram_scene.mode)
 
     def _watch_scene_selection(self, scene) -> None:
         self._watched_scene = scene
@@ -346,6 +385,8 @@ class DiagramView(QGraphicsView):
         self.viewport().setCursor(cursor)
 
     def _tool_cursor_shape(self):
+        if self._direct_select:
+            return _direct_select_cursor()
         return (Qt.CursorShape.CrossCursor if self._trace_routing
                 else Qt.CursorShape.ArrowCursor)
 
@@ -367,7 +408,8 @@ class DiagramView(QGraphicsView):
         if any(it.hasCursor() for it in self.items(pos)):
             return
         want = self._tool_cursor_shape()
-        if self.viewport().cursor().shape() != want:
+        want_shape = want.shape() if hasattr(want, "shape") else want
+        if self.viewport().cursor().shape() != want_shape:
             self.viewport().setCursor(want)
 
     def current_scale(self) -> float:
@@ -1026,6 +1068,11 @@ class DiagramView(QGraphicsView):
                 item.setSelected(True)
             return
 
+        if self._direct_select and event.button() == Qt.MouseButton.LeftButton:
+            self._direct_press_event(event)
+            event.accept()
+            return
+
         # Middle-click pan
         if event.button() == Qt.MouseButton.MiddleButton:
             self._panning = True
@@ -1399,6 +1446,11 @@ class DiagramView(QGraphicsView):
     def mouseMoveEvent(self, event) -> None:
         if self._placement is not None:
             self._placement.move(event)
+        if (self._direct_select and not self._panning
+                and self._placement is None):
+            self._direct_move_event(event)
+            event.accept()
+            return
         if self._label_drag is not None:
             label, start, st = self._label_drag
             comp = label.component
@@ -1540,6 +1592,10 @@ class DiagramView(QGraphicsView):
         if self._swallow_placement_release:
             # The release of the click that placed (or cancelled) a part.
             self._swallow_placement_release = False
+            event.accept()
+            return
+        if self._direct_select and event.button() == Qt.MouseButton.LeftButton:
+            self._direct_release_event(event)
             event.accept()
             return
         if self._label_drag is not None and event.button() == Qt.MouseButton.LeftButton:
@@ -1723,6 +1779,8 @@ class DiagramView(QGraphicsView):
         from diagrammer.canvas.scene import InteractionMode
         if self._zoom_window_mode:
             self.zoom_window_mode = False
+        if self._direct_select:
+            self.direct_select = False
         if self._trace_routing:
             self._trace_routing = False
             self._trace_vertices.clear()
@@ -1743,6 +1801,198 @@ class DiagramView(QGraphicsView):
             self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
         self._diagram_scene.clear_rotation_pivot()
         self._diagram_scene.clear_alignment_ports()
+
+    # =====================================================================
+    # Direct Select tool — wire segments (canvas/segment_select.py)
+    # =====================================================================
+
+    def _direct_wires(self) -> list:
+        """Wires the Direct Select tool can pick: visible, on unlocked layers."""
+        return [
+            i for i in self._diagram_scene.items()
+            if isinstance(i, ConnectionItem) and i.isVisible()
+            and i.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+        ]
+
+    def _direct_hit(self, scene_pos: QPointF):
+        """``(wire, segment index)`` nearest *scene_pos*, or None."""
+        from diagrammer.items.connection_item import HIT_TOLERANCE
+        from diagrammer.utils.geometry import closest_point_on_segment
+        best = None
+        best_d = self.pick_tolerance(HIT_TOLERANCE * 2)
+        for conn in self._direct_wires():
+            for i in range(conn.segment_count()):
+                a, b = conn.segment_endpoints(i)
+                _, d = closest_point_on_segment(scene_pos, a, b)
+                if d < best_d:
+                    best_d = d
+                    best = (conn, i)
+        return best
+
+    def _set_direct_hover(self, hit) -> None:
+        from diagrammer.canvas.segment_select import run_span
+        old = self._direct_hover_conn
+        if old is not None:
+            old._direct_hover_span = None
+            old.update()
+        self._direct_hover_conn = None
+        if hit is not None:
+            conn, i = hit
+            conn._direct_hover_span = run_span(conn.all_points(), i, conn.closed)
+            conn.update()
+            self._direct_hover_conn = conn
+
+    def _cancel_direct_gesture(self) -> None:
+        if self._direct_drag is not None:
+            self._direct_drag.move_to(QPointF(0, 0))
+            self._direct_drag.finish()
+        self._direct_drag = None
+        self._direct_press = None
+        if self._direct_box_item is not None:
+            if self._direct_box_item.scene() is not None:
+                self._direct_box_item.scene().removeItem(self._direct_box_item)
+            self._direct_box_item = None
+        self._direct_box_start = None
+
+    def _direct_press_event(self, event) -> None:
+        """Left press with the Direct Select tool."""
+        from diagrammer.canvas.segment_select import (
+            clear_segment_selection,
+            run_span,
+            selected_segment_indices,
+        )
+        scene_pos = self.mapToScene(event.position().toPoint())
+        shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        hit = self._direct_hit(scene_pos)
+        if hit is not None:
+            conn, i = hit
+            span = run_span(conn.all_points(), i, conn.closed)
+            already = i in selected_segment_indices(conn)
+            if shift and already:
+                self._remove_direct_span(conn, span)
+                return
+            if not already:
+                if not shift:
+                    clear_segment_selection(self._diagram_scene)
+                conn._selected_segment_spans.append(span)
+                conn.update()
+            # A drag from here moves every selected segment; the grabbed
+            # run's start is what lands on the grid.
+            self._direct_press = (QPointF(scene_pos), QPointF(span[0]))
+            return
+        if not shift:
+            clear_segment_selection(self._diagram_scene)
+        from PySide6.QtWidgets import QGraphicsRectItem
+        self._direct_box_start = QPointF(scene_pos)
+        box = QGraphicsRectItem(QRectF(scene_pos, scene_pos))
+        box.setPen(QPen(QColor(0, 120, 215, 200), 0, Qt.PenStyle.DashLine))
+        box.setBrush(QBrush(QColor(0, 120, 215, 25)))
+        box.setZValue(200)
+        self._diagram_scene.addItem(box)
+        self._direct_box_item = box
+
+    def _remove_direct_span(self, conn, span) -> None:
+        """Deselect the selected run that *span* lies on."""
+        from diagrammer.canvas.segment_select import _on_span
+        mid = QPointF((span[0].x() + span[1].x()) / 2,
+                      (span[0].y() + span[1].y()) / 2)
+        conn._selected_segment_spans = [
+            s for s in conn._selected_segment_spans
+            if not (_on_span(mid, s)
+                    or _on_span(QPointF((s[0].x() + s[1].x()) / 2,
+                                        (s[0].y() + s[1].y()) / 2), span))
+        ]
+        conn.update()
+
+    def _direct_move_event(self, event) -> None:
+        scene_pos = self.mapToScene(event.position().toPoint())
+        if self._direct_box_item is not None and self._direct_box_start is not None:
+            self._direct_box_item.setRect(
+                QRectF(self._direct_box_start, scene_pos).normalized())
+            return
+        if self._direct_press is not None:
+            from diagrammer.canvas.drag import delta_landing_on_grid
+            start, anchor = self._direct_press
+            raw = scene_pos - start
+            if self._direct_drag is None:
+                if max(abs(raw.x()), abs(raw.y())) < self.pick_tolerance(3):
+                    return
+                from diagrammer.canvas.closure import Closure
+                from diagrammer.canvas.drag import DragSession
+                from diagrammer.canvas.segment_select import (
+                    SegmentsReshape,
+                    wires_with_selected_segments,
+                )
+                wires = wires_with_selected_segments(self._diagram_scene)
+                if not wires:
+                    self._direct_press = None
+                    return
+                self._set_direct_hover(None)
+                self._direct_drag = DragSession(
+                    self._diagram_scene, Closure(),
+                    reshape=SegmentsReshape(wires))
+            self._direct_drag.move_to(delta_landing_on_grid(
+                anchor, raw, self._grid_spacing, enabled=self._snap_enabled))
+            self.viewport().update()
+            return
+        if event.buttons() == Qt.MouseButton.NoButton:
+            self._set_direct_hover(self._direct_hit(scene_pos))
+
+    def _direct_release_event(self, event) -> None:
+        from diagrammer.canvas.segment_select import (
+            run_span,
+            segment_hits_rect,
+        )
+        if self._direct_drag is not None:
+            drag = self._direct_drag
+            self._direct_drag = None
+            self._direct_press = None
+            drag.commit("Move segments")
+            self.viewport().update()
+            return
+        self._direct_press = None
+        if self._direct_box_item is not None:
+            rect = self._direct_box_item.rect().normalized()
+            self._cancel_direct_gesture()
+            if rect.width() < 1e-6 and rect.height() < 1e-6:
+                return
+            for conn in self._direct_wires():
+                pts = conn.all_points()
+                taken = False
+                for i in range(conn.segment_count()):
+                    a, b = conn.segment_endpoints(i)
+                    if segment_hits_rect(a, b, rect):
+                        span = run_span(pts, i, conn.closed)
+                        if not any(_same_span(span, s)
+                                   for s in conn._selected_segment_spans):
+                            conn._selected_segment_spans.append(span)
+                        taken = True
+                if taken:
+                    conn.update()
+
+    def _nudge_direct_segments(self, key, *, fine: bool = False) -> bool:
+        """Arrow keys with the Direct Select tool. False if nothing selected."""
+        from diagrammer.canvas.closure import Closure
+        from diagrammer.canvas.drag import DragSession
+        from diagrammer.canvas.segment_select import (
+            SegmentsReshape,
+            wires_with_selected_segments,
+        )
+        from diagrammer.panels.settings_dialog import app_settings
+        wires = wires_with_selected_segments(self._diagram_scene)
+        if not wires:
+            return False
+        frac = app_settings.nudge_fraction
+        step = self._grid_spacing * (frac * 0.5 if fine else frac)
+        delta = {
+            Qt.Key.Key_Left: QPointF(-step, 0), Qt.Key.Key_Right: QPointF(step, 0),
+            Qt.Key.Key_Up: QPointF(0, -step), Qt.Key.Key_Down: QPointF(0, step),
+        }[key]
+        session = DragSession(self._diagram_scene, Closure(),
+                              reshape=SegmentsReshape(wires))
+        session.move_to(delta)
+        session.commit("Nudge segments")
+        return True
 
     def keyPressEvent(self, event) -> None:
         # Escape and the user-configured "select mode" key both return
@@ -1801,6 +2051,11 @@ class DiagramView(QGraphicsView):
                 isinstance(i, AnnotationItem) and i.is_editing
                 for i in self._diagram_scene.selectedItems()
             )
+            if not editing_annot and self._direct_select:
+                fine = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                if self._nudge_direct_segments(event.key(), fine=fine):
+                    event.accept()
+                    return
             if not editing_annot:
                 selected = [
                     i for i in self._diagram_scene.selectedItems()
@@ -2276,6 +2531,11 @@ class DiagramView(QGraphicsView):
 
     def mouseDoubleClickEvent(self, event) -> None:
         """Double-click in trace routing mode terminates the wire at the cursor."""
+        if self._direct_select and event.button() == Qt.MouseButton.LeftButton:
+            # Just a second click: the tool has no double-click gesture.
+            self._direct_press_event(event)
+            event.accept()
+            return
         if (event.button() == Qt.MouseButton.LeftButton
                 and self._trace_routing
                 and self._diagram_scene.is_connecting):
@@ -3025,3 +3285,33 @@ class DiagramView(QGraphicsView):
             margin = max(items_rect.width(), items_rect.height()) * 0.1
             items_rect.adjust(-margin, -margin, margin, margin)
         self.fitInView(items_rect, Qt.AspectRatioMode.KeepAspectRatio)
+
+
+def _same_span(a, b) -> bool:
+    from diagrammer.utils.geometry import point_distance
+    return ((point_distance(a[0], b[0]) < 0.5 and point_distance(a[1], b[1]) < 0.5)
+            or (point_distance(a[0], b[1]) < 0.5 and point_distance(a[1], b[0]) < 0.5))
+
+
+_DIRECT_CURSOR = None
+
+
+def _direct_select_cursor():
+    """A hollow arrow, after Illustrator's direct-selection pointer."""
+    global _DIRECT_CURSOR
+    if _DIRECT_CURSOR is None:
+        from PySide6.QtGui import QCursor, QPixmap, QPolygonF
+        pm = QPixmap(24, 24)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        arrow = QPolygonF([
+            QPointF(2, 2), QPointF(2, 17), QPointF(6, 13), QPointF(9, 20),
+            QPointF(11.5, 19), QPointF(8.5, 12), QPointF(14, 12),
+        ])
+        p.setPen(QPen(QColor(0, 0, 0), 1.3))
+        p.setBrush(QColor(255, 255, 255))
+        p.drawPolygon(arrow)
+        p.end()
+        _DIRECT_CURSOR = QCursor(pm, 2, 2)
+    return _DIRECT_CURSOR

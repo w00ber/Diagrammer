@@ -253,6 +253,7 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
 
     def _update_mode_label(self, mode: InteractionMode) -> None:
         self._tool_indicator.sync(self._view, self._scene)
+        self._sync_direct_select_action()
         # Sync zoom window checkbox
         if not self._view.zoom_window_mode and self._zoom_window_act.isChecked():
             self._zoom_window_act.blockSignals(True)
@@ -1315,8 +1316,9 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         "none": [
             ("canvas.select_mode", "Select mode"),
             ("routing.trace", "Connect / wire mode"),
+            ("routing.direct_select", "Direct select (wire segments)"),
             ("canvas.escape", "Exit to select mode"),
-            ("view.fit_all", "Zoom to fit"),
+            ("view.fit_all2", "Zoom to fit"),
             ("view.zoom_window", "Zoom window"),
             ("view.toggle_grid", "Toggle grid"),
             ("view.toggle_hover_names", "Toggle part names on hover"),
@@ -1555,6 +1557,16 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         elif hasattr(v, 'set_zoom_window_mode'):
             v.set_zoom_window_mode(enabled)
         self._tool_indicator.sync(self._view, self._scene)
+
+    def _toggle_direct_select(self, enabled: bool) -> None:
+        self._view.direct_select = enabled
+
+    def _sync_direct_select_action(self) -> None:
+        act = getattr(self, "_direct_select_act", None)
+        if act is not None and act.isChecked() != self._view.direct_select:
+            act.blockSignals(True)
+            act.setChecked(self._view.direct_select)
+            act.blockSignals(False)
 
     def _toggle_trace_mode(self, enabled: bool) -> None:
         if enabled:

@@ -207,7 +207,7 @@ _reg("edit.settings",  _ks("Ctrl+,"),                      description="Settings
 # ----- View -----
 _reg("view.zoom_in",   QKeySequence.StandardKey.ZoomIn,    description="Zoom In",           category="View")
 _reg("view.zoom_out",  QKeySequence.StandardKey.ZoomOut,   description="Zoom Out",          category="View")
-_reg("view.fit_all",   _ks("A"),                           description="Zoom All / Fit",    category="View")
+_reg("view.fit_all",   None,                           description="Zoom All / Fit",    category="View")
 _reg("view.fit_all2",  _ks("Ctrl+0"),                      description="Zoom All / Fit",    category="View")
 _reg("view.zoom_window", _ks("Z"),                         description="Zoom Window",       category="View")
 _reg("view.close_tab",  QKeySequence.StandardKey.Close,    description="Close Tab",         category="View")
@@ -219,6 +219,7 @@ _reg("view.toggle_hover_names", _ks("T"),                   description="Show / 
 
 # ----- Routing -----
 _reg("routing.trace",  _ks("W"),                           description="Wiring Tool", category="Routing")
+_reg("routing.direct_select", _ks("A"),                    description="Direct Select Tool (wire segments)", category="Routing")
 _reg("routing.regularize", _ks("Shift+W"),                  description="Regularize Wiring", category="Routing")
 
 # ----- Draw -----

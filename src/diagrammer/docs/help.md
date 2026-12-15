@@ -124,7 +124,7 @@ can add your own in `~/.diagrammer/modes/`.
 | Pan | Middle-click drag, or two-finger scroll on trackpad |
 | Zoom at cursor | Scroll wheel (pinch on trackpad) |
 | Zoom in/out (centered) | <kbd data-key="view.zoom_in">Ctrl++</kbd> / <kbd data-key="view.zoom_out">Ctrl+-</kbd> |
-| Zoom to fit all | <kbd data-key="view.fit_all">A</kbd> or <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
+| Zoom to fit all | <kbd data-key="view.fit_all2">Ctrl+0</kbd> |
 | Zoom to rectangle | <kbd data-key="view.zoom_window">Z</kbd>, then click-drag a rectangle (click to zoom in, Shift+click to zoom out) |
 | Show / hide grid | <kbd data-key="view.toggle_grid">G</kbd> |
 
@@ -363,10 +363,12 @@ For precise port alignment instead of center alignment:
 
 ## Wiring
 
-What the mouse does on the canvas is the **tool**: **Select**, **Wiring** or
-**Zoom** ("mode" always means the diagram's drawing mode above). The **Tool**
-chip at the top right of the canvas names it. Select is drawn quietly; while
-Wiring (<kbd data-key="routing.trace">W</kbd>) or Zoom
+What the mouse does on the canvas is the **tool**: **Select**, **Direct
+Select**, **Wiring** or **Zoom** ("mode" always means the diagram's drawing
+mode above). The **Tool** chip at the top right of the canvas names it. Select
+is drawn quietly; while Direct Select
+(<kbd data-key="routing.direct_select">A</kbd>), Wiring
+(<kbd data-key="routing.trace">W</kbd>) or Zoom
 (<kbd data-key="view.zoom_window">Z</kbd>) is on, the chip is filled in a soft
 colour and a thin frame of the same colour runs around the canvas, so you can
 tell at a glance. <kbd data-key="canvas.escape">Esc</kbd> goes back to Select.
@@ -410,6 +412,32 @@ The wire's free end shows exactly where the next waypoint will go: the nearest g
 - **Ctrl+click** a segment to insert a new waypoint
 - **Ctrl+Shift+click** a waypoint to delete it
 - **Right-click** a waypoint for a context menu with "Delete Waypoint"
+
+### Selecting wire segments (Direct Select, A)
+
+The **Direct Select** tool works on the segments of wires rather than on whole
+wires, like the direct-selection tool in Illustrator. Press
+<kbd data-key="routing.direct_select">A</kbd> (or **Routing › Direct Select
+Tool**); the pointer becomes a hollow arrow and the Tool chip reads
+**Direct Select**.
+
+- **Click** a segment to select it. A straight run is one segment, even where an
+  old bend point sits in the middle of it.
+- **Shift+click** adds a segment to the selection, or takes a selected one out.
+- **Drag a box** from empty canvas to select every segment the box touches, on
+  any wire. Shift+drag adds to what is already selected.
+- **Drag** any selected segment to move all of them together, on the grid.
+  Segments next to them stretch, or gain a corner, so every wire stays
+  horizontal and vertical and stays connected. A wire end on a part stays where
+  it is; a free end on a selected segment moves with it.
+- **Arrow keys** nudge the selected segments (Shift for a finer step).
+- <kbd data-key="edit.delete">Del</kbd> removes the selected segments. Each
+  wire splits at the gaps; every new loose end is a free wire end you can wire
+  to later, and a piece with nothing left goes. One undo puts it all back.
+
+<kbd data-key="canvas.escape">Esc</kbd> or
+<kbd data-key="canvas.select_mode">V</kbd> goes back to Select. Parts can't be
+selected with this tool.
 
 ### Free wire endpoints
 
