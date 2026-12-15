@@ -290,6 +290,32 @@ class TransformMixin:
         memory[slot] = key(pick)
         return pick
 
+    # ------------------------------------------------------- port pivot
+
+    def _port_pivot(self, items) -> QPointF | None:
+        """Scene position of the port a rotation of *items* turns about,
+        or None to turn about the centre.
+
+        The port under the pointer (drawn orange) wins, then a port
+        pinned with Shift+click. Either counts only when it belongs to
+        one of *items*: a port on a part that is not turning would make
+        the selection orbit some unrelated point, which is never what a
+        keypress over the canvas means.
+        """
+        ids = {id(i) for i in items}
+        for port in (getattr(self._scene, "hovered_port", None),
+                     getattr(self._scene, "rotation_pivot_port", None)):
+            if port is None:
+                continue
+            try:
+                if port.scene() is not self._scene:
+                    continue
+                if id(port.component) in ids:
+                    return port.scene_center()
+            except RuntimeError:  # deleted C++ object
+                continue
+        return None
+
     # ------------------------------------------------- closed-polygon helper
 
     def _rotate_closed_polygons(self, conns, degrees: float,
@@ -334,8 +360,9 @@ class TransformMixin:
     def _rotate_selected(self, degrees: float) -> None:
         """Rotate the selection rigidly by *degrees* (90 / 180 / -90 etc.).
 
-        Each item rotates internally AND orbits around the group center.
-        For internal wires (both endpoints in the rotated set) we
+        Each item rotates internally AND orbits the pivot: the port under
+        the pointer (or pinned with Shift+click) when it belongs to the
+        selection, otherwise the group center. For internal wires (both endpoints in the rotated set) we
         snapshot the full expanded route — including auto-routed bends
         that aren't stored as user waypoints — rotate the snapshot
         around the group center, and replay it as new port-local
@@ -343,9 +370,11 @@ class TransformMixin:
         re-derive its bends from the rotated key-points and pick a
         different L-shape than the rotated original.
 
-        With grid snapping on, the pivot is moved to the nearest point
-        that maps grid points onto grid points (see ``_grid_pivot``), so
-        ports that were on the grid stay on it.
+        With grid snapping on, a centre pivot is moved to the nearest
+        point that maps grid points onto grid points (see
+        ``_grid_pivot``), so ports that were on the grid stay on it. A
+        port pivot is used as is: an on-grid port already is such a
+        point, and the user asked for that one.
         """
         from diagrammer.commands.add_command import MoveComponentCommand
         from diagrammer.commands.transform_command import (
@@ -398,16 +427,18 @@ class TransformMixin:
             self._scene.undo_stack.push(RotateItemCommand(movable[0], degrees))
         else:
             # Each item rotates internally AND orbits the pivot: the
-            # group centre (a lone component's own centre), moved to the
-            # nearest point that keeps on-grid ports on the grid. One
-            # scene-center formula across every item type via
-            # _scene_center.
+            # hovered or pinned port, else the group centre (a lone
+            # component's own centre) moved to the nearest point that
+            # keeps on-grid ports on the grid. One scene-center formula
+            # across every item type via _scene_center.
             scene_centers = [_scene_center(item) for item in movable]
-            centroid = QPointF(
-                sum(p.x() for p in scene_centers) / len(scene_centers),
-                sum(p.y() for p in scene_centers) / len(scene_centers),
-            )
-            pivot = self._grid_pivot(movable, centroid, degrees=degrees)
+            pivot = self._port_pivot(movable)
+            if pivot is None:
+                centroid = QPointF(
+                    sum(p.x() for p in scene_centers) / len(scene_centers),
+                    sum(p.y() for p in scene_centers) / len(scene_centers),
+                )
+                pivot = self._grid_pivot(movable, centroid, degrees=degrees)
             orbit = _rotation_map(pivot, degrees)
             target_centers = [orbit(sc) for sc in scene_centers]
 
@@ -442,7 +473,8 @@ class TransformMixin:
 
     def _fine_rotate_selected(self, degrees: float) -> None:
         """Fine-rotate the selection by an arbitrary *degrees* around the
-        rotation pivot port (or group center if no pivot is set).
+        port under the pointer or pinned with Shift+click (when it
+        belongs to the selection), otherwise the group center.
 
         For non-90° rotations the orthogonal router can't represent the
         rotated wire shape, so internal wires (both endpoints in the
@@ -495,17 +527,11 @@ class TransformMixin:
 
         self._scene.undo_stack.beginMacro(f"Fine rotate {len(movable)} items")
 
-        # Pivot: explicit port pin > single component's first port > group center.
-        pivot = self._scene.rotation_pivot_port
-        if pivot is not None:
-            pivot_scene = pivot.scene_center()
-        elif (len(movable) == 1 and len(comp_targets) == 1
-                and comp_targets[0].ports):
-            # Single component with at least one port: spin around
-            # its first port. Decorative (port-less) components fall
-            # through to the group-center branch below.
-            pivot_scene = comp_targets[0].ports[0].scene_center()
-        else:
+        # Pivot: hovered port > Shift+click pinned port > group center.
+        # (It used to fall back to a lone part's first port, which
+        # looked arbitrary: which port is "first" is invisible.)
+        pivot_scene = self._port_pivot(movable)
+        if pivot_scene is None:
             scene_centers = [_scene_center(item) for item in movable]
             pivot_scene = QPointF(
                 sum(p.x() for p in scene_centers) / len(scene_centers),

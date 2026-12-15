@@ -158,6 +158,7 @@ class DiagramScene(QGraphicsScene):
 
         # Rotation pivot port — set via Shift+click on a port
         self._rotation_pivot_port = None  # PortItem or None
+        self._hovered_port = None  # PortItem under the pointer (orange), or None
 
         # Ports selected for alignment — set via Ctrl+click on ports
         self._alignment_ports: list = []  # list of PortItem
@@ -1757,6 +1758,34 @@ class DiagramScene(QGraphicsScene):
         if self._rotation_pivot_port is not None:
             self._rotation_pivot_port.set_target_highlight(False)
             self._rotation_pivot_port = None
+
+    # -- Hovered port (the orange dot) --
+
+    @property
+    def hovered_port(self):
+        """The port the pointer is over (drawn orange), or None.
+
+        Rotation turns about this port when its part is being rotated.
+        A port that has since left the scene or been hidden (its part
+        lost hover and selection) no longer counts.
+        """
+        port = self._hovered_port
+        if port is None:
+            return None
+        try:
+            if port.scene() is not self or not port.isVisible():
+                return None
+        except RuntimeError:  # the C++ object is gone
+            self._hovered_port = None
+            return None
+        return port
+
+    def note_port_hover(self, port, entered: bool) -> None:
+        """Record that the pointer entered or left *port*."""
+        if entered:
+            self._hovered_port = port
+        elif self._hovered_port is port:
+            self._hovered_port = None
 
     # -- Alignment port selection (Ctrl+click) --
 

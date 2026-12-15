@@ -33,6 +33,8 @@ There are two ways to rotate components:
 - **90° rotation** with the Space Bar. This is a quick way to rotate in 90° increments. By default, it rotates counter-clockwise, but if you hold Shift while pressing Space, it rotates clockwise instead.
 - **Fine rotation** with the `R` key. This rotates in 15° increments for more precise control. Again, holding Shift reverses the direction.
 
+Either kind turns the part about its centre. To turn it about one of its ports instead, hover over that port until its dot turns orange and press the key: the port stays put, and so does any wire attached to it.
+
 #### Flipping
 You can flip components horizontally or vertically with the `F` key. Pressing `F` flips horizontally, while `Shift+F` flips vertically. This is useful for components that are symmetrical
 

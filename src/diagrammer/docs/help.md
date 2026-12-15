@@ -290,20 +290,22 @@ A component is picked by its drawing, not its bounding box: click on (or within 
 |-----|--------|
 | <kbd data-key="edit.rotate_ccw">Space</kbd> | Rotate 90° counter-clockwise |
 | <kbd data-key="edit.rotate_cw">Shift+Space</kbd> | Rotate 90° clockwise |
-| <kbd data-key="edit.fine_ccw">R</kbd> | Fine rotate 15° CCW (around pivot port) |
+| <kbd data-key="edit.fine_ccw">R</kbd> | Fine rotate 15° CCW |
 | <kbd data-key="edit.fine_cw">Shift+R</kbd> | Fine rotate 15° CW |
 | <kbd data-key="edit.flip_h">F</kbd> | Flip horizontal |
 | <kbd data-key="edit.flip_v">Shift+F</kbd> | Flip vertical |
 
-With grid snapping on, 90° rotations and flips keep parts on the grid: the selection turns about the grid point (or grid-cell centre) nearest its centre, so ports that were on the grid stay on it. A single part may shift slightly — up to about half a grid cell — to make this work. Wires inside the selection keep their shape and their routing mode, so they still route orthogonally when you move a part afterwards. Fine rotation can't keep the grid, and wires inside the selection switch to Direct routing.
-
 #### Rotation pivot
 
-By default, fine rotation (R key) pivots around the component's first port. To choose a different pivot:
+Both kinds of rotation turn about the same point:
 
-1. **Shift+click** the desired port — it highlights green
-2. Press <kbd data-key="edit.fine_ccw">R</kbd> or <kbd data-key="edit.fine_cw">Shift+R</kbd> to rotate around that port
-3. Press **Escape** to clear the pivot
+- **The port under the pointer.** Hover over a port of the selected part (or of any part in a selected group) until its dot turns orange, then press <kbd data-key="edit.rotate_ccw">Space</kbd>, <kbd data-key="edit.rotate_cw">Shift+Space</kbd>, <kbd data-key="edit.fine_ccw">R</kbd> or <kbd data-key="edit.fine_cw">Shift+R</kbd>. That port stays exactly where it is, so a wire attached there keeps its end, and you can keep pressing the key to step around it.
+- **A pinned port.** **Shift+click** a port to pin it as the pivot (it pulses green); rotations then turn about it without your having to hover. Press **Escape** to clear the pin. A port under the pointer wins over the pin.
+- **Otherwise, the centre** of the selection (a lone part's own centre).
+
+A port counts only if its part is being rotated: hovering a port on some other part, or a pin left on one, is ignored and the selection turns about its centre.
+
+With grid snapping on, 90° rotations and flips about the centre keep parts on the grid: the selection turns about the grid point (or grid-cell centre) nearest its centre, so ports that were on the grid stay on it. A single part may shift slightly — up to about half a grid cell — to make this work. Turning about a port that sits on the grid keeps the grid without any shift. Wires inside the selection keep their shape and their routing mode, so they still route orthogonally when you move a part afterwards. Fine rotation can't keep the grid, and wires inside the selection switch to Direct routing.
 
 ### Groups
 
