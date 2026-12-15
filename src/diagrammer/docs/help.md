@@ -798,7 +798,15 @@ Open Settings with <kbd data-key="edit.settings">Ctrl+,</kbd>.
 
 ### Libraries
 - Which component libraries are visible
-- Additional library folders
+- **Additional Library Folders**: folders of your own component SVGs.
+  Each subfolder becomes a category in the library panel; after adding files
+  to one, <kbd data-key="file.refresh_libraries">F5</kbd> rescans. This is
+  how the standalone app picks up parts made elsewhere, for example by Claude.
+  (The shipped parts live inside the app: in `Diagrammer.app/Contents/Resources/`
+  on macOS, in the `_internal` folder beside `Diagrammer.exe` on Windows.
+  Leave them be: parts you save from the app go to
+  `~/.diagrammer/components/`, which is read first, so your copy of a part
+  wins without changing the shipped one.)
 - **External Editors** offered under Open With
 - Per-library conventions used by validation (see **Checking a Component**)
 
