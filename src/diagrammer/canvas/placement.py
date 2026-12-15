@@ -6,6 +6,11 @@ ghost under the pointer; a left click places it through the same undoable path
 as a drag-and-drop from the library panel, Shift+click places it and keeps the
 ghost for another copy, and Escape or a right click gives up.
 
+The ghost is only ever drawn under the pointer. While the pointer is off the
+canvas (still over the library panel, say) the part is armed but hidden, and
+the status bar says what a click will do; it appears where the pointer enters,
+so it never has to jump there from somewhere else.
+
 The ghost is a plain ``QGraphicsItem``, not a ``ComponentItem``: the scene's
 port, wire and save logic look for ``ComponentItem`` and so never see it.
 """
@@ -41,6 +46,8 @@ class _PlacementGhost(QGraphicsItem):
         self.setZValue(_GHOST_Z)
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         self.setAcceptHoverEvents(False)
+        # Hidden until the pointer is over the canvas: see the module docstring.
+        self.setVisible(False)
 
     def boundingRect(self) -> QRectF:
         return self._rect
@@ -75,6 +82,7 @@ class LibraryPlacement:
         self._poll.setInterval(16)
         self._poll.timeout.connect(self._track_pointer)
         self._poll.start()
+        self._show_hint()
 
     # -- where it lands --
 
@@ -101,9 +109,8 @@ class LibraryPlacement:
         if self.view.viewport().rect().contains(local):
             self.follow(QPointF(local))
         else:
-            # Off the canvas: show it in the middle so the user sees it waiting.
-            centre = self.view.viewport().rect().center()
-            self.follow(QPointF(centre))
+            # Off the canvas: stay armed but hidden until the pointer arrives.
+            self.ghost.setVisible(False)
 
     def _track_pointer(self) -> None:
         from PySide6.QtGui import QCursor
@@ -115,6 +122,30 @@ class LibraryPlacement:
         local = viewport.mapFromGlobal(glob)
         if viewport.rect().contains(local):
             self.follow(QPointF(local))
+        else:
+            self.ghost.setVisible(False)
+
+    # -- status bar hint --
+
+    def _status_bar(self):  # noqa: ANN202
+        window = self.view.window()
+        bar = getattr(window, "statusBar", None)
+        return bar() if callable(bar) else None
+
+    def _show_hint(self) -> None:
+        bar = self._status_bar()
+        if bar is None:
+            return
+        name = getattr(self.comp_def, "name", "") or "part"
+        self._hint = (f"Placing {name}: click on the canvas to place, "
+                      "Shift+click to place another, Esc to cancel")
+        bar.showMessage(self._hint)
+
+    def _clear_hint(self) -> None:
+        bar = self._status_bar()
+        hint = getattr(self, "_hint", None)
+        if bar is not None and hint and bar.currentMessage() == hint:
+            bar.clearMessage()
 
     # -- events; each returns True when it consumed the event --
 
@@ -144,6 +175,7 @@ class LibraryPlacement:
         """Take the ghost off the canvas and restore the pointer."""
         self._poll.stop()
         self._poll.deleteLater()
+        self._clear_hint()
         scene = self.ghost.scene()
         if scene is not None:
             scene.removeItem(self.ghost)
