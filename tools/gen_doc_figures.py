@@ -81,10 +81,22 @@ def isolate_home() -> Path:
 # Diagram figures
 # ---------------------------------------------------------------------------
 
-def build_lcr_coupled():
+GS_STAGES = ("parts", "rotated", "wired", "labeled")
+
+
+def build_lcr_coupled(stage: str = "wired"):
     """The Getting Started circuit: a coax feeding a parallel LCR through a
-    coupling capacitor, grounded at the bottom. Returns the Diagram."""
+    coupling capacitor, grounded at the bottom.
+
+    *stage* is how far the tutorial has got: ``parts`` (placed, nothing
+    wired), ``rotated`` (the coupling capacitor copied and turned on its
+    side), ``wired`` and ``labeled``. Every stage puts each part in the same
+    place, so the step figures line up. Returns the Diagram.
+    """
     from diagrammer.headless import Diagram
+    if stage not in GS_STAGES:
+        raise ValueError(f"stage must be one of {GS_STAGES}")
+    at = GS_STAGES.index(stage)
     lib = "SLIDES_3pt/circuits"
     d = Diagram()
     d.set_mode("circuits", "slides")
@@ -92,6 +104,16 @@ def build_lcr_coupled():
     for cid, key, x in (("L", "LCR/IND1", 200), ("C", "LCR/CAP1", 300),
                         ("R", "LCR/RES1", 400)):
         d.add(f"{lib}/{key}", (x, 0), anchor="top", id=cid)
+    d.add(f"{lib}/gnds/GND3", (300, 180), anchor="top", id="gnd")
+    # The coupling capacitor lies on its side between the coax and the top
+    # rail: bottom port at (140, -40), top port at (40, -40).
+    if at >= GS_STAGES.index("rotated"):
+        d.add(f"{lib}/LCR/CAP1", (140, -40), anchor="bottom", rotation=270,
+              id="Cc")
+    d.add(f"{lib}/µwave/coax and twp/COAX1_MED", (0, -40), anchor="right",
+          id="coax")
+    if at < GS_STAGES.index("wired"):
+        return d
     # A top and a bottom rail: a node over and under each branch, joined
     # left to right, so every wire is one straight segment.
     for rail, y, port in (("t", -40, "top"), ("b", 140, "bottom")):
@@ -100,25 +122,66 @@ def build_lcr_coupled():
             d.connect(cid, port, f"{rail}{cid}", "center")
         d.connect(f"{rail}L", "center", f"{rail}C", "center")
         d.connect(f"{rail}C", "center", f"{rail}R", "center")
-    d.attach(f"{lib}/gnds/GND3", "top", to=("bC", "center"),
-             direction="down", id="gnd")
-    # Coupling capacitor, turned on its side, then the coax feeding it.
-    d.attach(f"{lib}/LCR/CAP1", "bottom", to=("tL", "center"),
-             direction="left", gap=60, id="Cc")
-    d.attach(f"{lib}/µwave/coax and twp/COAX1_MED", "right", to=("Cc", "top"),
-             id="coax")
+    d.connect("bC", "center", "gnd", "top")
+    d.connect("Cc", "bottom", "tL", "center")
+    d.connect("coax", "right", "Cc", "top")
+    if at < GS_STAGES.index("labeled"):
+        return d
+    for cid, text in (("L", None), ("C", None), ("R", None), ("Cc", "$C_c$")):
+        _show_label(d, cid, "name", text)
+    d.text("50 Ω line", (-40, -100), size=14, id="note")
     return d
 
 
-def _write_diagram(d, out: Path, name: str, dpi: int = 144) -> None:
+def _show_label(d, cid: str, slot: str, text: str | None = None) -> None:
+    """Switch on a part's label slot, as Right-click ▸ Labels does, through
+    the same undo command the app uses."""
+    from dataclasses import replace
+    from diagrammer.commands.label_command import SetLabelStateCommand
+    item = d._items[cid]
+    old = item.label_state(slot)
+    new = replace(old, shown=True, text=text if text is not None else old.text)
+    d.undo_stack.push(SetLabelStateCommand(item, slot, old, new, "Show label"))
+
+
+EXAMPLES = REPO / "src" / "diagrammer" / "examples"
+
+
+def _write_diagram(d, out: Path, name: str, dpi: int = 144,
+                   example: str | None = None) -> None:
+    """PNG and .dgm into *out*; with *example*, also the .dgm as a bundled
+    example (File ▸ Examples…) of that name, when writing the real docs."""
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{name}.png").write_bytes(d.render_png(dpi=dpi))
     d.save(out / f"{name}.dgm")
+    if example and out.resolve() == DEFAULT_OUT.resolve():
+        d.save(EXAMPLES / f"{example}.dgm")
+
+
+@figure("gs-parts", "diagram")
+def fig_gs_parts(out: Path) -> None:
+    """Getting Started step 2: the parts placed, nothing wired."""
+    _write_diagram(build_lcr_coupled("parts"), out, "gs-parts")
+
+
+@figure("gs-rotated", "diagram")
+def fig_gs_rotated(out: Path) -> None:
+    """Getting Started step 3: the coupling capacitor copied and turned."""
+    _write_diagram(build_lcr_coupled("rotated"), out, "gs-rotated")
 
 
 @figure("lcr-coupled", "diagram")
 def fig_lcr_coupled(out: Path) -> None:
-    _write_diagram(build_lcr_coupled(), out, "lcr-coupled")
+    """Getting Started step 4: the circuit wired."""
+    _write_diagram(build_lcr_coupled("wired"), out, "lcr-coupled")
+
+
+@figure("gs-labeled", "diagram")
+def fig_gs_labeled(out: Path) -> None:
+    """Getting Started step 5, the finished circuit; also the bundled
+    example "Getting Started"."""
+    _write_diagram(build_lcr_coupled("labeled"), out, "gs-labeled",
+                   example="Getting Started")
 
 
 # ---------------------------------------------------------------------------
@@ -134,7 +197,7 @@ def _settle(app, ms: int = 50) -> None:
         app.processEvents()
 
 
-def _main_window(size=(1280, 800)):
+def _main_window(size=(1100, 680)):
     from diagrammer.headless import ensure_qapp
     app = ensure_qapp()
     from diagrammer.main_window import MainWindow
@@ -150,10 +213,12 @@ def fig_main_window(out: Path) -> None:
     """The whole window with the Getting Started circuit open: the library
     panel on the left (in Circuits · Slides), the canvas, the properties."""
     with tempfile.TemporaryDirectory() as tmp:
-        build_lcr_coupled().save(Path(tmp) / "lcr.dgm")
+        build_lcr_coupled("labeled").save(Path(tmp) / "lcr.dgm")
         app, win = _main_window()
         try:
             win._open_file(str(Path(tmp) / "lcr.dgm"))
+            _settle(app)
+            win._fit_active_view()
             _settle(app)
             out.mkdir(parents=True, exist_ok=True)
             win.grab().save(str(out / "main-window.png"))
