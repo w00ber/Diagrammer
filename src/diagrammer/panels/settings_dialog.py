@@ -106,6 +106,11 @@ class AppSettings:
         # stored colour changes; see diagrammer.utils.polarity.
         self.invert_polarity: bool = False
 
+        # View ▸ Appearance ▸ Theme Follows Polarity: keep the interface
+        # theme dark exactly when the canvas is inverted, from whichever
+        # side changes (diagrammer.utils.theme_lock).
+        self.theme_follows_polarity: bool = True
+
         # Canvas colours, independent of the interface theme above.
         # "default" is white with the stock grid (DEFAULT_CANVAS_COLORS);
         # "custom" uses custom_canvas_colors, which the user edits and which
@@ -424,6 +429,7 @@ class AppSettings:
                 "export_scale": self.export_scale,
                 "theme": self.theme,
                 "invert_polarity": self.invert_polarity,
+                "theme_follows_polarity": self.theme_follows_polarity,
                 "canvas_colors": self.canvas_colors,
                 "custom_canvas_colors": self.custom_canvas_colors,
                 "settings_dialog_size": self.settings_dialog_size,
@@ -596,6 +602,8 @@ class AppSettings:
                 self.export_scale = data.get("export_scale", self.export_scale)
                 self.invert_polarity = bool(
                     data.get("invert_polarity", self.invert_polarity))
+                self.theme_follows_polarity = bool(data.get(
+                    "theme_follows_polarity", self.theme_follows_polarity))
                 theme = data.get("theme", self.theme)
                 if theme in ("system", "light", "dark"):
                     self.theme = theme
@@ -1180,6 +1188,9 @@ class SettingsDialog(QDialog):
             radio_row.addWidget(rb)
         radio_row.addStretch()
         theme_v.addLayout(radio_row)
+        self._theme_follows_cb = QCheckBox(
+            "Theme follows polarity (Dark when the canvas is inverted)")
+        theme_v.addWidget(self._theme_follows_cb)
         theme_group.setLayout(theme_v)
         appearance_layout.addWidget(theme_group)
 
@@ -1211,6 +1222,7 @@ class SettingsDialog(QDialog):
             "canvas_colors": settings.canvas_colors,
             "custom_canvas_colors": dict(settings.custom_canvas_colors),
             "invert_polarity": settings.invert_polarity,
+            "theme_follows_polarity": settings.theme_follows_polarity,
         }
         self._appearance_edit = copy_appearance(self._appearance_orig)
 
@@ -1284,6 +1296,8 @@ class SettingsDialog(QDialog):
                 and self._edit_appearance(canvas_colors=k))
         self._polarity_cb.toggled.connect(
             lambda on: self._edit_appearance(invert_polarity=on))
+        self._theme_follows_cb.toggled.connect(
+            lambda on: self._edit_appearance(theme_follows_polarity=on))
 
         tabs.addTab(_scrollable(appearance_tab), "Appearance")
 
@@ -1645,16 +1659,19 @@ class SettingsDialog(QDialog):
             for rb in group.values():
                 rb.blockSignals(True)
         self._polarity_cb.blockSignals(True)
+        self._theme_follows_cb.blockSignals(True)
         try:
             self._theme_radios.get(e["theme"],
                                    self._theme_radios["system"]).setChecked(True)
             self._canvas_radios[e["canvas_colors"]].setChecked(True)
             self._polarity_cb.setChecked(e["invert_polarity"])
+            self._theme_follows_cb.setChecked(e["theme_follows_polarity"])
         finally:
             for group in (self._theme_radios, self._canvas_radios):
                 for rb in group.values():
                     rb.blockSignals(False)
             self._polarity_cb.blockSignals(False)
+            self._theme_follows_cb.blockSignals(False)
         custom = e["canvas_colors"] == "custom"
         colors = (e["custom_canvas_colors"] if custom
                   else DEFAULT_CANVAS_COLORS)
@@ -1666,7 +1683,20 @@ class SettingsDialog(QDialog):
         self._canvas_reset_btn.setEnabled(custom)
 
     def _edit_appearance(self, **changes) -> None:
-        self._appearance_edit.update(changes)
+        e = self._appearance_edit
+        e.update(changes)
+        if e["theme_follows_polarity"]:
+            # The same lock the menus apply (MainWindow._on_theme_selected /
+            # _set_polarity): a theme pick sets the polarity, anything else
+            # (polarity, or turning the lock on) sets the theme.
+            from diagrammer.utils.theme_lock import (
+                polarity_for_theme, system_is_dark, theme_for_polarity)
+            dark = system_is_dark()
+            if "theme" in changes:
+                e["invert_polarity"] = polarity_for_theme(e["theme"], dark)
+            else:
+                e["theme"] = theme_for_polarity(
+                    e["theme"], e["invert_polarity"], dark)
         self._sync_appearance_controls()
         self._live_apply_appearance()
 
@@ -1691,6 +1721,7 @@ class SettingsDialog(QDialog):
         self._settings.canvas_colors = state["canvas_colors"]
         self._settings.custom_canvas_colors = dict(state["custom_canvas_colors"])
         self._settings.invert_polarity = state["invert_polarity"]
+        self._settings.theme_follows_polarity = state["theme_follows_polarity"]
         if state["theme"] != old_theme:
             try:
                 from PySide6.QtWidgets import QApplication

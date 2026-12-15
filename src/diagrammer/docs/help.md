@@ -799,6 +799,16 @@ and **Settings → Appearance** is where the custom background and grid are
 picked. The menu, the Appearance submenu and Settings always show the same
 state, whichever one you changed last.
 
+**Theme Follows Polarity** (View → Appearance, on by default) keeps the
+interface theme matched to the canvas: inverting switches to the **Dark**
+theme, and turning inversion off switches to **Light**. It works the other way
+too — picking **Dark** inverts the canvas and picking **Light** restores it.
+**System** stays selected as long as your operating system's light or dark
+mode already matches the canvas; otherwise the theme becomes Light or Dark
+explicitly. When the app starts, the saved polarity wins and the theme is
+brought into line with it. Turn the option off to set the theme and the
+polarity independently. The same checkbox is in **Settings → Appearance**.
+
 Exports and **Copy Selection as Image** come out as the canvas shows them.
 SVG, PDF and the clipboard keep a transparent page (white ink, ready for a
 dark slide); PNG gets a black page. Nothing in the diagram changes — the
@@ -857,7 +867,8 @@ Open Settings with <kbd data-key="edit.settings">Ctrl+,</kbd>.
 - Per-library conventions used by validation (see **Checking a Component**)
 
 ### Appearance
-- Theme, and the background and grid colors for each theme
+- Interface theme, and whether it follows the canvas polarity
+- Canvas colors (default or custom background and grid) and Invert Polarity
 - Keyboard shortcut hints overlay: shown at startup or not, and which corner
 
 ### Annotations

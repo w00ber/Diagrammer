@@ -88,6 +88,10 @@ def win(isolate_component_overlay, isolate_app_settings, _ensure_qapp):
     from diagrammer.main_window import MainWindow
     isolate_app_settings.canvas_colors = "custom"
     isolate_app_settings.custom_canvas_colors = dict(MINE)
+    # These tests are about canvas colours and polarity; the theme lock
+    # (test_theme_lock.py) would restyle the whole QApplication on every
+    # polarity flip, which gets slow late in a long run.
+    isolate_app_settings.theme_follows_polarity = False
     w = MainWindow()
     w._apply_appearance()
     yield w

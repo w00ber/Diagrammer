@@ -72,6 +72,11 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         # document builds its renderers so the first paint is already right.
         from diagrammer.utils import polarity
         polarity.set_inverted(app_settings.invert_polarity)
+        # Theme Follows Polarity: polarity is the master, so a theme that
+        # disagrees (settings from before the option, or System after the
+        # OS changed scheme) is brought into line before the first paint.
+        self._follow_polarity_at_startup()
+        self._watch_system_color_scheme()
 
         # -- Component library --
         self._library = ComponentLibrary()
@@ -584,6 +589,57 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         app_settings.invert_polarity = bool(inverted)
         self._apply_appearance()
         app_settings.save()
+        self._follow_polarity_with_theme()
+
+    def _set_theme_follows_polarity(self, on: bool) -> None:
+        """View ▸ Appearance ▸ Theme Follows Polarity. Turning it on brings
+        the theme into line with the polarity at once."""
+        app_settings.theme_follows_polarity = bool(on)
+        app_settings.save()
+        self._sync_appearance_actions()
+        self._follow_polarity_with_theme()
+
+    def _follow_polarity_with_theme(self) -> None:
+        """With Theme Follows Polarity on, switch to the theme that matches
+        the canvas polarity: Dark when inverted, Light when not. System is
+        kept when the OS scheme already agrees."""
+        if not app_settings.theme_follows_polarity:
+            return
+        from diagrammer.utils.theme_lock import system_is_dark, theme_for_polarity
+        want = theme_for_polarity(app_settings.theme,
+                                  app_settings.invert_polarity, system_is_dark())
+        if want != app_settings.theme:
+            self._on_theme_selected(want)
+
+    def _follow_polarity_at_startup(self) -> None:
+        """The lock, applied before any widget exists: only the QApplication
+        theme and the setting change, nothing in the window to refresh."""
+        if not app_settings.theme_follows_polarity:
+            return
+        from PySide6.QtWidgets import QApplication
+
+        from diagrammer.app import apply_theme
+        from diagrammer.utils.theme_lock import system_is_dark, theme_for_polarity
+        want = theme_for_polarity(app_settings.theme,
+                                  app_settings.invert_polarity, system_is_dark())
+        app = QApplication.instance()
+        if want != app_settings.theme and app is not None:
+            apply_theme(app, want)
+            app_settings.theme = want
+            app_settings.save()
+
+    def _watch_system_color_scheme(self) -> None:
+        """Re-check the lock when the OS switches light/dark while the
+        theme is System (Qt 6.5+; silently absent before)."""
+        try:
+            from PySide6.QtGui import QGuiApplication
+            QGuiApplication.styleHints().colorSchemeChanged.connect(
+                self._on_system_color_scheme_changed)
+        except Exception:
+            logger.debug("No colour-scheme change signal", exc_info=True)
+
+    def _on_system_color_scheme_changed(self, _scheme=None) -> None:
+        self._follow_polarity_with_theme()
 
     def _set_hover_names(self, on: bool) -> None:
         """View ▸ Show Part Names on Hover: the Settings checkbox, from the
@@ -638,6 +694,8 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                 act.setChecked(key == current)
                 act.blockSignals(False)
         for name, on in (("_polarity_act", app_settings.invert_polarity),
+                         ("_theme_follows_act",
+                          app_settings.theme_follows_polarity),
                          ("_hover_names_act", app_settings.show_hover_names)):
             act = getattr(self, name, None)
             if act is not None:
@@ -665,6 +723,13 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         # regardless of theme; re-assert that pin so a style change
         # can't leak a dark Base palette into their viewports.
         self._reassert_light_surfaces()
+        # Theme Follows Polarity, from the theme side: picking a theme sets
+        # the polarity it goes with (Dark inverts, Light restores).
+        if app_settings.theme_follows_polarity:
+            from diagrammer.utils.theme_lock import polarity_for_theme, system_is_dark
+            inverted = polarity_for_theme(mode, system_is_dark())
+            if inverted != bool(app_settings.invert_polarity):
+                self._set_polarity(inverted)
 
     def _reassert_light_surfaces(self) -> None:
         """Re-pin canvas + library panel to the light surface color.
