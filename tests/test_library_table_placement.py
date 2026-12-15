@@ -288,3 +288,29 @@ def test_panel_double_click_from_a_table_returns_to_the_diagram(win):
     win._library_panel.request_place(_part(win))
     assert win._tab_widget.currentWidget() is diagram.container
     assert diagram.view.placing
+
+
+def test_ghost_stays_hidden_until_the_pointer_reaches_the_canvas(win):
+    """Armed from the library panel, the ghost is never drawn anywhere but
+    under the pointer: no parking in the middle, so no jump to the cursor."""
+    from unittest import mock
+
+    view = win._view
+    vp = view.viewport()
+    outside = vp.mapToGlobal(QPoint(-50, -50))
+    with mock.patch("PySide6.QtGui.QCursor.pos", return_value=outside):
+        win._place_from_library_table(_part(win))
+        p = view._placement
+        assert view.placing
+        assert not p.ghost.isVisible()
+        assert "click on the canvas to place" in win.statusBar().currentMessage()
+        p._track_pointer()
+        assert not p.ghost.isVisible()
+    local = QPoint(200, 160)
+    with mock.patch("PySide6.QtGui.QCursor.pos",
+                    return_value=vp.mapToGlobal(local)):
+        p._track_pointer()
+    assert p.ghost.isVisible()
+    assert p.ghost.pos() == p.ghost_pos(p.drop_point(QPointF(local)))
+    view.cancel_library_placement()
+    assert win.statusBar().currentMessage() == ""
