@@ -5,6 +5,7 @@
   <desc>Air handler (indoor unit of a split heat pump), upflow: return air in at the bottom, supply air out at the top, A-coil above the blower. Refrigerant vapor and liquid at the right, condensate and the thermostat wire at the left.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 4.5px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 6px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 2px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -26,7 +27,7 @@
   <g id="leads">
     <path class="duct" d="M40,0 V10"/>
     <path class="duct" d="M40,140 V130"/>
-    <path class="pipe" d="M80,40 H70"/>
+    <path class="vapor" d="M80,40 H70"/>
     <path class="pipe" d="M80,60 H70"/>
     <path class="pipe" d="M0,60 H10"/>
     <path class="pipe" d="M0,100 H10"/>
@@ -38,5 +39,9 @@
     <circle id="port:liquid" data-kind="liquid" fill="#cc6666" cx="80" cy="60" r="3"/>
     <circle id="port:condensate" data-kind="condensate" fill="#cc6666" cx="0" cy="60" r="3"/>
     <circle id="port:control" data-kind="control" fill="#cc6666" cx="0" cy="100" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="40.4" y="-7" data-dir="up" font-size="14">AH</text>
+    <text id="label:value" x="40.4" y="147" data-dir="down" font-size="14">3 ton</text>
   </g>
 </svg>

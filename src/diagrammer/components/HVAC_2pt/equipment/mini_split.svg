@@ -5,6 +5,7 @@
   <desc>Ductless mini-split indoor head: vapor, liquid and condensate below.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 4px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 1.5px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 1.5px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -17,7 +18,7 @@
     <line class="fine" x1="18" y1="32" x2="102" y2="32"/>
   </g>
   <g id="leads">
-    <path class="pipe" d="M20,60 V37"/>
+    <path class="vapor" d="M20,60 V37"/>
     <path class="pipe" d="M40,60 V37"/>
     <path class="pipe" d="M100,60 V37"/>
   </g>
@@ -25,5 +26,9 @@
     <circle id="port:vapor" data-kind="vapor" fill="#cc6666" cx="20" cy="60" r="3"/>
     <circle id="port:liquid" data-kind="liquid" fill="#cc6666" cx="40" cy="60" r="3"/>
     <circle id="port:condensate" data-kind="condensate" fill="#cc6666" cx="100" cy="60" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="60" y="0.2" data-dir="up" font-size="10">MS</text>
+    <text id="label:value" x="119.8" y="32.9" data-dir="right" font-size="10">12 kBTU/h</text>
   </g>
 </svg>

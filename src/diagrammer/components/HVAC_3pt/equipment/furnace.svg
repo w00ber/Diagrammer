@@ -5,6 +5,7 @@
   <desc>Gas furnace, upflow: return air in at the bottom, supply air out at the top; gas and the thermostat wire at the left, the flue (exhaust) at the right.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 4.5px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 6px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 2px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -33,5 +34,9 @@
     <circle id="port:gas" data-kind="gas" fill="#cc6666" cx="0" cy="60" r="3"/>
     <circle id="port:control" data-kind="control" fill="#cc6666" cx="0" cy="100" r="3"/>
     <circle id="port:flue" data-kind="exhaust_air" fill="#cc6666" cx="80" cy="40" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="40.8" y="-7" data-dir="up" font-size="14">F</text>
+    <text id="label:value" x="40.8" y="147" data-dir="down" font-size="14">60 kBTU/h</text>
   </g>
 </svg>

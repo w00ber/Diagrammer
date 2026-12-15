@@ -5,6 +5,7 @@
   <desc>Exhaust fan (bath or laundry), plan view: exhaust ducted out at the top.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 4px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 1.5px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 1.5px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -24,5 +25,8 @@
   </g>
   <g id="ports">
     <circle id="port:out" data-kind="exhaust_air" fill="#cc6666" cx="20" cy="0" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="20" y="58.8" data-dir="down" font-size="10">EF</text>
   </g>
 </svg>

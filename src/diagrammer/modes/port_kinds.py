@@ -106,7 +106,41 @@ def declared_kinds(library: str, modes: Iterable[Mode] | None = None
     return None if mode is None else frozenset(k.id for k in mode.port_kinds)
 
 
+def kind_lead_widths(library: str, modes: Iterable[Mode] | None = None
+                     ) -> dict[str, float] | None:
+    """``{kind: width}``: the width a lead at a port of each kind must be
+    drawn at in *library*, which is the width its kind's wire style draws in
+    the library's presentation (a wire from that port takes the style, so a
+    narrower lead would step at the join). A kind whose style names no
+    width (or no style) is left out. None when no manifest declares the
+    library or its mode declares no kinds.
+
+    This is what lets one library carry two lead weights, as HVAC does
+    (ducts heavier than pipes): svglint checks each lead against its port's
+    kind instead of against the library's single ``lead_width``."""
+    from diagrammer.modes import ManifestError
+    owner = library_owner(library, modes)
+    if owner is None or not owner[0].port_kinds:
+        return None
+    mode, pres = owner
+    lead = next((lib.lead_width for lib in pres.libraries
+                 if lib.name.casefold() == library.casefold()), None)
+    over = dict(pres.wire_styles)
+    widths: dict[str, float] = {}
+    for st in mode.wire_styles:
+        try:
+            st = st.with_fields(dict(over.get(st.id, ())))
+        except ManifestError:
+            continue
+        if st.width is not None:
+            widths[st.id] = float(st.width)
+        elif st.width_scale is not None and lead is not None:
+            widths[st.id] = float(st.width_scale) * lead
+    return {k.id: widths[k.wire_style] for k in mode.port_kinds
+            if k.wire_style in widths}
+
+
 __all__ = [
-    "compatible", "conflicts", "declared_kinds", "kind_name", "lookup",
-    "owner_mode", "style_key_for",
+    "compatible", "conflicts", "declared_kinds", "kind_lead_widths",
+    "kind_name", "lookup", "owner_mode", "style_key_for",
 ]

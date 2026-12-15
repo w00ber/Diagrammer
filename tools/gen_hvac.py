@@ -16,16 +16,17 @@ handler, line set, thermostat) with the usual extras around it.
 * **condensate**: trap, condensate pump (with its overflow-switch wire).
 * **controls**: thermostat.
 
-Ducts are heavier than pipes, so each part carries two lead weights: a duct
-lead at the duct weight, a refrigerant / condensate / control lead at the
-pipe weight, which is the library's lead weight. A lead's width is checked
+Ducts are heavier than pipes, so a part may carry more than one lead weight:
+a duct lead at the duct weight, a vapor lead at 1.5 times the pipe weight
+(the copper is bigger), and a liquid / condensate / control lead at the pipe
+weight, which is the library's lead weight. A lead's width is checked
 against its port kind's wire style (see svglint ``check_lead_width``), so a
 supply-air lead must be as wide as the Supply air style.
 
 Twins: one geometry, three weights each:
 
-    HVAC_3pt  (HVAC · Slides)  duct 6, pipe 3, outline 2
-    HVAC_2pt  (HVAC · Paper)   duct 4, pipe 2, outline 1.5
+    HVAC_3pt  (HVAC · Slides)  duct 6, vapor 4.5, pipe 3, outline 2
+    HVAC_2pt  (HVAC · Paper)   duct 4, vapor 3,   pipe 2, outline 1.5
 
 Port kinds (data-kind): ``supply_air``, ``return_air``, ``outside_air``,
 ``exhaust_air`` on ducts; ``liquid``, ``vapor``, ``condensate``, ``gas``,
@@ -55,6 +56,7 @@ WEIGHTS = {
     "HVAC_2pt": (4.0, 2.0, 1.5),
     "HVAC_3pt": (6.0, 3.0, 2.0),
 }
+VAPOR_FRAC = 1.5           # the vapor (suction) line is heavier than the liquid
 FINE_FRAC = 0.6            # fine strokes (fins, slats, blades) vs outline
 
 TEXT_SIZE = {"box": 10, "round": 11, "big": 13}
@@ -67,6 +69,7 @@ def style(duct: float, pipe: float, ol: float) -> str:
     fine = ol * FINE_FRAC
     return f"""  <style>
     .pipe {{ fill: none; stroke: #000000; stroke-width: {f(pipe)}px; stroke-linecap: butt; stroke-linejoin: miter; }}
+    .vapor {{ fill: none; stroke: #000000; stroke-width: {f(pipe * VAPOR_FRAC)}px; stroke-linecap: butt; stroke-linejoin: miter; }}
     .duct {{ fill: none; stroke: #000000; stroke-width: {f(duct)}px; stroke-linecap: butt; stroke-linejoin: miter; }}
     .ol {{ fill: #ffffff; stroke: #000000; stroke-width: {f(ol)}px; stroke-linejoin: miter; stroke-miterlimit: 10; }}
     .ln {{ fill: none; stroke: #000000; stroke-width: {f(ol)}px; stroke-linecap: butt; stroke-linejoin: miter; }}
@@ -108,6 +111,8 @@ def lead(x1, y1, x2, y2, cls="pipe"):
 def cls_of(kind: str | None, duct: bool | None = None) -> str:
     if duct is not None:
         return "duct" if duct else "pipe"
+    if kind == "vapor":
+        return "vapor"
     return "duct" if kind in DUCT_KINDS else "pipe"
 
 

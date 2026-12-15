@@ -5,6 +5,7 @@
   <desc>Heat pump outdoor unit, fan seen from above: vapor and liquid lines and the control wire at the left.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 4.5px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 6px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 2px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -21,7 +22,7 @@
     <circle class="solid" cx="50" cy="40" r="3.24"/>
   </g>
   <g id="leads">
-    <path class="pipe" d="M0,20 H10"/>
+    <path class="vapor" d="M0,20 H10"/>
     <path class="pipe" d="M0,40 H10"/>
     <path class="pipe" d="M0,60 H10"/>
   </g>
@@ -32,5 +33,9 @@
     <circle id="port:vapor" data-kind="vapor" fill="#cc6666" cx="0" cy="20" r="3"/>
     <circle id="port:liquid" data-kind="liquid" fill="#cc6666" cx="0" cy="40" r="3"/>
     <circle id="port:control" data-kind="control" fill="#cc6666" cx="0" cy="60" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="54.4" y="0" data-dir="up" font-size="14"></text>
+    <text id="label:value" x="54.4" y="80" data-dir="down" font-size="14">3 ton</text>
   </g>
 </svg>

@@ -40,7 +40,7 @@ SIDECAR_NAME = "library.json"
 #: user adjusts a profile through Settings or a ``library.json`` sidecar.
 def _builtin_profiles() -> dict[str, LibraryProfile]:
     from diagrammer.modes import builtin_modes, library_profiles
-    from diagrammer.modes.port_kinds import declared_kinds
+    from diagrammer.modes.port_kinds import declared_kinds, kind_lead_widths
     modes = builtin_modes()
     return {
         name: LibraryProfile(
@@ -48,6 +48,8 @@ def _builtin_profiles() -> dict[str, LibraryProfile]:
             lead_width=spec.lead_width, corner_radius=spec.corner_radius,
             linecap=spec.linecap, linejoin=spec.linejoin, source="builtin",
             port_kinds=declared_kinds(name, modes),
+            kind_widths=tuple(sorted(
+                (kind_lead_widths(name, modes) or {}).items())),
         )
         for name, spec in library_profiles().items()
     }
@@ -105,6 +107,7 @@ def _coerce(name: str, raw: Mapping, base: LibraryProfile,
         "linejoin": base.linejoin,
         "ignored_checks": base.ignored_checks,
         "port_kinds": base.port_kinds,
+        "kind_widths": base.kind_widths,
         "source": source,
     }
     merged.update(kw)

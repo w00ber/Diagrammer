@@ -54,9 +54,9 @@ def test_kinds_are_parsed():
 
 def test_which_modes_declare_kinds():
     # Phase 4: the vacuum mode is the first to declare kinds; phase 5
-    # plumbing, phase 6 house electrical.
+    # plumbing, phase 6 house electrical, then HVAC (ordered before it).
     assert [m.id for m in builtin_modes() if m.port_kinds] == [
-        "vacuum", "plumbing", "electrical"]
+        "vacuum", "plumbing", "hvac", "electrical"]
 
 
 def test_vacuum_kinds_mate_generic_with_sized():

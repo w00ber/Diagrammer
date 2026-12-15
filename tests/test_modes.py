@@ -23,13 +23,19 @@ from diagrammer.svglint.model import LibraryProfile
 REPO = Path(__file__).resolve().parent.parent
 
 
-def _profile(name, display, lead, radius, linejoin="round", kinds=()):
+def _profile(name, display, lead, radius, linejoin="round", kinds=(),
+             widths=None):
+    # A mode with kinds gives each the width of its style (HVAC: ducts at
+    # one weight, pipes at another); else every kind draws at the lead.
+    if widths is None:
+        widths = dict.fromkeys(kinds, lead) if lead is not None else {}
     return LibraryProfile(name=name, display_name=display, grid=20.0,
                           lead_width=lead, corner_radius=radius,
                           linecap="butt", linejoin=linejoin, source="builtin",
                           # phase 3: a declared library checks port kinds
                           # against its mode's (phase 4: Vacuum's).
-                          port_kinds=frozenset(kinds))
+                          port_kinds=frozenset(kinds),
+                          kind_widths=tuple(sorted(widths.items())))
 
 
 VACUUM_KINDS = ("vac", "gas", "kf16", "kf25", "kf40", "cf133", "cf275",
@@ -38,6 +44,13 @@ PLUMBING_KINDS = ("cold", "hot", "drain", "vent", "gas", "heat_supply",
                   "heat_return", "solar")
 ELECTRICAL_KINDS = ("line", "line240", "switched", "low_voltage", "data",
                     "coax", "ground")
+HVAC_KINDS = ("supply_air", "return_air", "outside_air", "exhaust_air",
+              "liquid", "vapor", "condensate", "gas", "control")
+
+
+def _hvac_widths(pipe, duct):
+    return {**dict.fromkeys(HVAC_KINDS, pipe),
+            **dict.fromkeys(HVAC_KINDS[:4], duct), "vapor": 1.5 * pipe}
 
 
 #: BUILTIN_PROFILES as it was hardcoded, in its order (plus port_kinds).
@@ -55,6 +68,11 @@ LEGACY_PROFILES = {
                              None, "miter", PLUMBING_KINDS),
     "PLUMBING_3pt": _profile("PLUMBING_3pt", "Plumbing Slides (3 pt)", 3.0,
                              None, "miter", PLUMBING_KINDS),
+    # the HVAC mode: ducts and the vapor line heavier than pipes
+    "HVAC_2pt": _profile("HVAC_2pt", "HVAC Paper (2 pt)", 2.0, None, "miter",
+                         HVAC_KINDS, _hvac_widths(2.0, 4.0)),
+    "HVAC_3pt": _profile("HVAC_3pt", "HVAC Slides (3 pt)", 3.0, None, "miter",
+                         HVAC_KINDS, _hvac_widths(3.0, 6.0)),
     # phase 6: the house electrical mode
     "ELECTRICAL_2pt": _profile("ELECTRICAL_2pt", "Electrical Paper (2 pt)",
                                2.0, None, "miter", ELECTRICAL_KINDS),
@@ -68,8 +86,9 @@ LEGACY_PROFILES = {
 def test_shipped_modes():
     got = {m.id: m for m in modes.builtin_modes()}
     assert list(got) == ["circuits", "cryo_wiring", "vacuum", "plumbing",
-                         "electrical", "flair", "flowchart", "open"]
+                         "hvac", "electrical", "flair", "flowchart", "open"]
     assert got["electrical"].is_twin_set
+    assert got["hvac"].is_twin_set
     assert got["vacuum"].is_twin_set
     assert got["plumbing"].is_twin_set
     assert [p.id for p in got["circuits"].presentations] == ["paper", "slides"]
@@ -91,10 +110,12 @@ def test_twin_and_weight_libraries_unchanged():
     assert TWIN_LIBRARIES == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0,
                               "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
                               "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0,
+                              "HVAC_2pt": 2.0, "HVAC_3pt": 3.0,
                               "ELECTRICAL_2pt": 2.0, "ELECTRICAL_3pt": 3.0}
     assert list(TWIN_LIBRARIES) == ["PAPER_2pt", "SLIDES_3pt",
                                     "JOETEK_2pt", "JOETEK_3pt",
                                     "PLUMBING_2pt", "PLUMBING_3pt",
+                                    "HVAC_2pt", "HVAC_3pt",
                                     "ELECTRICAL_2pt", "ELECTRICAL_3pt"]  # menu order
     assert WEIGHT_LIBRARIES == TWIN_LIBRARIES
 
@@ -106,10 +127,11 @@ def test_gen_labels_constants_unchanged():
     spec.loader.exec_module(mod)
     assert mod.LIBRARIES == ("PAPER_2pt", "SLIDES_3pt", "JOETEK_2pt",
                              "JOETEK_3pt", "PLUMBING_2pt", "PLUMBING_3pt",
-                             "ELECTRICAL_2pt", "ELECTRICAL_3pt")
+                             "HVAC_2pt", "HVAC_3pt", "ELECTRICAL_2pt", "ELECTRICAL_3pt")
     assert mod.LABEL_SIZE == {"PAPER_2pt": 10.0, "SLIDES_3pt": 14.0,
                               "JOETEK_2pt": 10.0, "JOETEK_3pt": 14.0,
                               "PLUMBING_2pt": 10.0, "PLUMBING_3pt": 14.0,
+                              "HVAC_2pt": 10.0, "HVAC_3pt": 14.0,
                               "ELECTRICAL_2pt": 10.0, "ELECTRICAL_3pt": 14.0}
     assert mod.LABEL_FONT == dict.fromkeys(mod.LIBRARIES)
     assert mod.PORT_SIZES == {"PAPER_2pt": (24.0, 16.0),
@@ -145,11 +167,12 @@ def test_svglint_without_pyyaml_or_pyside6():
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert ("['CRYO_WIRING_6pt', 'ELECTRICAL_2pt', 'ELECTRICAL_3pt', "
-            "'FLAIR', 'JOETEK_2pt', 'JOETEK_3pt', "
+            "'FLAIR', 'HVAC_2pt', 'HVAC_3pt', 'JOETEK_2pt', 'JOETEK_3pt', "
             "'PAPER_2pt', 'PLUMBING_2pt', 'PLUMBING_3pt', 'SLIDES_3pt', "
             "'flowchart'] {'PAPER_2pt': 2.0, 'SLIDES_3pt': 3.0, "
             "'JOETEK_2pt': 2.0, 'JOETEK_3pt': 3.0, 'PLUMBING_2pt': 2.0, "
-            "'PLUMBING_3pt': 3.0, 'ELECTRICAL_2pt': 2.0, "
+            "'PLUMBING_3pt': 3.0, 'HVAC_2pt': 2.0, 'HVAC_3pt': 3.0, "
+            "'ELECTRICAL_2pt': 2.0, "
             "'ELECTRICAL_3pt': 3.0}") in out.stdout
 
 
@@ -217,6 +240,7 @@ def test_user_overlay_replaces_by_id_and_skips_broken(tmp_path, caplog):
                                          "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
                                          "PLUMBING_2pt": 2.0,
                                          "PLUMBING_3pt": 3.0,
+                                         "HVAC_2pt": 2.0, "HVAC_3pt": 3.0,
                                          "ELECTRICAL_2pt": 2.0,
                                          "ELECTRICAL_3pt": 3.0}
     assert "broken.yaml" in caplog.text
@@ -224,6 +248,7 @@ def test_user_overlay_replaces_by_id_and_skips_broken(tmp_path, caplog):
     assert modes.twin_libraries() == {"PAPER_2pt": 2.0, "SLIDES_3pt": 3.0,
                                       "JOETEK_2pt": 2.0, "JOETEK_3pt": 3.0,
                                       "PLUMBING_2pt": 2.0, "PLUMBING_3pt": 3.0,
+                              "HVAC_2pt": 2.0, "HVAC_3pt": 3.0,
                               "ELECTRICAL_2pt": 2.0, "ELECTRICAL_3pt": 3.0}
 
 
@@ -261,7 +286,8 @@ def test_mcp_instructions_list_libraries_from_manifests():
     assert ("Pick ONE per diagram: Circuits: PAPER_2pt (papers), SLIDES_3pt "
             "(talks); Cryo wiring: CRYO_WIRING_6pt (fridge wiring); Vacuum: "
             "JOETEK_2pt (papers), JOETEK_3pt (talks); Plumbing: PLUMBING_2pt "
-            "(papers), PLUMBING_3pt (talks); House electrical: ELECTRICAL_2pt "
+            "(papers), PLUMBING_3pt (talks); HVAC: HVAC_2pt (papers), HVAC_3pt "
+            "(talks); House electrical: ELECTRICAL_2pt "
             "(papers), ELECTRICAL_3pt (talks).") in guide
     # Shared libraries are spelled as their folders, the way keys are.
     assert "flair/ (photon arrows" in guide and "flowchart/ (flowcharts)" in guide

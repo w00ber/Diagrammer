@@ -5,6 +5,7 @@
   <desc>Range hood: exhaust ducted out at the top.</desc>
   <style>
     .pipe { fill: none; stroke: #000000; stroke-width: 3px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .vapor { fill: none; stroke: #000000; stroke-width: 4.5px; stroke-linecap: butt; stroke-linejoin: miter; }
     .duct { fill: none; stroke: #000000; stroke-width: 6px; stroke-linecap: butt; stroke-linejoin: miter; }
     .ol { fill: #ffffff; stroke: #000000; stroke-width: 2px; stroke-linejoin: miter; stroke-miterlimit: 10; }
     .ln { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -20,5 +21,8 @@
   </g>
   <g id="ports">
     <circle id="port:out" data-kind="exhaust_air" fill="#cc6666" cx="30" cy="0" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" x="30" y="57" data-dir="down" font-size="14">HOOD</text>
   </g>
 </svg>
