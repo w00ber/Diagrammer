@@ -620,6 +620,11 @@ class MenuMixin:
             help_menu.addAction(act)
         help_menu.addSeparator()
 
+        tour_act = QAction("Show &Tour", self)
+        tour_act.setMenuRole(QAction.MenuRole.NoRole)
+        tour_act.triggered.connect(lambda: self.start_tour(force=True))
+        help_menu.addAction(tour_act)
+
         # Help ▸ Tutorials: Getting Started, then every docs/tutorials/*.md.
         from diagrammer.panels.help_window import tutorials
         tut_menu = help_menu.addMenu("&Tutorials")

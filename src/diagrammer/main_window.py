@@ -1929,6 +1929,29 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         from diagrammer.panels.help_window import HelpWindow
         HelpWindow.show_help(self)
 
+    def start_tour(self, force: bool = False) -> None:
+        """The first-launch coach marks (panels/coachmarks.py).
+
+        Called by ``__main__`` after the window is shown, so tests that
+        build a MainWindow never see it. Without *force* it runs only until
+        it has been seen or skipped once; Help ▸ Show Tour forces it.
+        """
+        from diagrammer.panels.settings_dialog import app_settings
+        if not force and not app_settings.show_coach_marks:
+            return
+        old = getattr(self, "_coach", None)
+        if old is not None:
+            old.stop()
+        from diagrammer.panels.coachmarks import MARKS, CoachSeries
+
+        def _seen() -> None:
+            if app_settings.show_coach_marks:
+                app_settings.show_coach_marks = False
+                app_settings.save()
+
+        self._coach = CoachSeries(self, MARKS, _seen)
+        self._coach.start()
+
     def _show_tutorial(self) -> None:
         from diagrammer.panels.help_window import HelpWindow
         HelpWindow.show_tutorial(self)
