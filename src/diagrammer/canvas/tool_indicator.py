@@ -1,4 +1,4 @@
-"""The Tool readout above each canvas: Select, Wiring or Zoom.
+"""The Tool readout above each canvas: Select, Direct Select, Wiring or Zoom.
 
 "Mode" means the document's drawing mode (Circuits, Vacuum, ... with its
 presentation), shown on the library panel. What the mouse does on the canvas
@@ -19,10 +19,12 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 SELECT = "select"
 WIRING = "wiring"
 ZOOM = "zoom"
+DIRECT = "direct"
 
 #: Chip text for each tool. The glyph is only on the non-resting tools.
 TOOL_TEXT = {
     SELECT: "Select",
+    DIRECT: "◇ Direct Select",
     WIRING: "✎ Wiring",
     ZOOM: "⌕ Zoom",
 }
@@ -34,10 +36,12 @@ PALETTE = {
     "light": {
         WIRING: ("#F0C0C0", "#6E2A2A", "#D98888"),
         ZOOM: ("#C6DEEC", "#1E4A66", "#7FB0CF"),
+        DIRECT: ("#D3E6C1", "#2F4A1C", "#93BD73"),
     },
     "dark": {
         WIRING: ("#DCA3A3", "#2B2B2B", "#DCA3A3"),
         ZOOM: ("#8CD0D3", "#2B2B2B", "#8CD0D3"),
+        DIRECT: ("#9FC59F", "#2B2B2B", "#9FC59F"),
     },
 }
 
@@ -51,6 +55,8 @@ def tool_for(view, scene) -> str:
     from diagrammer.canvas.scene import InteractionMode
     if getattr(view, "zoom_window_mode", False):
         return ZOOM
+    if getattr(view, "direct_select", False):
+        return DIRECT
     if (getattr(view, "trace_routing", False)
             or scene.mode == InteractionMode.CONNECT):
         return WIRING
@@ -83,7 +89,8 @@ class ToolIndicator(QWidget):
         self._chip = QLabel()
         self._chip.setTextFormat(Qt.TextFormat.RichText)
         self._chip.setToolTip(
-            "The canvas tool: Select, Wiring (W) or Zoom (Z). "
+            "The canvas tool: Select, Direct Select (A, wire segments), "
+            "Wiring (W) or Zoom (Z). "
             "Esc returns to Select.")
         lay.addWidget(self._caption)
         lay.addWidget(self._chip)
@@ -96,8 +103,9 @@ class ToolIndicator(QWidget):
         return self._tool
 
     def text(self) -> str:
-        """The tool's plain name, e.g. ``"Wiring"``."""
-        return TOOL_TEXT[self._tool].split()[-1]
+        """The tool's plain name, e.g. ``"Wiring"`` or ``"Direct Select"``."""
+        text = TOOL_TEXT[self._tool]
+        return text if self._tool == SELECT else text.split(" ", 1)[1]
 
     def set_tool(self, tool: str) -> None:
         if tool not in TOOL_TEXT:

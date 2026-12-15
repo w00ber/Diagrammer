@@ -318,6 +318,7 @@ class DocumentTabsMixin:
             # Zoom-window is a transient mode of one view; leaving it armed on
             # a hidden tab would ambush the user on return.
             previous.view.zoom_window_mode = False
+            previous.view.direct_select = False
             previous.view.cancel_library_placement()
         self._active_doc = doc
         if doc in self._doc_history:
@@ -333,6 +334,8 @@ class DocumentTabsMixin:
             act.setChecked(name == "_trace_mode_act" and doc.view.trace_routing)
             act.blockSignals(False)
         doc.tool_indicator.sync(doc.view, doc.scene)
+        if hasattr(self, "_sync_direct_select_action"):
+            self._sync_direct_select_action()
 
         self._sync_panels_to_document()
         self._sync_labels_hidden_action()
