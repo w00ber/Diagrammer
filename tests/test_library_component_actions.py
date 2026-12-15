@@ -306,6 +306,30 @@ def test_can_revert_only_for_a_fork(win, monkeypatch) -> None:
         win._library.get("flowchart/mine/decision"))
 
 
+
+def test_reverting_a_moved_copy_brings_the_shipped_part_back(
+        win, monkeypatch, tmp_path: Path) -> None:
+    """Regression (found testing on Windows, not platform-specific): Move to
+    Category forks *and* hides the shipped part, so reverting must un-hide it
+    or the component is gone from every category."""
+    _accept_move(monkeypatch, "flowchart/mine")
+    win._component_actions.move_to_category(win._library.get(KEY))
+    assert win._library.get(KEY) is None
+    copy = win._library.get("flowchart/mine/decision")
+    landed = tmp_path / "trash" / "decision.svg"
+    landed.parent.mkdir()
+
+    def fake_trash(p):
+        Path(p).replace(landed)
+        return landed
+    monkeypatch.setattr("diagrammer.io.trash.move_to_trash", fake_trash)
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: QMessageBox.StandardButton.Yes)
+    win._component_actions.revert_to_builtin(copy)
+    assert win._library.get("flowchart/mine/decision") is None
+    assert win._library.get(KEY) is not None
+    assert not win._overrides.hidden
+
 # ==========================================================================
 # the canvas route into the inspector
 # ==========================================================================

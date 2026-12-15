@@ -338,7 +338,14 @@ class ComponentActions:
         elif clicked is trash_btn:
             self._trash(comp_def)
 
-    def _trash(self, comp_def: ComponentDef) -> None:
+    def _trash(self, comp_def: ComponentDef, *,
+               show_builtin: str | None = None) -> None:
+        """Move the user's file to the Trash and drop its records.
+
+        *show_builtin* is a built-in's rel path to un-hide in the same index
+        save: reverting a copy that Move to Category made must bring back
+        the shipped part the move hid, or the component is gone everywhere.
+        """
         from diagrammer.io.trash import move_to_trash
 
         source = Path(comp_def.svg_path)
@@ -349,6 +356,8 @@ class ComponentActions:
                 self._w, "Could Not Delete",
                 f"{exc}\n\nThe file was left where it is.")
             return
+        if show_builtin:
+            self.index.unhide("builtin", show_builtin)
         rel = rel_posix(source, self.overlay_root) or str(source)
         self.index.forget(rel)
         self.index.record_delete(rel=rel, trash=landed)
@@ -382,7 +391,8 @@ class ComponentActions:
             QMessageBox.StandardButton.No)
         if reply != QMessageBox.StandardButton.Yes:
             return
-        self._trash(comp_def)
+        origin = self.index.overrides.get(rel, {}).get("origin_rel")
+        self._trash(comp_def, show_builtin=origin)
 
     def compare_with_builtin(self, comp_def: ComponentDef) -> None:
         self._w.open_component_inspector(Path(comp_def.svg_path))
