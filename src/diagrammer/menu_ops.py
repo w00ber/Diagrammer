@@ -620,9 +620,15 @@ class MenuMixin:
             help_menu.addAction(act)
         help_menu.addSeparator()
 
-        tutorial_act = QAction("&Tutorial", self)
-        tutorial_act.triggered.connect(self._show_tutorial)
-        help_menu.addAction(tutorial_act)
+        # Help ▸ Tutorials: Getting Started, then every docs/tutorials/*.md.
+        from diagrammer.panels.help_window import tutorials
+        tut_menu = help_menu.addMenu("&Tutorials")
+        for filename, title in tutorials():
+            act = QAction(title, self)
+            act.setMenuRole(QAction.MenuRole.NoRole)
+            act.triggered.connect(
+                lambda _=False, f=filename: HelpWindow.show_doc(f, self))
+            tut_menu.addAction(act)
 
         # Toggle for the floating on-canvas shortcut cheat-sheet. Kept as a
         # single-key ('?') menu action like the other single-key shortcuts, so

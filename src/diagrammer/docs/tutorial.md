@@ -190,14 +190,22 @@ The complete list is the last chapter of the [help](help.md).
 
 ## Where to go next
 
-The help (<kbd data-key="help.help">F1</kbd>) covers each of these in depth:
+Each of these is a short tutorial of its own, about five minutes, under
+**Help ▸ Tutorials**:
 
-- **Wiring**: corners, junctions, crossings, signal-flow arrows, end dots,
-  and checking that wire weights match their parts.
-- **Modes and presentations**: turning a Paper figure into a Slides one in
-  one step, and the other kinds of diagram (cryogenic wiring, vacuum,
-  plumbing, HVAC, house electrical).
-- **Selecting and Arranging**: alignment, groups, layers, stretching parts.
-- **Placing and Managing Components**: the table view, favourites, and
-  keeping your own copies of parts.
-- **Making Components**: drawing your own parts and checking them.
+- [Wiring in Depth](tutorials/10-wiring.md): corners, editing wires,
+  junctions and crossings, arrows and end dots, matching wire weights.
+- [Labels, Text and Math](tutorials/20-labels-and-text.md): label slots,
+  LaTeX, free text and shapes.
+- [Modes and Presentations](tutorials/30-modes-and-presentations.md):
+  turning this slide into a paper figure in one step, and the other kinds
+  of diagram.
+- [Selecting and Arranging](tutorials/40-arranging.md): alignment, groups,
+  stacking and layers.
+- [Saving, Exporting and Sharing](tutorials/50-saving-and-sharing.md):
+  files, pasting into slides, export scale, dark slides.
+- [Your Own Parts](tutorials/60-your-own-parts.md): restyling a part,
+  making parts, editing the library, adding folders of parts.
+
+The [help](help.md) (<kbd data-key="help.help">F1</kbd>) is the full
+reference.

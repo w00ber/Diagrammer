@@ -8,6 +8,10 @@
 
 Diagrammer is a tool for building diagrams using SVG components. Drag components from the **Component Library** panel onto the canvas (or double-click one and click where it goes), connect their ports with wires, and arrange them into circuit schematics, flowcharts, or general diagrams.
 
+New here? **Help ▸ Tutorials ▸ Getting Started** walks through a first
+circuit in about ten minutes, and the other tutorials in that menu take
+one topic each.
+
 ### Basic workflow
 
 1. **Place components** — drag from the library panel, or search by name

@@ -85,26 +85,29 @@ GS_STAGES = ("parts", "stretched", "rotated", "wired", "labeled")
 
 #: The coax lead-in: the cut-end coax, so the line reads as continuing off
 #: the figure, and how far step 2 stretches it.
-GS_COAX = "SLIDES_3pt/circuits/µwave/coax and twp/COAX1_MED_LCUT"
+GS_COAX = "circuits/µwave/coax and twp/COAX1_MED_LCUT"  # under a library
 GS_COAX_STRETCH = 80.0
 
 
-def build_lcr_coupled(stage: str = "wired"):
+def build_lcr_coupled(stage: str = "wired", library: str = "SLIDES_3pt",
+                      values: bool = False):
     """The Getting Started circuit: a coax feeding a parallel LCR through a
     coupling capacitor, grounded at the bottom.
 
     *stage* is how far the tutorial has got: ``parts`` (placed, nothing
     wired), ``stretched`` (the coax lengthened), ``rotated`` (the coupling capacitor copied and turned on its
     side), ``wired`` and ``labeled``. Every stage puts each part in the same
-    place, so the step figures line up. Returns the Diagram.
+    place, so the step figures line up. *library* is ``SLIDES_3pt`` or its
+    twin ``PAPER_2pt``. *values* also shows each part's value label, with
+    the text the labels tutorial types in. Returns the Diagram.
     """
     from diagrammer.headless import Diagram
     if stage not in GS_STAGES:
         raise ValueError(f"stage must be one of {GS_STAGES}")
     at = GS_STAGES.index(stage)
-    lib = "SLIDES_3pt/circuits"
+    lib = f"{library}/circuits"
     d = Diagram()
-    d.set_mode("circuits", "slides")
+    d.set_mode("circuits", "paper" if library.startswith("PAPER") else "slides")
     # The three branches, 100 pt apart, tops on y = 0.
     for cid, key, x in (("L", "LCR/IND1", 200), ("C", "LCR/CAP1", 300),
                         ("R", "LCR/RES1", 400)):
@@ -116,7 +119,7 @@ def build_lcr_coupled(stage: str = "wired"):
         d.add(f"{lib}/LCR/CAP1", (140, -40), anchor="bottom", rotation=270,
               id="Cc")
     stretch = GS_COAX_STRETCH if at >= GS_STAGES.index("stretched") else None
-    d.add(GS_COAX, (0, -40), anchor="right", stretch=stretch, id="coax")
+    d.add(f"{library}/{GS_COAX}", (0, -40), anchor="right", stretch=stretch, id="coax")
     if at < GS_STAGES.index("wired"):
         return d
     # A top and a bottom rail: a node over and under each branch, joined
@@ -134,7 +137,12 @@ def build_lcr_coupled(stage: str = "wired"):
         return d
     for cid, text in (("L", None), ("C", None), ("R", None), ("Cc", "$C_c$")):
         _show_label(d, cid, "name", text)
-    d.text("50 Ω line", (-40, -100), size=14, id="note")
+    if values:
+        for cid, text in (("L", "10 nH"), ("C", "1 pF"),
+                          ("R", "50 Ω")):
+            _show_label(d, cid, "value", text)
+    d.text("50 Ω line", (-40, -100),
+           size=10 if library.startswith("PAPER") else 14, id="note")
     return d
 
 
@@ -185,6 +193,20 @@ def fig_gs_rotated(out: Path) -> None:
 def fig_lcr_coupled(out: Path) -> None:
     """Getting Started step 4: the circuit wired."""
     _write_diagram(build_lcr_coupled("wired"), out, "lcr-coupled")
+
+
+@figure("labels-values", "diagram")
+def fig_labels_values(out: Path) -> None:
+    """Labels tutorial: names and values shown, one value typed as math."""
+    _write_diagram(build_lcr_coupled("labeled", values=True), out,
+                   "labels-values")
+
+
+@figure("modes-paper", "diagram")
+def fig_modes_paper(out: Path) -> None:
+    """Modes tutorial: the Getting Started circuit in Circuits · Paper."""
+    _write_diagram(build_lcr_coupled("labeled", library="PAPER_2pt"), out,
+                   "modes-paper")
 
 
 @figure("gs-labeled", "diagram")
