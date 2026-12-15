@@ -382,9 +382,9 @@ For precise routing with waypoints:
 3. Click on empty space to place waypoints (anchor points)
 4. Click a target port to complete the connection
 5. **Double-click** on empty space to finish with a free end
-6. Right-click or **Escape** to cancel
+6. **Escape** (or **Backspace**) takes back the last waypoint; with none left it drops the wire, and one more **Escape** leaves trace mode. Right-click drops the wire at once.
 
-**Shift** while placing waypoints constrains to horizontal or vertical.
+The wire's free end shows exactly where the next waypoint will go: the nearest grid point, or the port or wire it will snap to. Hold **Shift** to snap to a finer grid instead: 5 pt on a 10, 20 or 25 pt grid (the port pitch of the shipped parts), 1 pt on a 5 pt grid, 0.5 pt on a 1 pt grid. Hold **Ctrl** (**Cmd** on macOS) to lock the segment to horizontal or vertical; it still snaps along that line, so a wire leaving an off-grid port stays straight. Shift and Ctrl combine.
 
 ### Starting from existing wires
 

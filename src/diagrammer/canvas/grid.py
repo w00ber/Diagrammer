@@ -24,6 +24,38 @@ def snap_to_grid(pos: QPointF, spacing: float) -> QPointF:
     return QPointF(x, y)
 
 
+# Fine-snap ladder, largest first. 5 pt leads because it is the house port
+# pitch (svg-component-spec, House Conventions): any grid that is a multiple
+# of 5 subdivides onto the lines every port sits on. Below that, decimal
+# steps. A grid whose spacing is on none of these falls back to quarters.
+_FINE_STEPS = (5.0, 1.0, 0.5, 0.1, 0.05, 0.01)
+# More subdivisions than this is no longer a grid you can aim at.
+_MAX_FINE_DIVISIONS = 20
+
+
+def fine_grid_step(spacing: float) -> float:
+    """The Shift-snap subdivision for a grid of *spacing* points.
+
+    The largest step from ``_FINE_STEPS`` that is smaller than *spacing*
+    and divides it evenly, so every coarse grid point is also a fine one:
+    20 and 10 pt give 5 pt, 5 pt gives 1 pt, 2 pt gives 1 pt, 1 pt gives
+    0.5 pt, 7.5 pt gives 0.5 pt. A spacing none of them divides into at
+    most ``_MAX_FINE_DIVISIONS`` parts (200 pt, 0.37 pt) gives a quarter
+    of the spacing.
+    """
+    if spacing <= 0:
+        return spacing
+    for step in _FINE_STEPS:
+        if step >= spacing - 1e-9:
+            continue
+        n = spacing / step
+        if n > _MAX_FINE_DIVISIONS + 1e-6:
+            break
+        if abs(n - round(n)) < 1e-6:
+            return step
+    return spacing / 4.0
+
+
 def draw_grid(
     painter: QPainter,
     rect: QRectF,

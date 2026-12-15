@@ -720,12 +720,17 @@ class DiagramScene(QGraphicsScene):
 
     def update_connection_rubberband(
         self, scene_pos: QPointF, trace_vertices: list[QPointF] | None = None,
+        free_end: QPointF | None = None,
     ) -> None:
         """Update the rubber-band polyline and highlight the nearest valid target port.
 
         Args:
-            scene_pos: Current cursor position in scene coords.
+            scene_pos: Current cursor position in scene coords; ports and
+                wires are searched from here.
             trace_vertices: Accumulated waypoints from trace routing mode.
+            free_end: Where the wire's end lands when no port or wire is
+                in reach (the view's snapped landing point). Without it
+                the end follows the cursor.
         """
         if not self._rubberband_path or not self._connecting_from_port:
             return
@@ -755,7 +760,10 @@ class DiagramScene(QGraphicsScene):
         else:
             # Check for nearby wire to show junction snap preview
             wire_snap_pos = self._find_nearest_wire_snap(scene_pos)
-            end = wire_snap_pos if wire_snap_pos is not None else scene_pos
+            if wire_snap_pos is not None:
+                end = wire_snap_pos
+            else:
+                end = free_end if free_end is not None else scene_pos
 
         # Build the routed preview
         from diagrammer.utils.geometry import ortho_route, ortho_route_45, build_rounded_path
@@ -812,7 +820,8 @@ class DiagramScene(QGraphicsScene):
             from diagrammer.canvas.grid import snap_to_grid
             views = self.views()
             if views and getattr(views[0], '_snap_enabled', True):
-                snapped = snap_to_grid(end, views[0].grid_spacing)
+                snapped = (end if free_end is not None
+                           else snap_to_grid(end, views[0].grid_spacing))
                 cross_size = 6.0
                 cross_pen = QPen(QColor(150, 150, 150, 180), 1.0)
                 from PySide6.QtWidgets import QGraphicsLineItem
