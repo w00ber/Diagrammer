@@ -29,6 +29,9 @@ _match = re.search(r'^__version__\s*=\s*[\'"]([^\'"]+)[\'"]', _init_text, re.M)
 if not _match:
     raise RuntimeError("Could not find __version__ in src/diagrammer/__init__.py")
 APP_VERSION = _match.group(1)
+# macOS wants CFBundleShortVersionString as plain dotted digits, so a
+# pre-release such as 2.0.0rc1 shows there as 2.0.0 (the About box keeps rc1).
+MAC_SHORT_VERSION = re.match(r"\d+(?:\.\d+)*", APP_VERSION).group(0)
 
 # ── Platform helpers ───────────────────────────────────────────────────
 IS_MAC = sys.platform == "darwin"
@@ -245,7 +248,7 @@ if IS_MAC:
         bundle_identifier="com.diagrammer.app",
         info_plist={
             "CFBundleDisplayName": "Diagrammer",
-            "CFBundleShortVersionString": APP_VERSION,
+            "CFBundleShortVersionString": MAC_SHORT_VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
         },
