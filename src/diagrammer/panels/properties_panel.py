@@ -227,6 +227,31 @@ class PropertiesPanel(QDockWidget):
                 it, 'cable', it.cable, replace(it.cable, outline=float(v))))
         group.addRow("Outline:", outline_spin)
 
+        def set_color(field, c, it=item):
+            self._push_style(it, 'cable', it.cable,
+                             replace(it.cable, **{field: QColor(c).name().lower()}))
+
+        fill_btn = self._make_color_button(
+            QColor(look.fill or cr.PAPER_COAX.fill),
+            lambda c: set_color("fill", c))
+        fill_btn.setToolTip("The coax body's fill")
+        group.addRow("Fill:", fill_btn)
+        oc_btn = self._make_color_button(
+            QColor(look.outline_color or item.line_color.name()),
+            lambda c: set_color("outline_color", c))
+        oc_btn.setToolTip("The coax's outline colour (unset: the wire's "
+                          "colour, which the centre pin always takes)")
+        group.addRow("Outline color:", oc_btn)
+        if look.fill or look.outline_color:
+            reset_btn = QPushButton("Default Colors")
+            reset_btn.setToolTip("Grey body, outline in the wire's colour")
+            reset_btn.clicked.connect(
+                lambda _c=False, it=item: (
+                    self._push_style(it, 'cable', it.cable, replace(
+                        it.cable, fill=None, outline_color=None)),
+                    self.update_for_selection(self._scene)))
+            group.addRow("", reset_btn)
+
         names = (("Face (dielectric)", cr.END_FACE), ("Back", cr.END_BACK),
                  ("Cut", cr.END_CUT))
         for idx, label in ((0, "Start end:"), (1, "Finish end:")):

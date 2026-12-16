@@ -241,7 +241,10 @@ def style_from_wire(scene, conn, base, name: str):
         cable=conn.cable.kind if conn.cable is not None else
         ("none" if base.cable not in (None, "none") else None),
         cable_size=conn.cable.size if conn.cable is not None else None,
-        cable_outline=conn.cable.outline if conn.cable is not None else None)
+        cable_outline=conn.cable.outline if conn.cable is not None else None,
+        cable_fill=conn.cable.fill if conn.cable is not None else None,
+        cable_outline_color=(conn.cable.outline_color
+                             if conn.cable is not None else None))
 
 
 class ApplyWireStyleCommand(QUndoCommand):

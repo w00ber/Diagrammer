@@ -115,7 +115,8 @@ WIRE_CABLES = ("none", "coax", "twisted_pair")
 
 WIRE_STYLE_FIELDS = ("name", "width", "width_scale", "color",
                      "corner_radius", "routing", "dash", "heads",
-                     "cable", "cable_size", "cable_outline")
+                     "cable", "cable_size", "cable_outline", "cable_fill",
+                     "cable_outline_color")
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,10 @@ class WireStyle:
     cable_size: float | None = None
     #: a coax's outline weight.
     cable_outline: float | None = None
+    #: a coax's body fill and outline colour (``#rrggbb``); unset: COAX1's
+    #: grey, and the wire's colour.
+    cable_fill: str | None = None
+    cable_outline_color: str | None = None
     #: the style a new wire in this mode starts with.
     default: bool = False
 
@@ -176,7 +181,7 @@ class WireStyle:
         out: dict[str, Any] = {"name": self.name}
         for key in ("width", "width_scale", "color", "corner_radius",
                     "routing", "heads", "cable", "cable_size",
-                    "cable_outline"):
+                    "cable_outline", "cable_fill", "cable_outline_color"):
             val = getattr(self, key)
             if val is not None:
                 out[key] = val
@@ -478,6 +483,12 @@ def _wire_style(sid: str, raw: Any, where: str, *,
     if cable is not None and cable not in WIRE_CABLES:
         raise ManifestError(f"{where}.cable: one of "
                             f"{', '.join(WIRE_CABLES)}, got {cable!r}")
+    cable_colors = {}
+    for key in ("cable_fill", "cable_outline_color"):
+        val = _str(raw.get(key), f"{where}.{key}", nullable=True)
+        if val is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", val):
+            raise ManifestError(f"{where}.{key}: expected #rrggbb, got {val!r}")
+        cable_colors[key] = val.lower() if val else None
     color = _str(raw.get("color"), f"{where}.color", nullable=True)
     if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ManifestError(f"{where}.color: expected #rrggbb, got {color!r}")
@@ -499,6 +510,7 @@ def _wire_style(sid: str, raw: Any, where: str, *,
                         nullable=True, positive=True),
         cable_outline=_num(raw.get("cable_outline"), f"{where}.cable_outline",
                            nullable=True, positive=True),
+        **cable_colors,
         default=bool(raw.get("default", False)) if default is None else default,
     )
 

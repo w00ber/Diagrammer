@@ -56,9 +56,19 @@ class CableLook:
     size: float = 27.2
     #: a coax's outline weight (unused by a twisted pair).
     outline: float = DEFAULT_OUTLINE
+    #: a coax's body fill, ``#rrggbb``; None is COAX1's grey.
+    fill: str | None = None
+    #: a coax's outline colour, ``#rrggbb``; None is the wire's colour
+    #: (which the centre pin always takes).
+    outline_color: str | None = None
 
     def to_data(self) -> dict:
-        return {"kind": self.kind, "size": self.size, "outline": self.outline}
+        out = {"kind": self.kind, "size": self.size, "outline": self.outline}
+        if self.fill:
+            out["fill"] = self.fill
+        if self.outline_color:
+            out["outline_color"] = self.outline_color
+        return out
 
     @classmethod
     def from_data(cls, data) -> "CableLook | None":
@@ -71,11 +81,24 @@ class CableLook:
         size = data.get("size")
         outline = data.get("outline")
         return cls(
+            fill=_color(data.get("fill")),
+            outline_color=_color(data.get("outline_color")),
             kind=kind,
             size=float(size) if isinstance(size, (int, float)) and size > 0
             else DEFAULT_SIZE[kind],
             outline=float(outline) if isinstance(outline, (int, float))
             and outline > 0 else DEFAULT_OUTLINE)
+
+
+def _color(value) -> str | None:
+    """``#rrggbb`` (lower case) or None for anything else."""
+    if isinstance(value, str) and len(value) == 7 and value.startswith("#"):
+        try:
+            int(value[1:], 16)
+        except ValueError:
+            return None
+        return value.lower()
+    return None
 
 
 def look_from_style(style) -> CableLook | None:
@@ -86,7 +109,9 @@ def look_from_style(style) -> CableLook | None:
     return CableLook(
         kind=kind,
         size=style.cable_size or DEFAULT_SIZE[kind],
-        outline=style.cable_outline or DEFAULT_OUTLINE)
+        outline=style.cable_outline or DEFAULT_OUTLINE,
+        fill=_color(getattr(style, "cable_fill", None)),
+        outline_color=_color(getattr(style, "cable_outline_color", None)))
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +323,9 @@ class CableBody:
             painter.setBrush(halo)
             painter.drawPath(self.shape)
         if look.kind == COAX:
-            cr.paint_coax(painter, self.geo, replace(self.spec, outline=color.name()))
+            cr.paint_coax(painter, self.geo, replace(
+                self.spec, outline=look.outline_color or color.name(),
+                fill=look.fill or self.spec.fill, pin_color=color.name()))
         else:
             cr.paint_twisted_pair(painter, self.geo,
                                   replace(self.spec, color=color.name()))

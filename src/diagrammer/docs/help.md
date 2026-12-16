@@ -568,7 +568,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 A cable is a wire style: draw it with the **Wiring** tool like any wire, and it is drawn as a coax or a twisted pair. Circuits offers **Coax thin**, **Coax med**, **Coax fat** and **Twisted pair**, sized and weighted like the COAX1_THIN / MED / FAT parts of the document's presentation (Paper, Slides or Lab). Draw the wire, then pick one in Properties ▸ **Wire Style** or right-click ▸ **Wire Style**.
 
 - **Anchors, segment drags, curved routing and Direct Select** work as on any wire. Each end points along the wire's last segment, so add an anchor to aim an end.
-- **Properties ▸ Cable** sets the kind (None, Coax, Twisted pair), the **Size** (a coax's diameter, a twisted pair's swing) and a coax's **Outline** weight. The wire's **Width** is the centre pin's, or the strands'. **Save Style…** keeps a look you made as a style of your own, with its corner radius.
+- **Properties ▸ Cable** sets the kind (None, Coax, Twisted pair), the **Size** (a coax's diameter, a twisted pair's swing) a coax's **Outline** weight, its **Fill** and its **Outline color** (unset, the outline takes the wire's colour; **Default Colors** goes back). The wire's **Width** and **Color** are the centre pin's, or the strands'. **Save Style…** keeps a look you made as a style of your own, with its corner radius.
 - **Ends**: each coax end is **Face** (the dielectric, with the centre pin), **Back** or **Cut** (the wavy broken-off end). <kbd data-key="edit.flip_h">F</kbd> with only cables selected swaps the two ends; with anything else selected, F mirrors as usual. Right-click also has **Swap Cable Ends** and each end's style.
 - A twisted pair's two strands meet at each end's port.
 - **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, or right-click ▸ **Add Break Here**; drag a break to slide it; **Ctrl+Shift+click** or right-click ▸ **Delete Break** removes it.
@@ -684,6 +684,10 @@ grouped by kind:
   to follow (junction to junction) whose width isn't the one the diagram's
   presentation draws: a 2 pt run in a Slides diagram. It is only a flag:
   **Use 3 pt** sets it, **Keep as drawn** (or **Reject**) keeps your width.
+- **Part from another presentation's library** — a wired part from Paper in
+  a Slides diagram (or any presentation's part in another's). Also only a
+  flag, since it may be on purpose: **Swap** to its twin when there is one,
+  or **Keep as drawn**.
 
 Selecting a finding selects its wires and frames them on the canvas.
 **Accept** applies the chosen fix as one undo step; **Accept all like this**
@@ -716,8 +720,8 @@ What it leaves alone:
 - findings with no recommended fix, such as leads that disagree when the
   diagram has no clear library, or junction runs with no lead to follow:
   those are decisions, so the dialog counts them and Check Wiring lists them;
-- port kinds that don't mate, and runs whose width differs from the
-  presentation's.
+- port kinds that don't mate, runs whose width differs from the
+  presentation's, and parts from another presentation's library.
 
 Where the diagram's library settles it, the recommended fix can be a swap to
 a part's twin or a lead override rather than a wire change, exactly as Check

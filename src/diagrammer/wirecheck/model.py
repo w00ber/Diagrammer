@@ -145,6 +145,11 @@ class Snapshot:
     #: pt), or None (Open, or no profile). A run with no part leads to
     #: follow is measured against it: ``wire-width-norm``.
     norm_width: float | None = None
+    #: The library the document's presentation draws parts from, and every
+    #: library of its mode's presentations. A wired part from one of the
+    #: others (a Paper part in a Slides diagram) is ``part-library-norm``.
+    norm_library: str | None = None
+    norm_peers: tuple[str, ...] = ()
 
     def apply(self, fix: Fix) -> Snapshot:
         """A new snapshot with *fix* applied; this one is untouched."""
@@ -153,6 +158,17 @@ class Snapshot:
             for wid, w in wires.items():
                 wires[wid] = replace(w, a=_relead(w.a, fix.leads),
                                      b=_relead(w.b, fix.leads))
+        if fix.swaps:
+            # A swapped part is now from its twin's library.
+            libs = {r: self.twins[r].library for r in fix.swaps
+                    if r in self.twins}
+
+            def moved(end: End) -> End:
+                if end.kind == "part" and end.ref in libs:
+                    return replace(end, library=libs[end.ref])
+                return end
+            for wid, w in wires.items():
+                wires[wid] = replace(w, a=moved(w.a), b=moved(w.b))
         for wid, attrs in fix.changes.items():
             if wid in wires:
                 wires[wid] = replace(wires[wid], **attrs)
@@ -161,7 +177,7 @@ class Snapshot:
             # A swapped part's twin is the part it came from; leave it out
             # rather than guess the way back.
             twins = {r: t for r, t in twins.items() if r not in fix.swaps}
-        return Snapshot(wires, twins, self.norm_width)
+        return replace(self, wires=wires, twins=twins)
 
 
 def _relead(end: End, leads: dict[tuple[str, str], dict]) -> End:

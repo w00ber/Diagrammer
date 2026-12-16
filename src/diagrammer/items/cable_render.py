@@ -81,6 +81,8 @@ class CoaxSpec:
     outline_width: float = 1.0
     fill: str = "#cccbcb"
     outline: str = "#000000"
+    #: the centre pin's and back lead's colour; None is the outline's.
+    pin_color: str | None = None
     face_fill: str = "#ffffff"
     cap_rx: float = 7.0           # end-ellipse semi-axis along the cable
     pin: float = 6.5              # face centre -> face port
@@ -573,7 +575,8 @@ def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX
     for f in geo.faces:
         painter.fillPath(f, QColor(spec.face_fill))
         painter.strokePath(f, edge_pen)
-    painter.setPen(QPen(outline, spec.lead_width, Qt.PenStyle.SolidLine,
+    painter.setPen(QPen(QColor(spec.pin_color) if spec.pin_color else outline,
+                        spec.lead_width, Qt.PenStyle.SolidLine,
                         Qt.PenCapStyle.RoundCap))
     for a, b in geo.leads:
         painter.drawLine(a, b)

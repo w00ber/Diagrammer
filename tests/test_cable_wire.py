@@ -328,3 +328,31 @@ class TestPresentationChange:
         assert edited.line_width == 5.0 and edited.cable.outline == 1.0
         scene.undo_stack.undo()
         assert conn.cable.outline == 1.0 and conn.line_width == 2.0
+
+
+class TestColors:
+    def test_fill_and_outline_colour(self, scene, tmp_path):
+        """Joe, 2026-12-16: the fill and the outline colour are settable;
+        the centre pin keeps the wire's colour."""
+        conn = _cable(scene, CableLook(COAX, 27.2, 1.0, fill="#ffcc00",
+                                       outline_color="#0000ff"))
+        conn.line_color = QColor("#ff0000")
+        img = _render(scene)
+        assert img.pixelColor(img.width() // 2, img.height() // 2).name() == "#ffcc00"
+        path = tmp_path / "c.dgm"
+        DiagramSerializer.save(scene, path)
+        cd = json.loads(path.read_text())["connections"][0]["cable"]
+        assert (cd["fill"], cd["outline_color"]) == ("#ffcc00", "#0000ff")
+        new = DiagramScene()
+        DiagramSerializer.load(new, path)
+        (loaded,) = [i for i in new.items() if isinstance(i, ConnectionItem)]
+        assert loaded.cable.fill == "#ffcc00"
+        assert loaded.cable.outline_color == "#0000ff"
+
+    def test_style_carries_colours(self):
+        from diagrammer.modes import mode_from_data
+        m = mode_from_data({"id": "m", "wire_styles": {"c": {
+            "cable": "coax", "cable_fill": "#FFCC00"}},
+            "presentations": {"a": {"libraries": {}}}})
+        look = look_from_style(m.wire_styles[0])
+        assert look.fill == "#ffcc00" and look.outline_color is None

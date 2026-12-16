@@ -50,6 +50,7 @@ CHECK_TITLES = {
     "net-mixed-width": "Joined wires differ in width",
     "net-mixed-color": "Joined wires differ in colour",
     "wire-width-norm": "Wire width differs from the presentation's",
+    "part-library-norm": "Part from another presentation's library",
     "port-kinds-differ": "Port kinds don't mate",
 }
 
