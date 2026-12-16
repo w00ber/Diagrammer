@@ -222,6 +222,10 @@ class ConnectionItem(QGraphicsPathItem):
     # silently create a per-instance shadow.
     _new_arrow_forward: bool = True
 
+    #: True on a routable cable (items/cable_item.py): the scene never
+    #: joins, extends, splits, tees or hops a cable as it does a wire.
+    is_cable: bool = False
+
     def __init__(
         self,
         source_port: PortItem,
@@ -1314,6 +1318,8 @@ class ConnectionItem(QGraphicsPathItem):
         for other in scene.items():
             if not isinstance(other, ConnectionItem) or other is self:
                 continue
+            if other.is_cable:
+                continue
             style, owner_id, flip = scene.resolve_crossover(self, other)
             if style != "hop" or owner_id != self._id:
                 continue
@@ -1511,27 +1517,32 @@ class ConnectionItem(QGraphicsPathItem):
 
         # Draw waypoint handles when selected
         if self.isSelected():
-            for i, w in enumerate(self._waypoints):
-                r = VERTEX_HANDLE_SIZE / 2
-                if i in self._selected_waypoints:
-                    # Selected waypoints: bright orange filled diamond with border
-                    sr = r * 1.6
-                    painter.setPen(QPen(QColor(200, 80, 0), 2.0))
-                    painter.setBrush(QColor(255, 160, 0))
-                    diamond = QPolygonF([
-                        QPointF(w.x(), w.y() - sr),
-                        QPointF(w.x() + sr, w.y()),
-                        QPointF(w.x(), w.y() + sr),
-                        QPointF(w.x() - sr, w.y()),
-                    ])
-                    painter.drawPolygon(diamond)
-                else:
-                    # Unselected: small filled square
-                    painter.setPen(QPen(VERTEX_HANDLE_COLOR, 1.0))
-                    painter.setBrush(VERTEX_HANDLE_COLOR)
-                    painter.drawRect(
-                        QRectF(w.x() - r, w.y() - r, VERTEX_HANDLE_SIZE, VERTEX_HANDLE_SIZE)
-                    )
+            self._paint_waypoint_handles(painter)
+
+    def _paint_waypoint_handles(self, painter: QPainter) -> None:
+        """Waypoint handles of a selected wire: squares, and orange
+        diamonds for the selected ones."""
+        for i, w in enumerate(self._waypoints):
+            r = VERTEX_HANDLE_SIZE / 2
+            if i in self._selected_waypoints:
+                # Selected waypoints: bright orange filled diamond with border
+                sr = r * 1.6
+                painter.setPen(QPen(QColor(200, 80, 0), 2.0))
+                painter.setBrush(QColor(255, 160, 0))
+                diamond = QPolygonF([
+                    QPointF(w.x(), w.y() - sr),
+                    QPointF(w.x() + sr, w.y()),
+                    QPointF(w.x(), w.y() + sr),
+                    QPointF(w.x() - sr, w.y()),
+                ])
+                painter.drawPolygon(diamond)
+            else:
+                # Unselected: small filled square
+                painter.setPen(QPen(VERTEX_HANDLE_COLOR, 1.0))
+                painter.setBrush(VERTEX_HANDLE_COLOR)
+                painter.drawRect(
+                    QRectF(w.x() - r, w.y() - r, VERTEX_HANDLE_SIZE, VERTEX_HANDLE_SIZE)
+                )
 
     def _draw_direction_arrows(self, painter: QPainter) -> None:
         """Paint the signal-flow arrows riding on this wire.

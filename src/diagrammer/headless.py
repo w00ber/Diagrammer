@@ -187,6 +187,8 @@ class Diagram:
             if prefix and not key.lower().startswith(prefix):
                 continue
             d = self.library.get(key)
+            if d.cable_kind:
+                continue  # a routable cable: not placeable from here yet
             hay = f"{key} {d.description}".lower()
             if all(w in hay or (w.endswith("s") and w[:-1] in hay)
                    for w in words):
@@ -216,6 +218,8 @@ class Diagram:
         cats: dict[str, int] = {}
         roots: dict[tuple[str, str], int] = {}
         for key, d in self.library._by_key.items():
+            if d.cable_kind:
+                continue  # routable cables: see search()
             cats[d.category] = cats.get(d.category, 0) + 1
             root = getattr(d, "source_root", None)
             where = str(root) if root else "(unknown)"
@@ -837,6 +841,9 @@ class Diagram:
             hint = sorted(k for k, n in names.items() if n in close)[:8]
             raise DiagramError(f"no component {key!r}"
                                + (f"; similar: {hint}" if hint else ""))
+        if d.cable_kind:
+            raise DiagramError(f"{key!r} is a routable cable, which the "
+                               "headless API cannot place yet")
         return d
 
     def _new_id(self, wanted: str | None, prefix: str = "c") -> str:

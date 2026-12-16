@@ -110,10 +110,18 @@ from PySide6.QtWidgets import QGraphicsScene
 #         = automatic). Optional connection "heads": "end" | "start" |
 #         "both", arrowheads at the wire's ends. A reader before 2.8
 #         routes a curve orthogonally and draws no heads.
+#   2.9 - routable cables (items/cable_item.py): a junction with
+#         "cable_end": "coax" | "twisted_pair" is a cable end, whose
+#         ports are "center" (the cable's own anchor) plus "pin", or "a"
+#         and "b", for wires; a connection with "cable": {"kind", "spec",
+#         "ends": [source, target]} is the cable itself (ends: "face" |
+#         "back" | "cut"; its "arrows" are its "..." breaks). A reader
+#         before 2.9 draws the cable as a plain wire and drops the wires
+#         on its ends.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
-FORMAT_MINOR = 8
+FORMAT_MINOR = 9
 FORMAT_VERSION = f"{FORMAT_MAJOR}.{FORMAT_MINOR}"
 
 
@@ -493,8 +501,17 @@ class DiagramSerializer:
         _restore_profile(scene, data)
 
         # Load junctions
+        from diagrammer.items.cable_item import (
+            CABLE_KINDS,
+            CableEndItem,
+            CableItem,
+            is_cable_end,
+        )
         for jd in data.get("junctions", []):
-            item = JunctionItem(instance_id=jd.get("id"))
+            if jd.get("cable_end") in CABLE_KINDS:
+                item = CableEndItem(jd["cable_end"], instance_id=jd.get("id"))
+            else:
+                item = JunctionItem(instance_id=jd.get("id"))
             item.setPos(QPointF(jd["pos"][0], jd["pos"][1]))
             item._layer_index = jd.get("layer", 0)
             scene.addItem(item)
@@ -532,7 +549,17 @@ class DiagramSerializer:
             if src_port is None or tgt_port is None:
                 continue
 
-            conn = ConnectionItem(src_port, tgt_port, instance_id=cd.get("id"))
+            cable = cd.get("cable")
+            if isinstance(cable, dict) and is_cable_end(src_comp) and is_cable_end(tgt_comp):
+                conn = CableItem(src_comp, tgt_comp, str(cable.get("kind", "")),
+                                 str(cable.get("spec") or "paper"),
+                                 instance_id=cd.get("id"))
+                try:
+                    conn.ends = tuple(cable.get("ends") or conn.ends)
+                except (TypeError, ValueError):
+                    pass
+            else:
+                conn = ConnectionItem(src_port, tgt_port, instance_id=cd.get("id"))
             # Apply style
             if "line_width" in cd:
                 conn.line_width = cd["line_width"]
@@ -596,6 +623,16 @@ class DiagramSerializer:
             _restore_group(conn, cd)
             _restore_stack_z(conn, cd)
             id_map[conn.instance_id] = conn
+
+        # A wire on a cable end may have loaded before its cable placed the
+        # end's ports: route those wires again now that every cable has.
+        for item in list(id_map.values()):
+            if getattr(item, "is_cable", False) and hasattr(scene, "connections_on_port"):
+                item.update_route()
+                for end in (item.source_end, item.target_end):
+                    for port in end.attach_ports:
+                        for c in scene.connections_on_port(port):
+                            c.update_route()
 
         # Load crossover overrides (2.1+) — tolerant of malformed entries
         if isinstance(scene, DiagramScene):
@@ -865,6 +902,8 @@ def _serialize_junction(item) -> dict:
         data["end_marker"] = item.end_marker
     if getattr(item, 'hide_dot', False):
         data["hide_dot"] = True
+    if getattr(item, 'is_cable_end', False):
+        data["cable_end"] = item.kind
     return data
 
 
@@ -923,6 +962,10 @@ def _serialize_connection(item) -> dict:
     # Direction arrows (2.4+) — additive optional field, only when present
     if item._arrows:
         data["arrows"] = [_serialize_arrow(a) for a in item._arrows]
+    # Routable cables (2.9+)
+    if getattr(item, "is_cable", False):
+        data["cable"] = {"kind": item.kind, "spec": item.spec_key,
+                         "ends": list(item.ends)}
     return data
 
 

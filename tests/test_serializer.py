@@ -249,4 +249,4 @@ class TestWireArrowSerialization:
         out = tmp_path / "v.dgm"
         DiagramSerializer.save(scene, out)
         data = json.loads(out.read_text())
-        assert data["version"] == "2.8"
+        assert data["version"] == "2.9"

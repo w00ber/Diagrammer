@@ -140,6 +140,10 @@ class AppSettings:
         self.default_wire_arrow_style = _d("wiring", "arrow_style", "filled")
         self.default_wire_arrow_size = _d("wiring", "arrow_size", 14.0)
         self.default_wire_arrow_line_width = _d("wiring", "arrow_line_width", 2.0)
+        # Routable cables: the bend radius a new cable gets, per
+        # "<kind>/<spec>" (Properties > Use as Default). Empty: each cable
+        # type's own default from items/cable_render.py.
+        self.cable_bend_radius = {}
 
         # Snap behavior
         self.snap_to_port = _d("snap", "snap_to_port", True)
@@ -367,6 +371,7 @@ class AppSettings:
                 "default_wire_arrow_style": self.default_wire_arrow_style,
                 "default_wire_arrow_size": self.default_wire_arrow_size,
                 "default_wire_arrow_line_width": self.default_wire_arrow_line_width,
+                "cable_bend_radius": dict(self.cable_bend_radius),
                 "snap_to_port": self.snap_to_port,
                 "snap_to_angle": self.snap_to_angle,
                 "snap_to_grid": self.snap_to_grid,
@@ -462,6 +467,11 @@ class AppSettings:
                 self.default_wire_arrow_style = data.get("default_wire_arrow_style", self.default_wire_arrow_style)
                 self.default_wire_arrow_size = data.get("default_wire_arrow_size", self.default_wire_arrow_size)
                 self.default_wire_arrow_line_width = data.get("default_wire_arrow_line_width", self.default_wire_arrow_line_width)
+                radii = data.get("cable_bend_radius")
+                if isinstance(radii, dict):
+                    self.cable_bend_radius = {
+                        str(k): float(v) for k, v in radii.items()
+                        if isinstance(v, (int, float)) and v >= 0}
                 self.snap_to_port = data.get("snap_to_port", self.snap_to_port)
                 self.snap_to_angle = data.get("snap_to_angle", self.snap_to_angle)
                 self.snap_to_grid = data.get("snap_to_grid", self.snap_to_grid)

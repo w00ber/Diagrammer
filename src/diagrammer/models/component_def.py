@@ -141,6 +141,12 @@ class ComponentDef:
     # the manifest as a group instead of placing the SVG as a single item,
     # which preserves stretchability and lets the user ungroup and edit.
     compound_manifest_path: Path | None = None
+    # A routable cable (``data-cable`` on the root ``<svg>``): the library
+    # entry is only its icon and placement ghost. Dropping it builds a
+    # ``CableItem`` between two ends at the first two ports instead of a
+    # ``ComponentItem``. ``cable_spec`` names the renderer spec ("paper").
+    cable_kind: str | None = None
+    cable_spec: str = "paper"
     # Embedded support: raw SVG bytes cached for serialization, and a flag
     # indicating this def was reconstructed from embedded .dgm data rather
     # than loaded from the on-disk component library.
@@ -328,6 +334,8 @@ class ComponentDef:
             description=description,
             default_lead=default_lead,
             compound_manifest_path=manifest_path,
+            cable_kind=(root.get("data-cable") or "").strip().lower() or None,
+            cable_spec=(root.get("data-cable-spec") or "paper").strip().lower(),
         )
 
 
