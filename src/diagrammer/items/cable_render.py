@@ -399,10 +399,20 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
     gap = spec.break_gap * w
     spans = _break_spans(breaks, length, gap, spec.cap_rx + w / 2)
 
-    # Pieces between breaks; the exact path when there are none.
+    # Pieces between breaks; the whole path when there are none. Always
+    # stroke the sampled polyline, never the arcs themselves: Qt's
+    # simplified() can lose nearly all of a stroke built from curves (an S
+    # jog of two close fillets came back 1 unit tall), while on a polygon it
+    # is exact.
     if not spans:
-        geo.outline = _stroke(centre, w + 2 * ow)
-        geo.body = _stroke(centre, w)
+        # Every 4th sample (2 units apart) is plenty for a stroke and keeps
+        # a drag responsive: on a 30 radius bend the chord sags 0.02.
+        idx = list(range(0, len(smp), 4))
+        if idx[-1] != len(smp) - 1:
+            idx.append(len(smp) - 1)
+        whole = _polyline([smp.point(i) for i in idx])
+        geo.outline = _stroke(whole, w + 2 * ow)
+        geo.body = _stroke(whole, w)
     else:
         edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
         extra = w  # pieces run on past a cut; the wave region trims them back

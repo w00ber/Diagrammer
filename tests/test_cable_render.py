@@ -297,3 +297,16 @@ def test_zero_length_path_is_empty_not_an_error():
     p = QPainterPath(QPointF(5, 5))
     assert coax_geometry(p).body.isEmpty()
     assert twisted_pair_geometry(p).ports is None
+
+
+def test_coax_survives_a_short_s_jog():
+    """Two close opposite fillets (an ortho-45 jog of 20) once made Qt's
+    simplified() drop almost the whole body: the stroke is now built from
+    the sampled polyline, never from the arcs."""
+    pts = [QPointF(120, 269.5), QPointF(120, 530), QPointF(140, 550), QPointF(140, 813.5)]
+    centre = cr.filleted_path(pts, 30)
+    geo = cr.coax_geometry(centre, cr.PAPER_COAX, ends=(cr.END_BACK, cr.END_FACE))
+    for path in (geo.outline, geo.body):
+        assert path.boundingRect().height() > 540
+        for p in (QPointF(120, 400), QPointF(130, 540), QPointF(140, 700)):
+            assert path.contains(p)
