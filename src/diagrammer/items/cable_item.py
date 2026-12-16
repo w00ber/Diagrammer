@@ -33,7 +33,7 @@ import itertools
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsItem
 
 from diagrammer.items import cable_render as cr
@@ -389,12 +389,10 @@ class CableItem(ConnectionItem):
             self._geo = cr.coax_geometry(centre, self.spec, ends=self._ends, breaks=breaks)
         else:
             self._geo = cr.twisted_pair_geometry(centre, self.spec, breaks=breaks)
-        st = QPainterPathStroker()
-        st.setWidth(HALO * 2)
-        st.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        st.setCapStyle(Qt.PenCapStyle.RoundCap)
-        shape = self._geo.shape
-        self._halo = st.createStroke(shape).united(shape) if not shape.isEmpty() else QPainterPath()
+        # The halo is painted as a wide stroke of the shape, never built with
+        # a path boolean: united() on a long cable's shape could take
+        # minutes, freezing (or on macOS crashing) a drag.
+        self._halo = self._geo.shape
         self.setPath(centre)
         self._frame_ends()
 
@@ -498,7 +496,7 @@ class CableItem(ConnectionItem):
 
     def boundingRect(self) -> QRectF:
         rect = self._halo.boundingRect() if not self._halo.isEmpty() else self.path().boundingRect()
-        return rect.adjusted(-12, -12, 12, 12)
+        return rect.adjusted(-HALO - 12, -HALO - 12, HALO + 12, HALO + 12)
 
     def shape(self) -> QPainterPath:
         if self._geo is None or self._geo.shape.isEmpty():
@@ -531,8 +529,11 @@ class CableItem(ConnectionItem):
         selected = self.isSelected() and not self._group_id
         hovered = self._hovered and not self._group_id
         if selected or hovered:
-            painter.fillPath(self._halo, QColor(SELECTION_HALO_COLOR if selected
-                                                else SEGMENT_HOVER_COLOR))
+            color = QColor(SELECTION_HALO_COLOR if selected else SEGMENT_HOVER_COLOR)
+            painter.setPen(QPen(color, HALO * 2, Qt.PenStyle.SolidLine,
+                                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            painter.setBrush(color)
+            painter.drawPath(self._halo)
         if self._kind == COAX:
             cr.paint_coax(painter, self._geo, self.spec)
         else:

@@ -51,6 +51,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPainterPathStroker,
     QPen,
+    QPolygonF,
     QTransform,
 )
 
@@ -246,20 +247,69 @@ class PathSamples:
         return out
 
 
+def _flatten(path: QPainterPath, tol: float) -> tuple[list[float], list[float]]:
+    """The points of *path* (its first subpath and any that continue it),
+    with each cubic cut into pieces no longer than about *tol*."""
+    xs: list[float] = []
+    ys: list[float] = []
+    n = path.elementCount()
+    i = 0
+    while i < n:
+        e = path.elementAt(i)
+        if e.isMoveTo() or e.isLineTo():
+            if not xs or abs(e.x - xs[-1]) > 1e-12 or abs(e.y - ys[-1]) > 1e-12:
+                xs.append(e.x)
+                ys.append(e.y)
+            i += 1
+            continue
+        # CurveTo, then two CurveToData: control 2 and the end point.
+        c1, c2, p3 = e, path.elementAt(i + 1), path.elementAt(i + 2)
+        x0, y0 = xs[-1], ys[-1]
+        hull = (math.hypot(c1.x - x0, c1.y - y0) + math.hypot(c2.x - c1.x, c2.y - c1.y)
+                + math.hypot(p3.x - c2.x, p3.y - c2.y))
+        m = max(2, math.ceil(hull / tol))
+        for k in range(1, m + 1):
+            t = k / m
+            u = 1 - t
+            a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+            xs.append(a * x0 + b * c1.x + c * c2.x + d * p3.x)
+            ys.append(a * y0 + b * c1.y + c * c2.y + d * p3.y)
+        i += 3
+    if not xs:
+        xs, ys = [0.0], [0.0]
+    if len(xs) == 1:
+        xs.append(xs[0])
+        ys.append(ys[0])
+    return xs, ys
+
+
 def sample_path(path: QPainterPath, step: float = SAMPLE_STEP) -> PathSamples:
     """Sample *path* every *step* of arclength, with unit tangents.
 
     Tangents are central differences of the samples, so a sharp corner gets
     the average of its two directions at the corner sample.
     """
-    length = path.length()
+    # Flatten the path finely ourselves, then walk it once: Qt's
+    # pointAtPercent(percentAtLength()) is O(path) per call, which made a
+    # long cable's rebuild (every mouse move of a drag) quadratic.
+    fx, fy = _flatten(path, step / 4)
+    cum = [0.0]
+    for i in range(1, len(fx)):
+        cum.append(cum[-1] + math.hypot(fx[i] - fx[i - 1], fy[i] - fy[i - 1]))
+    length = cum[-1]
     n = max(2, math.ceil(length / step) + 1)
     ss = [length * i / (n - 1) for i in range(n)]
     xs, ys = [], []
+    j = 0
     for s in ss:
-        p = path.pointAtPercent(path.percentAtLength(s))
-        xs.append(p.x())
-        ys.append(p.y())
+        while j < len(cum) - 2 and cum[j + 1] < s:
+            j += 1
+        seg = cum[j + 1] - cum[j] if j + 1 < len(cum) else 0.0
+        f = (s - cum[j]) / seg if seg > 1e-12 else 0.0
+        f = min(max(f, 0.0), 1.0)
+        k = min(j + 1, len(fx) - 1)
+        xs.append(fx[j] + (fx[k] - fx[j]) * f)
+        ys.append(fy[j] + (fy[k] - fy[j]) * f)
     txs, tys = [], []
     for i in range(n):
         j0, j1 = max(i - 1, 0), min(i + 1, n - 1)
@@ -283,12 +333,41 @@ def _polyline(points: list[QPointF]) -> QPainterPath:
     return path
 
 
-def _stroke(path: QPainterPath, width: float) -> QPainterPath:
+def _stroke(path: QPainterPath, width: float, simplify: bool = True) -> QPainterPath:
     st = QPainterPathStroker()
     st.setWidth(width)
     st.setCapStyle(Qt.PenCapStyle.FlatCap)
     st.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    return st.createStroke(path).simplified()
+    stroke = st.createStroke(path)
+    return stroke.simplified() if simplify else stroke
+
+
+def _decimated(smp, every: int = 4) -> QPainterPath:
+    """The sampled path as a polyline through every *every*-th sample (and
+    the last): 2 units apart at the default step, plenty for a stroke."""
+    idx = list(range(0, len(smp), every))
+    if idx[-1] != len(smp) - 1:
+        idx.append(len(smp) - 1)
+    return _polyline([smp.point(i) for i in idx])
+
+
+def _union(path: QPainterPath) -> QPainterPath:
+    """A hit-test shape covering every subpath of *path*: each flattened to a
+    polygon, all wound the same way, filled with the winding rule. No path
+    boolean: QPainterPath.simplified()/united() on a long cable could take
+    minutes or lose the shape, and a hit test needs only the union."""
+    out = QPainterPath()
+    out.setFillRule(Qt.FillRule.WindingFill)
+    for poly in path.toSubpathPolygons():
+        pts = list(poly)
+        if len(pts) < 3:
+            continue
+        area = sum(a.x() * b.y() - b.x() * a.y() for a, b in zip(pts, pts[1:] + pts[:1]))
+        if area < 0:
+            pts.reverse()
+        out.addPolygon(QPolygonF(pts))
+        out.closeSubpath()
+    return out
 
 
 def _frame_transform(p: QPointF, tx: float, ty: float) -> QTransform:
@@ -405,12 +484,9 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
     # jog of two close fillets came back 1 unit tall), while on a polygon it
     # is exact.
     if not spans:
-        # Every 4th sample (2 units apart) is plenty for a stroke and keeps
-        # a drag responsive: on a 30 radius bend the chord sags 0.02.
-        idx = list(range(0, len(smp), 4))
-        if idx[-1] != len(smp) - 1:
-            idx.append(len(smp) - 1)
-        whole = _polyline([smp.point(i) for i in idx])
+        # 2 units between points keeps a drag responsive; on a 30 radius
+        # bend the chord sags 0.02.
+        whole = _decimated(smp)
         geo.outline = _stroke(whole, w + 2 * ow)
         geo.body = _stroke(whole, w)
     else:
@@ -473,7 +549,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         closed = QPainterPath(b)
         closed.closeSubpath()
         shape.addPath(closed)
-    geo.shape = shape.simplified()
+    geo.shape = _union(shape)
     return geo
 
 
@@ -664,7 +740,8 @@ def twisted_pair_geometry(centre: QPainterPath,
     )
     for _a, sc, _b in spans:
         geo.dots += _dots(smp, sc, spec.dot_pitch)
-    geo.shape = _stroke(centre, 2 * (max(spec.amplitude, h) + spec.strand_width))
+    geo.shape = _union(_stroke(_decimated(smp), 2 * (max(spec.amplitude, h) + spec.strand_width),
+                               simplify=False))
     return geo
 
 
