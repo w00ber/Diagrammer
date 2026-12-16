@@ -165,3 +165,32 @@ def test_style_overrides_dict_round_trip():
     back = ComponentStyleOverrides.from_dict(ovrs.to_dict())
     assert back.get("artwork/1").stroke_width == 3.0
     assert back.get("artwork/1").opacity == 0.5
+
+
+def test_paste_preserves_hidden_junction_dot(host):
+    """A tee whose dot was turned off pastes without it."""
+    from diagrammer.commands.connect_command import CreateConnectionCommand
+
+    scene = host._scene
+    tee = JunctionItem()
+    tee.setPos(QPointF(50, 50))
+    scene.addItem(tee)
+    for x, y in ((10, 50), (90, 50), (50, 90)):
+        end = JunctionItem()
+        end.setPos(QPointF(x, y))
+        scene.addItem(end)
+        scene.undo_stack.push(CreateConnectionCommand(scene, tee.port, end.port))
+    tee.hide_dot = True
+    before = set(scene.items())
+
+    for conn in scene.items():
+        if type(conn).__name__ == "ConnectionItem":
+            conn.setSelected(True)
+    host._copy()
+    scene.clearSelection()
+    host._paste()
+
+    pasted = [i for i in scene.items()
+              if isinstance(i, JunctionItem) and i not in before]
+    assert len(pasted) == 4
+    assert sum(1 for j in pasted if j.hide_dot) == 1

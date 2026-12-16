@@ -1272,6 +1272,11 @@ class DiagramView(QGraphicsView):
                     self._cycle_end_dots([end_target], 1)
                     event.accept()
                     return
+                tee = self._tee_junction_at(scene_pos)
+                if tee is not None:
+                    self._set_junction_dot_hidden(tee, not tee.hide_dot)
+                    event.accept()
+                    return
                 hit = self._diagram_scene.find_wire_at(
                     scene_pos, self.pick_tolerance(15.0))
                 if hit is not None:
@@ -2899,6 +2904,18 @@ class DiagramView(QGraphicsView):
                 act.triggered.connect(
                     lambda _c=False, t=end_target, m=marker:
                     self._set_end_marker(t, m))
+        else:
+            tee = self._tee_junction_at(scene_pos)
+            if tee is not None:
+                if menu.actions():
+                    menu.addSeparator()
+                tee_menu = menu.addMenu("Junction")
+                dot_act = tee_menu.addAction("Show Dot")
+                dot_act.setCheckable(True)
+                dot_act.setChecked(not tee.hide_dot)
+                dot_act.triggered.connect(
+                    lambda checked, j=tee:
+                    self._set_junction_dot_hidden(j, not checked))
 
         if isinstance(item, ConnectionItem):
             if menu.actions():
@@ -3099,6 +3116,32 @@ class DiagramView(QGraphicsView):
         conns = self._diagram_scene.connections_on_port(port)
         return len(conns) == 1 and not conns[0].closed and conns[0].isVisible()
 
+    def _tee_junction_at(self, scene_pos: QPointF):
+        """The junction nearest *scene_pos* (within ``FREE_END_PICK_PX``)
+        where enough wires meet for the automatic dot, or None."""
+        from diagrammer.items.junction_item import JUNCTION_DOT_MIN_WIRES
+        from diagrammer.utils.geometry import point_distance
+        scene = self._diagram_scene
+        best, best_dist = None, self.pick_tolerance(FREE_END_PICK_PX)
+        for item in scene.items():
+            if not isinstance(item, JunctionItem) or not item.isVisible():
+                continue
+            if len(scene.connections_on_port(item.port)) < JUNCTION_DOT_MIN_WIRES:
+                continue
+            d = point_distance(scene_pos, item.port.scene_center())
+            if d < best_dist:
+                best, best_dist = item, d
+        return best
+
+    def _set_junction_dot_hidden(self, junction, hidden: bool) -> None:
+        """Turn one tee's automatic dot off or back on (undoable)."""
+        from diagrammer.commands.style_command import ChangeStyleCommand
+        if junction.hide_dot == hidden:
+            return
+        cmd = ChangeStyleCommand(junction, 'hide_dot', junction.hide_dot, hidden)
+        cmd.setText("Hide junction dot" if hidden else "Show junction dot")
+        self._diagram_scene.undo_stack.push(cmd)
+
     def _free_end_at(self, scene_pos: QPointF):
         """Return the free-end junction nearest *scene_pos* within
         ``FREE_END_PICK_PX`` on screen, or None."""
@@ -3125,6 +3168,11 @@ class DiagramView(QGraphicsView):
             target = self._lead_end_at(cursor)
         if target is not None:
             self._cycle_end_dots([target], step)
+            return
+        tee = self._tee_junction_at(cursor) if cursor is not None else None
+        if tee is not None:
+            # A tee has no end dot; the key toggles its automatic one
+            self._set_junction_dot_hidden(tee, not tee.hide_dot)
             return
         juncs = []
         for conn in self._diagram_scene.selectedItems():

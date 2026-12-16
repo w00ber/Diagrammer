@@ -131,6 +131,7 @@ class ClipboardMixin:
                 "pos": (junc.pos().x(), junc.pos().y()),
                 "visible": junc.isVisible(),
                 "end_marker": junc.end_marker,
+                "hide_dot": junc.hide_dot,
                 "group": list(junc._group_ids),
             })
             idx += 1
@@ -491,6 +492,8 @@ class ClipboardMixin:
                 junc.setPos(pos)
                 if entry.get("end_marker", "none") in ("filled", "open"):
                     junc.end_marker = entry["end_marker"]
+                if entry.get("hide_dot"):
+                    junc.hide_dot = True
                 _add_pasted(junc, "Paste junction")
                 _remap_group(junc, entry)
                 new_items.append(junc)
