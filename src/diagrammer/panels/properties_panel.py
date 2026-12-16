@@ -103,16 +103,6 @@ class PropertiesPanel(QDockWidget):
             self._info_label.show()
             self._form_widget.hide()
             return
-        # A cable and its ends (as a rubber band selects them) is one cable.
-        from diagrammer.items.cable_item import is_cable, is_cable_end
-        if selected and all(is_cable(i) or is_cable_end(i) for i in selected):
-            cables = {i if is_cable(i) else i.cable for i in selected} - {None}
-            if len(cables) == 1:
-                self._current_item = cable = cables.pop()
-                self._info_label.hide()
-                self._form_widget.show()
-                self._build_cable_form(cable)
-                return
         if len(selected) > 1:
             self._info_label.hide()
             self._form_widget.show()
@@ -171,66 +161,6 @@ class PropertiesPanel(QDockWidget):
                 if item.flip_v:
                     parts.append("V")
                 widget.setText(", ".join(parts) if parts else "None")
-
-    # -- Cable form --
-
-    def _build_cable_form(self, cable) -> None:
-        from diagrammer.items import cable_render as cr
-        from diagrammer.items.cable_item import COAX, swap_cable_ends
-        title = "Coax" if cable.kind == COAX else "Twisted Pair"
-        self._form.addRow(QLabel(f"<b>{title} Cable</b>"))
-
-        radius_spin = QDoubleSpinBox()
-        radius_spin.setRange(0.0, 200.0)
-        radius_spin.setValue(cable.corner_radius)
-        radius_spin.setSuffix(" pt")
-        radius_spin.setSingleStep(5.0)
-        radius_spin.setToolTip("Radius of every bend; 0 for sharp corners")
-        radius_spin.valueChanged.connect(
-            lambda v, it=cable: self._push_style(it, 'corner_radius', it.corner_radius, v))
-        self._form.addRow("Bend radius:", radius_spin)
-
-        default_btn = QPushButton("Use as Default")
-        default_btn.setToolTip(
-            "New cables of this type start with this bend radius")
-        default_btn.clicked.connect(
-            lambda _c=False, it=cable: self._adopt_cable_radius(it))
-        self._form.addRow("", default_btn)
-
-        if cable.kind == COAX:
-            names = (("Face (dielectric)", cr.END_FACE), ("Back", cr.END_BACK),
-                     ("Cut", cr.END_CUT))
-            for idx, label in ((0, "Start end:"), (1, "Finish end:")):
-                combo = QComboBox()
-                for text, style in names:
-                    combo.addItem(text, style)
-                combo.setCurrentIndex([s for _t, s in names].index(cable.ends[idx]))
-                combo.currentIndexChanged.connect(
-                    lambda _i, it=cable, i=idx, cb=combo:
-                    self._set_cable_end(it, i, cb.currentData()))
-                self._form.addRow(label, combo)
-            swap_btn = QPushButton("Swap Ends")
-            swap_btn.clicked.connect(
-                lambda _c=False, it=cable: swap_cable_ends(self._scene, [it]))
-            self._form.addRow("", swap_btn)
-
-        if cable.arrows:
-            clear_btn = QPushButton("Remove All Breaks")
-            clear_btn.clicked.connect(
-                lambda _c=False, it=cable: it._push_arrows_change(it.arrows, []))
-            self._form.addRow("", clear_btn)
-
-    def _set_cable_end(self, cable, index: int, style: str) -> None:
-        new = list(cable.ends)
-        new[index] = style
-        self._push_style(cable, 'ends', cable.ends, tuple(new))
-
-    def _adopt_cable_radius(self, cable) -> None:
-        from diagrammer.panels.settings_dialog import app_settings
-        radii = dict(getattr(app_settings, "cable_bend_radius", {}) or {})
-        radii[f"{cable.kind}/{cable.spec_key}"] = float(cable.corner_radius)
-        app_settings.cable_bend_radius = radii
-        app_settings.save()
 
     # -- Connection form --
 

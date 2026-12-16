@@ -427,11 +427,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
             geo.leads.append((QPointF(c.x() + ox * (edge - 0.5), c.y() + oy * (edge - 0.5)), port))
             ports[end] = port
         elif style == END_CUT:
-            # Centre the wave one swing in from the end, so its crests reach
-            # the end and never run past the body's flat stroke cap there.
-            back = spec.cut_amplitude * spec.diameter + spec.outline_width
-            j = smp.index_at(back if end == 0 else smp.length - back)
-            cut = _wave_region(spec, smp.point(j), ox, oy, forward=True)
+            cut = _wave_region(spec, c, ox, oy, forward=True)
             geo.outline = geo.outline.subtracted(cut)
             geo.body = geo.body.subtracted(cut)
         else:

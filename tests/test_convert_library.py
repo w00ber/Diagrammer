@@ -111,10 +111,9 @@ def test_shipped_twins_agree():
     assert [t for t in got if t.finding.severity == "error"] == []
     no_twin = Counter(t.path.relative_to(COMPONENTS).parts[0] for t in got
                       if t.finding.check_id == "no-twin")
-    # The routable cables are Paper-only until their Slides twins land.
-    assert no_twin == {"SLIDES_3pt": 1, "PAPER_2pt": 2}
+    assert no_twin == {"SLIDES_3pt": 1}
     names = sorted(t.path.stem for t in got)
-    assert names == ["CABLE_COAX", "CABLE_TWP", "COAX_ELBOW1_MED"]
+    assert names == ["COAX_ELBOW1_MED"]
 
 
 def _pair(tmp_path, paper_rel, slides_rel, edit):
@@ -183,7 +182,7 @@ def test_twin_check_runs_without_pyside6():
     out = subprocess.run([sys.executable, "-c", script],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "3"  # as test_shipped_twins_agree
+    assert out.stdout.strip() == "1"
 
 
 # ==========================================================================
