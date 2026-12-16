@@ -1,0 +1,653 @@
+"""Geometry and painting for routable cables: coax and twisted pair.
+
+A routable cable is drawn around a *centre path* -- the same routed polyline
+or curve a wire has -- by a renderer for its type. This module is that
+renderer. It has no scene access: it takes a ``QPainterPath`` and a spec and
+returns plain geometry, so it can be tested on its own and reused by the
+canvas item, the exporters and preview tools alike.
+
+The design, with figures, is the doc "Routable coax and twisted pair: design".
+The geometry in one paragraph: every edge we draw is an *offset curve*, the
+centre ``c(s)`` pushed sideways by ``d`` along the unit normal ``n(s)``. With
+arclength ``s`` and curvature ``k = 1/R``, the Frenet relations give
+
+    d/ds [c + d n] = (1 - k d) t
+
+so the offset stays parallel to the centre at any corner angle, runs slower on
+the inside of a bend, and folds back on itself once ``R < d``.
+
+Coax
+    Two strokes of the centre path (black outline, grey body on top) and an
+    end cap at each end, taken from COAX1_MED: the white dielectric *face*,
+    the rounded *back*, or the wavy *cut* of the _LCUT/_RCUT parts. A stroke
+    is a filled region, so a fold on the inside of a bend vanishes into the
+    fill: any bend radius works, including a sharp corner.
+
+Twisted pair
+    Two strands at ``+-a sin(2 pi s / lambda)`` from the centre, fanned out to
+    a port pair at each end (TWP1). The period is fitted so a whole number of
+    half twists lies between the tails, so both ends match. The strand behind
+    is broken at each crossing; the one in front is the one moving toward the
+    left of travel, so the twist keeps one handedness through any bend. A
+    strand is a line, not a region, so a fold would show: the amplitude is
+    tapered to ``TAPER * R`` wherever the bend is tighter than that.
+
+Breaks ("..." marks)
+    A break at arclength ``s`` cuts the cable over ``s +- gap/2`` and puts
+    three dots on the centre path in the gap; coax pieces end in the wavy cut.
+    Breaks are stored by arclength fraction, like a wire's direction arrows.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QPainter,
+    QPainterPath,
+    QPainterPathStroker,
+    QPen,
+    QTransform,
+)
+
+#: End styles of a coax end.
+END_FACE = "face"   # the white dielectric face, with the centre pin and port
+END_BACK = "back"   # the rounded back of the cylinder, with a short lead and port
+END_CUT = "cut"     # broken off along the _LCUT/_RCUT wave; no port
+COAX_END_STYLES = (END_FACE, END_BACK, END_CUT)
+
+#: Default sample spacing along the centre path, scene units.
+SAMPLE_STEP = 0.5
+
+#: Twisted-pair amplitude limit as a fraction of the local bend radius.
+TAPER = 0.7
+#: How fast a tapered amplitude may recover, per unit of arclength.
+TAPER_SLOPE = 0.25
+
+
+# ---------------------------------------------------------------------------
+# Specs (numbers per library; the Paper values are measured from the
+# shipped COAX1_MED / COAX1_MED_EXT / TWP1 drawings and tools/gen_coax_*.py)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CoaxSpec:
+    diameter: float = 27.2        # body height, outline centre to centre
+    outline_width: float = 1.0
+    fill: str = "#cccbcb"
+    outline: str = "#000000"
+    face_fill: str = "#ffffff"
+    cap_rx: float = 7.0           # end-ellipse semi-axis along the cable
+    pin: float = 6.5              # face centre -> face port
+    back_port: float = 2.5        # back edge -> back port
+    lead_width: float = 2.0
+    cut_amplitude: float = 0.065  # wave half swing, x diameter (gen_coax_cuts)
+    break_gap: float = 1.6        # wave centre to wave centre, x diameter (gen_coax_ext)
+    dot_pitch: float = 0.35       # x diameter
+    dot_radius: float = 0.06      # x diameter
+    default_radius: float = 30.0
+
+
+@dataclass(frozen=True)
+class TwistedPairSpec:
+    amplitude: float = 4.2        # strand centre to cable centre, at the widest
+    period: float = 40.0          # one full twist (two crossings)
+    strand_width: float = 2.0
+    port_half_spacing: float = 10.0   # ports 20 apart, as TWP1
+    tail: float = 20.0            # fan-out length at each end
+    clearance: float = 1.2        # clear space either side of the strand in front
+    break_gap: float = 24.0
+    dot_pitch: float = 6.0
+    dot_radius: float = 1.2
+    color: str = "#000000"
+    default_radius: float = 20.0
+
+
+PAPER_COAX = CoaxSpec()
+PAPER_TWISTED_PAIR = TwistedPairSpec()
+
+
+# ---------------------------------------------------------------------------
+# Centre path
+# ---------------------------------------------------------------------------
+
+def filleted_path(points: list[QPointF], radius: float) -> QPainterPath:
+    """A polyline with each interior corner rounded by a true circular arc.
+
+    Unlike the wires' quadratic corners (whose tightest radius is ~0.71 of
+    their tangent length at 90 degrees), an arc has one radius throughout, so
+    a cable's bend radius means one number. A corner whose arc would need more
+    than half of either neighbouring segment gets the largest arc that fits.
+    ``radius <= 0`` gives sharp corners.
+    """
+    pts = [QPointF(p) for p in points]
+    path = QPainterPath()
+    if not pts:
+        return path
+    path.moveTo(pts[0])
+    if radius <= 0 or len(pts) < 3:
+        for p in pts[1:]:
+            path.lineTo(p)
+        return path
+    for i in range(1, len(pts) - 1):
+        a, b, c = pts[i - 1], pts[i], pts[i + 1]
+        ux, uy = a.x() - b.x(), a.y() - b.y()
+        vx, vy = c.x() - b.x(), c.y() - b.y()
+        lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+        if lu < 1e-9 or lv < 1e-9:
+            continue
+        ux, uy, vx, vy = ux / lu, uy / lu, vx / lv, vy / lv
+        cos_th = max(-1.0, min(1.0, ux * vx + uy * vy))
+        th = math.acos(cos_th)                  # interior angle at b
+        if th > math.pi - 1e-6:                 # straight through
+            path.lineTo(b)
+            continue
+        if th < 1e-6:                           # full reversal: no arc fits
+            path.lineTo(b)
+            continue
+        half = th / 2
+        tlen = min(radius / math.tan(half), lu / 2, lv / 2)
+        r = tlen * math.tan(half)
+        p0 = QPointF(b.x() + ux * tlen, b.y() + uy * tlen)
+        p1 = QPointF(b.x() + vx * tlen, b.y() + vy * tlen)
+        bx, by = ux + vx, uy + vy
+        bl = math.hypot(bx, by)
+        dist = r / math.sin(half)
+        cx, cy = b.x() + bx / bl * dist, b.y() + by / bl * dist
+        # Qt angles: degrees, counter-clockwise, y up.
+        a0 = math.degrees(math.atan2(-(p0.y() - cy), p0.x() - cx))
+        a1 = math.degrees(math.atan2(-(p1.y() - cy), p1.x() - cx))
+        sweep = (a1 - a0 + 540.0) % 360.0 - 180.0
+        path.lineTo(p0)
+        path.arcTo(QRectF(cx - r, cy - r, 2 * r, 2 * r), a0, sweep)
+    path.lineTo(pts[-1])
+    return path
+
+
+@dataclass
+class PathSamples:
+    """The centre path sampled by arclength.
+
+    ``n`` is the unit normal to the *left* of travel on screen (y down), so
+    for travel along +x it points up, toward -y.
+    """
+    s: list[float]
+    x: list[float]
+    y: list[float]
+    tx: list[float]
+    ty: list[float]
+
+    @property
+    def length(self) -> float:
+        return self.s[-1] if self.s else 0.0
+
+    def __len__(self) -> int:
+        return len(self.s)
+
+    def point(self, i: int) -> QPointF:
+        return QPointF(self.x[i], self.y[i])
+
+    def normal(self, i: int) -> tuple[float, float]:
+        return self.ty[i], -self.tx[i]
+
+    def index_at(self, s: float) -> int:
+        """The sample nearest arclength *s*."""
+        if not self.s:
+            return 0
+        lo, hi = 0, len(self.s) - 1
+        s = min(max(s, 0.0), self.s[-1])
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if self.s[mid] <= s:
+                lo = mid
+            else:
+                hi = mid
+        return lo if s - self.s[lo] <= self.s[hi] - s else hi
+
+    def offset_point(self, i: int, d: float) -> QPointF:
+        nx, ny = self.normal(i)
+        return QPointF(self.x[i] + nx * d, self.y[i] + ny * d)
+
+    def curvature(self) -> list[float]:
+        """Unsigned curvature at each sample (1 / bend radius)."""
+        n = len(self.s)
+        if n < 3:
+            return [0.0] * n
+        ang = [math.atan2(self.ty[i], self.tx[i]) for i in range(n)]
+        out = [0.0] * n
+        for i in range(n - 1):
+            da = (ang[i + 1] - ang[i] + math.pi) % (2 * math.pi) - math.pi
+            ds = max(self.s[i + 1] - self.s[i], 1e-9)
+            k = abs(da) / ds
+            out[i] = max(out[i], k)
+            out[i + 1] = max(out[i + 1], k)
+        return out
+
+
+def sample_path(path: QPainterPath, step: float = SAMPLE_STEP) -> PathSamples:
+    """Sample *path* every *step* of arclength, with unit tangents.
+
+    Tangents are central differences of the samples, so a sharp corner gets
+    the average of its two directions at the corner sample.
+    """
+    length = path.length()
+    n = max(2, math.ceil(length / step) + 1)
+    ss = [length * i / (n - 1) for i in range(n)]
+    xs, ys = [], []
+    for s in ss:
+        p = path.pointAtPercent(path.percentAtLength(s))
+        xs.append(p.x())
+        ys.append(p.y())
+    txs, tys = [], []
+    for i in range(n):
+        j0, j1 = max(i - 1, 0), min(i + 1, n - 1)
+        dx, dy = xs[j1] - xs[j0], ys[j1] - ys[j0]
+        dl = math.hypot(dx, dy)
+        if dl < 1e-12:
+            # Degenerate (zero length): fall back on Qt's own angle.
+            a = math.radians(path.angleAtPercent(path.percentAtLength(ss[i])))
+            dx, dy, dl = math.cos(a), -math.sin(a), 1.0
+        txs.append(dx / dl)
+        tys.append(dy / dl)
+    return PathSamples(ss, xs, ys, txs, tys)
+
+
+def _polyline(points: list[QPointF]) -> QPainterPath:
+    path = QPainterPath()
+    if points:
+        path.moveTo(points[0])
+        for p in points[1:]:
+            path.lineTo(p)
+    return path
+
+
+def _stroke(path: QPainterPath, width: float) -> QPainterPath:
+    st = QPainterPathStroker()
+    st.setWidth(width)
+    st.setCapStyle(Qt.PenCapStyle.FlatCap)
+    st.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    return st.createStroke(path).simplified()
+
+
+def _frame_transform(p: QPointF, tx: float, ty: float) -> QTransform:
+    """Local frame at *p*: +x along the tangent, +y to the right of travel."""
+    tr = QTransform()
+    tr.translate(p.x(), p.y())
+    tr.rotate(math.degrees(math.atan2(ty, tx)))
+    return tr
+
+
+# ---------------------------------------------------------------------------
+# Breaks
+# ---------------------------------------------------------------------------
+
+def clamp_break(s: float, length: float, gap: float, margin: float) -> float:
+    """Keep a break of width *gap* at least *margin* clear of both ends."""
+    lo = gap / 2 + margin
+    hi = length - gap / 2 - margin
+    if hi < lo:
+        return length / 2
+    return min(max(s, lo), hi)
+
+
+def _break_spans(breaks, length: float, gap: float, margin: float
+                 ) -> list[tuple[float, float, float]]:
+    """(start, centre, end) arclengths of each break, clamped and in order.
+    Breaks that would overlap an earlier one are dropped."""
+    spans = []
+    for t in sorted(breaks):
+        sc = clamp_break(t * length, length, gap, margin)
+        a, b = sc - gap / 2, sc + gap / 2
+        if spans and a < spans[-1][2] + 1e-6:
+            continue
+        spans.append((a, sc, b))
+    return spans
+
+
+def _dots(samples: PathSamples, sc: float, pitch: float) -> list[QPointF]:
+    return [samples.point(samples.index_at(sc + k * pitch)) for k in (-1, 0, 1)]
+
+
+# ---------------------------------------------------------------------------
+# Coax
+# ---------------------------------------------------------------------------
+
+@dataclass
+class CoaxGeometry:
+    outline: QPainterPath = field(default_factory=QPainterPath)   # fill: outline colour
+    body: QPainterPath = field(default_factory=QPainterPath)      # fill: body colour
+    faces: list[QPainterPath] = field(default_factory=list)       # fill white, stroke outline
+    backs: list[QPainterPath] = field(default_factory=list)       # open arcs: fill body, stroke outline
+    leads: list[tuple[QPointF, QPointF]] = field(default_factory=list)
+    dots: list[QPointF] = field(default_factory=list)
+    #: Port position per end, ``None`` for a cut end.
+    ports: tuple[QPointF | None, QPointF | None] = (None, None)
+    shape: QPainterPath = field(default_factory=QPainterPath)
+
+
+def _wave_region(spec: CoaxSpec, at: QPointF, tx: float, ty: float,
+                 forward: bool) -> QPainterPath:
+    """The area to remove beyond a wavy cut at *at*: ahead of the wave if
+    *forward*, else behind it. Same wave and phase as gen_coax_cuts.py, so the
+    two sides of a break would fit back together."""
+    h = spec.diameter
+    amp = spec.cut_amplitude * h
+    reach = h / 2 + spec.outline_width + 1.0
+    far = (1 if forward else -1) * (h + spec.cap_rx)
+    pts = []
+    n = 48
+    for i in range(n + 1):
+        v = -reach + 2 * reach * i / n             # across, + = right of travel
+        u = amp * math.sin(2 * math.pi * v / h) if abs(v) <= h / 2 else 0.0
+        pts.append(QPointF(u, v))
+    pts += [QPointF(far, reach), QPointF(far, -reach)]
+    local = _polyline(pts)
+    local.closeSubpath()
+    return _frame_transform(at, tx, ty).map(local)
+
+
+def _ellipse(spec: CoaxSpec, at: QPointF, tx: float, ty: float,
+             a0: float = 0.0, sweep: float = 360.0) -> QPainterPath:
+    rect = QRectF(-spec.cap_rx, -spec.diameter / 2, 2 * spec.cap_rx, spec.diameter)
+    local = QPainterPath()
+    if sweep >= 360.0:
+        local.addEllipse(rect)
+    else:
+        local.arcMoveTo(rect, a0)
+        local.arcTo(rect, a0, sweep)
+    return _frame_transform(at, tx, ty).map(local)
+
+
+def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
+                  ends: tuple[str, str] = (END_BACK, END_FACE),
+                  breaks: tuple[float, ...] = (),
+                  step: float = SAMPLE_STEP) -> CoaxGeometry:
+    """Geometry of a coax drawn along *centre*.
+
+    *ends* is the style at the path's start and end. Swapping the ends (the
+    flip key) is just reversing this tuple; the route does not change.
+    *breaks* are arclength fractions of "..." breaks.
+    """
+    geo = CoaxGeometry()
+    smp = sample_path(centre, step)
+    length = smp.length
+    if length <= 1e-6:
+        return geo
+    w, ow = spec.diameter, spec.outline_width
+    gap = spec.break_gap * w
+    spans = _break_spans(breaks, length, gap, spec.cap_rx + w / 2)
+
+    # Pieces between breaks; the exact path when there are none.
+    if not spans:
+        geo.outline = _stroke(centre, w + 2 * ow)
+        geo.body = _stroke(centre, w)
+    else:
+        edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
+        extra = w  # pieces run on past a cut; the wave region trims them back
+        for k in range(0, len(edges), 2):
+            s0, s1 = edges[k], edges[k + 1]
+            i0 = smp.index_at(max(s0 - (extra if k else 0.0), 0.0))
+            i1 = smp.index_at(min(s1 + (extra if k + 2 < len(edges) else 0.0), length))
+            piece = _polyline([smp.point(i) for i in range(i0, i1 + 1)])
+            outline, body = _stroke(piece, w + 2 * ow), _stroke(piece, w)
+            if k:                       # cut at the start of this piece
+                j = smp.index_at(s0)
+                cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=False)
+                outline, body = outline.subtracted(cut), body.subtracted(cut)
+            if k + 2 < len(edges):      # cut at its end
+                j = smp.index_at(s1)
+                cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=True)
+                outline, body = outline.subtracted(cut), body.subtracted(cut)
+            geo.outline.addPath(outline)
+            geo.body.addPath(body)
+        for _a, sc, _b in spans:
+            geo.dots += _dots(smp, sc, spec.dot_pitch * w)
+
+    ports: list[QPointF | None] = [None, None]
+    for end, style in enumerate(ends):
+        i = 0 if end == 0 else len(smp) - 1
+        c = smp.point(i)
+        # Outward direction at this end: back along the path at the start.
+        ox, oy = (-smp.tx[i], -smp.ty[i]) if end == 0 else (smp.tx[i], smp.ty[i])
+        if style == END_FACE:
+            geo.faces.append(_ellipse(spec, c, ox, oy))
+            port = QPointF(c.x() + ox * spec.pin, c.y() + oy * spec.pin)
+            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port))
+            ports[end] = port
+        elif style == END_BACK:
+            # The half of the ellipse that bulges outward.
+            geo.backs.append(_ellipse(spec, c, ox, oy, -90.0, 180.0))
+            edge = spec.cap_rx
+            port = QPointF(c.x() + ox * (edge + spec.back_port),
+                           c.y() + oy * (edge + spec.back_port))
+            geo.leads.append((QPointF(c.x() + ox * (edge - 0.5), c.y() + oy * (edge - 0.5)), port))
+            ports[end] = port
+        elif style == END_CUT:
+            cut = _wave_region(spec, c, ox, oy, forward=True)
+            geo.outline = geo.outline.subtracted(cut)
+            geo.body = geo.body.subtracted(cut)
+        else:
+            raise ValueError(f"unknown coax end style {style!r}")
+    geo.ports = (ports[0], ports[1])
+
+    shape = QPainterPath(geo.outline)
+    for f in geo.faces:
+        shape.addPath(f)
+    for b in geo.backs:
+        closed = QPainterPath(b)
+        closed.closeSubpath()
+        shape.addPath(closed)
+    geo.shape = shape.simplified()
+    return geo
+
+
+def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX) -> None:
+    outline = QColor(spec.outline)
+    body = QColor(spec.fill)
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.fillPath(geo.outline, outline)
+    painter.fillPath(geo.body, body)
+    edge_pen = QPen(outline, spec.outline_width, Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin)
+    for b in geo.backs:
+        filled = QPainterPath(b)
+        filled.closeSubpath()
+        painter.fillPath(filled, body)
+        painter.strokePath(b, edge_pen)
+    for f in geo.faces:
+        painter.fillPath(f, QColor(spec.face_fill))
+        painter.strokePath(f, edge_pen)
+    painter.setPen(QPen(outline, spec.lead_width, Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap))
+    for a, b in geo.leads:
+        painter.drawLine(a, b)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(outline))
+    r = spec.dot_radius * spec.diameter
+    for d in geo.dots:
+        painter.drawEllipse(d, r, r)
+    painter.restore()
+
+
+# ---------------------------------------------------------------------------
+# Twisted pair
+# ---------------------------------------------------------------------------
+
+def _smoothstep(t: float) -> float:
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+@dataclass
+class TwistLayout:
+    """Where the twist goes along a run of *length*.
+
+    ``offset(s)`` is strand A's offset (left of travel); strand B is its
+    mirror image. Crossings sit at ``tail + j * pitch``, ``j = 0..n``.
+    """
+    length: float
+    tail: float
+    n: int                       # half twists between the tails
+    amplitude: float
+    half_spacing: float
+
+    @property
+    def pitch(self) -> float:
+        """Arclength between crossings (half the fitted period)."""
+        return (self.length - 2 * self.tail) / self.n
+
+    @property
+    def k(self) -> float:
+        return math.pi / self.pitch
+
+    @property
+    def end_sign(self) -> int:
+        """Which side strand A arrives on at the far end (+1 left, -1 right):
+        the way it is heading through the last crossing."""
+        return 1 if self.n % 2 else -1
+
+    def core(self, s: float, amp: float | None = None) -> float:
+        a = self.amplitude if amp is None else amp
+        return -a * math.sin(self.k * (s - self.tail))
+
+    def crossings(self) -> list[float]:
+        return [self.tail + j * self.pitch for j in range(self.n + 1)]
+
+    def a_in_front(self, j: int) -> bool:
+        """At crossing *j*, is strand A the one in front? The front strand is
+        the one moving toward the left of travel (offset increasing): A's
+        slope there is -a k cos(j pi), positive for odd j."""
+        return j % 2 == 1
+
+    def offset(self, s: float, amp: float | None = None) -> float:
+        h = self.half_spacing
+        core = self.core(s, amp)
+        if s < self.length / 2:
+            b = _smoothstep(s / self.tail) if self.tail > 0 else 1.0
+            return h * (1 - b) + b * core
+        b = _smoothstep((self.length - s) / self.tail) if self.tail > 0 else 1.0
+        return self.end_sign * h * (1 - b) + b * core
+
+
+def twist_layout(length: float, spec: TwistedPairSpec = PAPER_TWISTED_PAIR) -> TwistLayout:
+    """Fit a whole number of half twists between the two fan-out tails.
+
+    With a run of ``L`` between the tails, ``n = round(L / (lambda/2))`` and the
+    period used is ``2L/n``, within ``1/(2n)`` of the nominal one. Short cables
+    shorten their tails so at least one crossing always fits.
+    """
+    tail = min(spec.tail, length / 3)
+    run = max(length - 2 * tail, 1e-6)
+    n = max(1, round(run / (spec.period / 2)))
+    return TwistLayout(length, tail, n, spec.amplitude, spec.port_half_spacing)
+
+
+def tapered_amplitude(samples: PathSamples, amplitude: float) -> list[float]:
+    """Per-sample amplitude, limited to ``TAPER * R`` where the bend radius R
+    is small and recovering at ``TAPER_SLOPE`` per unit length either side, so
+    the twist flattens through a tight bend instead of looping."""
+    kap = samples.curvature()
+    lim = [min(amplitude, TAPER / k) if k > 1e-9 else amplitude for k in kap]
+    n = len(lim)
+    for i in range(1, n):
+        ds = samples.s[i] - samples.s[i - 1]
+        lim[i] = min(lim[i], lim[i - 1] + TAPER_SLOPE * ds)
+    for i in range(n - 2, -1, -1):
+        ds = samples.s[i + 1] - samples.s[i]
+        lim[i] = min(lim[i], lim[i + 1] + TAPER_SLOPE * ds)
+    return lim
+
+
+@dataclass
+class TwistedPairGeometry:
+    #: Each strand as a list of runs (polylines), broken where it passes behind.
+    strands: tuple[list[list[QPointF]], list[list[QPointF]]] = ((), ())
+    #: ((start A, start B), (end A, end B)); A starts on the left of travel.
+    ports: tuple[tuple[QPointF, QPointF], tuple[QPointF, QPointF]] | None = None
+    dots: list[QPointF] = field(default_factory=list)
+    layout: TwistLayout | None = None
+    shape: QPainterPath = field(default_factory=QPainterPath)
+
+
+def crossing_half_gap(spec: TwistedPairSpec, amplitude: float, pitch: float) -> float:
+    """Arclength cut from the strand behind, either side of a crossing:
+    (strand/2 + clearance) / sin(theta), theta the angle between the strands."""
+    k = math.pi / pitch
+    theta = 2 * math.atan(amplitude * k)
+    need = spec.strand_width / 2 + spec.clearance
+    if theta < 1e-6:
+        return pitch / 4
+    return min(need / math.sin(theta), pitch / 4)
+
+
+def twisted_pair_geometry(centre: QPainterPath,
+                          spec: TwistedPairSpec = PAPER_TWISTED_PAIR, *,
+                          breaks: tuple[float, ...] = (),
+                          step: float = SAMPLE_STEP) -> TwistedPairGeometry:
+    geo = TwistedPairGeometry(strands=([], []))
+    smp = sample_path(centre, step)
+    length = smp.length
+    if length <= 1e-6:
+        return geo
+    lay = twist_layout(length, spec)
+    geo.layout = lay
+    amp = tapered_amplitude(smp, spec.amplitude)
+    spans = _break_spans(breaks, length, spec.break_gap, lay.tail)
+
+    # Arclength windows where each strand is hidden: behind at a crossing, or in a break.
+    hidden: tuple[list[tuple[float, float]], list[tuple[float, float]]] = ([], [])
+    for j, sc in enumerate(lay.crossings()):
+        a_here = amp[smp.index_at(sc)]
+        hg = crossing_half_gap(spec, a_here, lay.pitch)
+        behind = 1 if lay.a_in_front(j) else 0
+        hidden[behind].append((sc - hg, sc + hg))
+    for a, _c, b in spans:
+        hidden[0].append((a, b))
+        hidden[1].append((a, b))
+
+    for strand, sign in ((0, 1.0), (1, -1.0)):
+        runs: list[list[QPointF]] = []
+        cur: list[QPointF] = []
+        for i, s in enumerate(smp.s):
+            if any(a <= s <= b for a, b in hidden[strand]):
+                if len(cur) > 1:
+                    runs.append(cur)
+                cur = []
+                continue
+            cur.append(smp.offset_point(i, sign * lay.offset(s, amp[i])))
+        if len(cur) > 1:
+            runs.append(cur)
+        geo.strands[strand].extend(runs)
+
+    h = spec.port_half_spacing
+    last = len(smp) - 1
+    geo.ports = (
+        (smp.offset_point(0, h), smp.offset_point(0, -h)),
+        (smp.offset_point(last, lay.end_sign * h), smp.offset_point(last, -lay.end_sign * h)),
+    )
+    for _a, sc, _b in spans:
+        geo.dots += _dots(smp, sc, spec.dot_pitch)
+    geo.shape = _stroke(centre, 2 * (max(spec.amplitude, h) + spec.strand_width))
+    return geo
+
+
+def paint_twisted_pair(painter: QPainter, geo: TwistedPairGeometry,
+                       spec: TwistedPairSpec = PAPER_TWISTED_PAIR) -> None:
+    color = QColor(spec.color)
+    painter.save()
+    painter.setPen(QPen(color, spec.strand_width, Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for runs in geo.strands:
+        for run in runs:
+            painter.drawPath(_polyline(run))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(color))
+    for d in geo.dots:
+        painter.drawEllipse(d, spec.dot_radius, spec.dot_radius)
+    painter.restore()
