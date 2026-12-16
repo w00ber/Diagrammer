@@ -133,6 +133,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          # A tag with a hyphen (v2.0.0-rc.1) is a pre-release: create it as a
+          # draft so it is not published, or marked Latest, before its notes
+          # are written. A plain tag (v2.0.0) behaves as before.
+          draft: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: artifacts/*.zip
           fail_on_unmatched_files: true
           # Only (re)generate notes for a genuine tagged release; never when
