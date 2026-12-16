@@ -141,8 +141,13 @@ def styled_values(scene, conn, key: str | None, style) -> dict:
     from diagrammer.wirecheck import WIDTH_TOL, colors_match
     from diagrammer.wirecheck.scene import expected_style
 
+    from diagrammer.wirecheck.scene import norm_width
+
     lead_w, lead_c = expected_style(scene, conn)
+    # No lead to follow (a run between junctions): the presentation's
+    # width, so a Slides cable is 3 pt wherever it is drawn.
     base_w = lead_w or wire_width_for(conn.source_port, conn.target_port) \
+        or norm_width(getattr(scene, "profile", None)) \
         or app_settings.default_line_width
     if style.width is not None:
         width = style.width
@@ -290,6 +295,46 @@ def restyle_wires(scene, key: str, before, after, extra=(),
     if not conns:
         return False
     cmd = ApplyWireStyleCommand(scene, [(c, key, after) for c in conns], text)
+    if cmd.is_noop():
+        return False
+    scene.undo_stack.push(cmd)
+    return True
+
+
+def unmodified_styled_wires(scene) -> list:
+    """``[(conn, key)]``: wires that look exactly as their style says.
+    Taken before a presentation change, so :func:`reapply_styles` can move
+    them to the new presentation's version of their style (a Slides coax is
+    heavier than a Paper one); a wire edited by hand keeps its look."""
+    from diagrammer.items.connection_item import ConnectionItem
+    out = []
+    for item in scene.items():
+        if not isinstance(item, ConnectionItem) or not item.wire_style:
+            continue
+        try:
+            style, modified = style_state(scene, item)
+        except Exception:       # a broken user manifest must not stop this
+            continue
+        if style is not None and not modified:
+            out.append((item, item.wire_style))
+    return out
+
+
+def reapply_styles(scene, pending, text: str = "Restyle Wires") -> bool:
+    """Give each of *pending* (from :func:`unmodified_styled_wires`) its
+    style as the scene's profile now resolves it, as one undo step."""
+    from diagrammer.modes.wire_styles import resolve
+    profile = getattr(scene, "profile", None)
+    assignments = []
+    for conn, key in pending:
+        if conn.scene() is not scene:
+            continue
+        style = resolve(key, profile)
+        if style is not None:
+            assignments.append((conn, key, style))
+    if not assignments:
+        return False
+    cmd = ApplyWireStyleCommand(scene, assignments, text)
     if cmd.is_noop():
         return False
     scene.undo_stack.push(cmd)

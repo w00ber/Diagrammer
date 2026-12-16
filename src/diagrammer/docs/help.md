@@ -573,6 +573,7 @@ A cable is a wire style: draw it with the **Wiring** tool like any wire, and it 
 - A twisted pair's two strands meet at each end's port.
 - **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, or right-click ▸ **Add Break Here**; drag a break to slide it; **Ctrl+Shift+click** or right-click ▸ **Delete Break** removes it.
 - A cable is never joined, extended or teed into, and never hops over another wire.
+- Changing the presentation (Paper, Slides, Lab) restyles every cable and styled wire that still looks as its style says, so a Slides coax gets the Slides outline and pin weight. A wire you changed by hand keeps its look.
 
 Not yet: cables in Create Component from Selection or the Claude (MCP) tools, and ribbon or multi-line cables.
 
@@ -679,6 +680,10 @@ grouped by kind:
   marks the wires as set on purpose.
 - **Joined wires differ** — wires meeting at junctions, with no part lead to
   say which is right. One option per width or color present.
+- **Wire width differs from the presentation's** — a run with no part lead
+  to follow (junction to junction) whose width isn't the one the diagram's
+  presentation draws: a 2 pt run in a Slides diagram. It is only a flag:
+  **Use 3 pt** sets it, **Keep as drawn** (or **Reject**) keeps your width.
 
 Selecting a finding selects its wires and frames them on the canvas.
 **Accept** applies the chosen fix as one undo step; **Accept all like this**
@@ -711,7 +716,8 @@ What it leaves alone:
 - findings with no recommended fix, such as leads that disagree when the
   diagram has no clear library, or junction runs with no lead to follow:
   those are decisions, so the dialog counts them and Check Wiring lists them;
-- port kinds that don't mate.
+- port kinds that don't mate, and runs whose width differs from the
+  presentation's.
 
 Where the diagram's library settles it, the recommended fix can be a swap to
 a part's twin or a lead override rather than a wire change, exactly as Check

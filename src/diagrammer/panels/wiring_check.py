@@ -49,6 +49,7 @@ CHECK_TITLES = {
     "leads-disagree-color": "Leads at the ends differ in colour",
     "net-mixed-width": "Joined wires differ in width",
     "net-mixed-color": "Joined wires differ in colour",
+    "wire-width-norm": "Wire width differs from the presentation's",
     "port-kinds-differ": "Port kinds don't mate",
 }
 

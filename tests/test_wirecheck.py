@@ -256,3 +256,39 @@ def test_a_regular_diagram_is_clean(d) -> None:
     from diagrammer.wirecheck.scene import snapshot
     d.load(REPO / "src/diagrammer/examples/JPA-setup.dgm")
     assert wirecheck.check(snapshot(d.scene)) == []
+
+
+# ==========================================================================
+# wire-width-norm: runs with no leads against the presentation's width
+# ==========================================================================
+
+def _norm_snap(*wires, norm=3.0):
+    return Snapshot({w.id: w for w in wires}, {}, norm)
+
+
+def test_junction_run_off_the_presentation_width_is_flagged() -> None:
+    w = Wire("w", node("j1"), node("j2"), 2.0, "#000000")
+    (f,) = wirecheck.check(_norm_snap(w))
+    assert f.check_id == "wire-width-norm"
+    assert f.data == {"expected": 3.0, "actual": 2.0}
+    assert [fx.label for fx in f.fixes] == ["Use 3 pt", "Keep as drawn"]
+    for fx in f.fixes:
+        assert wirecheck.verified(_norm_snap(w), f, fx)
+
+
+def test_norm_is_quiet_when_it_matches_or_leads_decide() -> None:
+    ok = Wire("w", node("j1"), node("j2"), 3.0, "#000000")
+    assert wirecheck.check(_norm_snap(ok)) == []
+    # A run on a part follows the part's lead, not the presentation.
+    led = Wire("x", part("R1", L2), node("j"), 2.0, "#000000")
+    assert wirecheck.check(_norm_snap(led)) == []
+    # Deliberate wires and Open (no norm) are never flagged.
+    kept = Wire("k", node("j1"), node("j2"), 2.0, "#000000", deliberate=True)
+    assert wirecheck.check(_norm_snap(kept)) == []
+    assert wirecheck.check(_norm_snap(
+        Wire("o", node("j1"), node("j2"), 2.0, "#000000"), norm=None)) == []
+
+
+def test_regularize_now_leaves_norm_findings_alone() -> None:
+    from diagrammer.wirecheck.scene import _NOT_REGULARIZED
+    assert "wire-width-norm" in _NOT_REGULARIZED

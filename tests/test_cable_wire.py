@@ -300,3 +300,31 @@ def test_trim_polyline_keeps_a_stub():
     pts = [QPointF(0, 0), QPointF(10, 0)]
     out = trim_polyline(pts, 8, 8)
     assert len(out) == 2 and out[0].x() < out[1].x()
+
+
+class TestPresentationChange:
+    def test_cable_follows_the_new_presentation(self, scene):
+        """Joe, 2026-12-16: switching Paper to Slides left cables as they
+        were. A wire still looking as its style says takes the new
+        presentation's version of it; one changed by hand keeps its look."""
+        from diagrammer.commands.wire_style_command import (
+            apply_wire_style,
+            reapply_styles,
+            unmodified_styled_wires,
+        )
+        from diagrammer.modes.profile import DocumentProfile
+        scene.set_profile(DocumentProfile("circuits", "paper"))
+        conn = _cable(scene, look=None)
+        edited = _cable(scene, look=None, a=(0, 100), b=(200, 100))
+        assert apply_wire_style(scene, [conn, edited], "circuits/coax_med")
+        assert conn.cable == CableLook(COAX, 27.2, 1.0) and conn.line_width == 2.0
+        edited.line_width = 5.0
+        pending = unmodified_styled_wires(scene)
+        assert [c for c, _k in pending] == [conn]
+        scene.set_profile(DocumentProfile("circuits", "slides"))
+        assert reapply_styles(scene, pending)
+        assert conn.cable == CableLook(COAX, 27.2, 1.6)
+        assert conn.line_width == 3.0      # Slides leads, no part to follow
+        assert edited.line_width == 5.0 and edited.cable.outline == 1.0
+        scene.undo_stack.undo()
+        assert conn.cable.outline == 1.0 and conn.line_width == 2.0

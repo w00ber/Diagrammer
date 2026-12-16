@@ -471,7 +471,20 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             return
         text = ("Change Mode" if getattr(old, "mode", None) != profile.mode
                 else "Change Libraries Shown")
-        if change_profile(scene, profile, text):
+        from diagrammer.commands.wire_style_command import (
+            reapply_styles,
+            unmodified_styled_wires,
+        )
+        changed = profile != getattr(scene, "profile", None)
+        if changed:
+            pending = unmodified_styled_wires(scene)
+            scene.undo_stack.beginMacro(text)
+            try:
+                change_profile(scene, profile, text)
+                reapply_styles(scene, pending)
+            finally:
+                scene.undo_stack.endMacro()
+        if changed:
             from diagrammer.modes.profile import label
             self.statusBar().showMessage(
                 f"This diagram is now drawn for {label(profile)}.", 5000)
@@ -502,11 +515,19 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             if owner is not None and mode is not None and mode.id == owner[0].id:
                 target = current.with_changes(presentation=owner[1].id)
         if target is not None and target != current:
+            from diagrammer.commands.wire_style_command import (
+                reapply_styles,
+                unmodified_styled_wires,
+            )
+            pending = unmodified_styled_wires(scene)
             stack = scene.undo_stack
             stack.beginMacro(f"Convert Diagram to {library_name}")
             try:
                 stack.push(SetProfileCommand(scene, target))
                 n, left = convert_diagram(scene, library_name)
+                # Styled wires take the new presentation's version of
+                # their style: a Slides coax's outline, a 3 pt run.
+                reapply_styles(scene, pending)
             finally:
                 stack.endMacro()
         else:

@@ -141,6 +141,10 @@ class Snapshot:
     #: ``wirecheck.scene.snapshot`` from the library; empty means no swap
     #: fixes are offered.
     twins: dict[str, Twin] = field(default_factory=dict)
+    #: The width the document's presentation draws leads at (Slides: 3
+    #: pt), or None (Open, or no profile). A run with no part leads to
+    #: follow is measured against it: ``wire-width-norm``.
+    norm_width: float | None = None
 
     def apply(self, fix: Fix) -> Snapshot:
         """A new snapshot with *fix* applied; this one is untouched."""
@@ -157,7 +161,7 @@ class Snapshot:
             # A swapped part's twin is the part it came from; leave it out
             # rather than guess the way back.
             twins = {r: t for r, t in twins.items() if r not in fix.swaps}
-        return Snapshot(wires, twins)
+        return Snapshot(wires, twins, self.norm_width)
 
 
 def _relead(end: End, leads: dict[tuple[str, str], dict]) -> End:
