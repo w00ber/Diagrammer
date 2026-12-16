@@ -563,18 +563,18 @@ Placing, dragging, flipping, and deleting all work without first selecting the w
 
 New arrows use the default style from **Settings → Line Styles** (filled or hollow, size, outline width); arrows without per-arrow overrides update live when the default changes.
 
-### Routable cables (coax and twisted pair)
+### Cables (coax and twisted pair)
 
-A routable cable is a coax or a twisted pair that bends like a wire. Find **CABLE_COAX** and **CABLE_TWP** in each Circuits library (Paper and Slides: circuits ▸ µwave ▸ coax and twp; Lab: µwave ▸ coax), drawn at that library's weights, and drop one on the canvas: it lands as a straight cable with an end at each side.
+A cable is a wire style: draw it with the **Wiring** tool like any wire, and it is drawn as a coax or a twisted pair. Circuits offers **Coax thin**, **Coax med**, **Coax fat** and **Twisted pair**, sized and weighted like the COAX1_THIN / MED / FAT parts of the document's presentation (Paper, Slides or Lab). Draw the wire, then pick one in Properties ▸ **Wire Style** or right-click ▸ **Wire Style**.
 
-- **Drag an end** to route the cable. It follows the same router as a wire, so waypoints, segment drags, curved routing and **Direct Select** all work on it.
-- **Wires connect to the ends.** A coax end has one port, at the tip of its centre pin (face) or its short lead (back). A twisted-pair end has two, one per strand. Hover or select the cable to see them.
-- <kbd data-key="edit.flip_h">F</kbd> with only cables selected swaps which coax end shows the dielectric face and which the plain back. With anything else in the selection, F mirrors as usual.
-- **Right-click** a cable for **Swap Cable Ends**, the style of each end (**Face**, **Back** or **Cut**, the wavy broken-off end), and **Add Break Here**.
-- **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, drag a break to slide it, **Ctrl+Shift+click** or right-click ▸ **Delete Break** to remove it.
-- **Bend radius**: the Properties panel sets it for the selected cable (0 gives sharp corners). **Use as Default** makes it the starting radius for new cables of that type.
+- **Anchors, segment drags, curved routing and Direct Select** work as on any wire. Each end points along the wire's last segment, so add an anchor to aim an end.
+- **Properties ▸ Cable** sets the kind (None, Coax, Twisted pair), the **Size** (a coax's diameter, a twisted pair's swing) and a coax's **Outline** weight. The wire's **Width** is the centre pin's, or the strands'. **Save Style…** keeps a look you made as a style of your own, with its corner radius.
+- **Ends**: each coax end is **Face** (the dielectric, with the centre pin), **Back** or **Cut** (the wavy broken-off end). <kbd data-key="edit.flip_h">F</kbd> with only cables selected swaps the two ends; with anything else selected, F mirrors as usual. Right-click also has **Swap Cable Ends** and each end's style.
+- A twisted pair's two strands meet at each end's port.
+- **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, or right-click ▸ **Add Break Here**; drag a break to slide it; **Ctrl+Shift+click** or right-click ▸ **Delete Break** removes it.
+- A cable is never joined, extended or teed into, and never hops over another wire.
 
-Not yet: cables in Create Component from Selection or the Claude (MCP) tools. Swap to Twin does not convert a placed cable; drop the other presentation's cable instead.
+Not yet: cables in Create Component from Selection or the Claude (MCP) tools, and ribbon or multi-line cables.
 
 ### Routing options (Routing menu)
 

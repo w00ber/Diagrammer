@@ -228,11 +228,14 @@ def test_swapping_ends_swaps_caps_not_the_route():
 
 
 def test_coax_body_is_the_diameter_wide():
+    """The outline is centred on the diameter, as the SVG strokes the end
+    ellipse, so the body is exactly as tall as the face."""
     geo = coax_geometry(_straight(100))
+    ow = PAPER_COAX.outline_width
     r = geo.body.boundingRect()
-    assert r.height() == pytest.approx(PAPER_COAX.diameter, abs=0.01)
+    assert r.height() == pytest.approx(PAPER_COAX.diameter - ow, abs=0.01)
     r = geo.outline.boundingRect()
-    assert r.height() == pytest.approx(PAPER_COAX.diameter + 2 * PAPER_COAX.outline_width, abs=0.01)
+    assert r.height() == pytest.approx(PAPER_COAX.diameter + ow, abs=0.01)
 
 
 def test_coax_sharp_corner_is_filled():
@@ -282,8 +285,9 @@ def test_coax_on_a_curve_keeps_its_width():
     # the normal is on the edge, a little further is outside.
     smp = sample_path(curve, 5.0)
     for i in range(2, len(smp) - 2):
-        inside = smp.offset_point(i, PAPER_COAX.diameter / 2 - 0.5)
-        outside = smp.offset_point(i, PAPER_COAX.diameter / 2 + PAPER_COAX.outline_width + 0.5)
+        ow = PAPER_COAX.outline_width
+        inside = smp.offset_point(i, PAPER_COAX.diameter / 2 - ow / 2 - 0.5)
+        outside = smp.offset_point(i, PAPER_COAX.diameter / 2 + ow / 2 + 0.5)
         assert geo.body.contains(inside)
         assert not geo.outline.contains(outside)
 

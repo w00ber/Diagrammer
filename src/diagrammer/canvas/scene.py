@@ -237,12 +237,12 @@ class DiagramScene(QGraphicsScene):
         started or finished there must branch instead, making a real
         three-way tee.
         """
-        from diagrammer.items.cable_item import is_cable_end
         from diagrammer.items.junction_item import JunctionItem
         if port is None or not isinstance(port.component, JunctionItem):
             return False
-        # A cable's end is its own part: never extended or merged.
-        if is_cable_end(port.component):
+        conns = self._port_connections.get(id(port), [])
+        # A cable is never extended or merged into: its ends are drawn.
+        if any(getattr(c, "is_cable", False) for c in conns):
             return False
         return len(self._port_connections.get(id(port), [])) == 1
 
@@ -688,29 +688,9 @@ class DiagramScene(QGraphicsScene):
                                 f"Cannot add to locked layer \"{self._layer_manager.active_layer.name}\".\n"
                                 "Unlock the layer or switch to a different one.")
             return
-        if getattr(component_def, "cable_kind", None):
-            self.place_cable(component_def, pos)
-            return
         from diagrammer.commands.add_command import AddComponentCommand
         cmd = AddComponentCommand(self, component_def, pos, snap_port_to_grid=True)
         self._undo_stack.push(cmd)
-
-    def place_cable(self, component_def: ComponentDef, pos: QPointF):
-        """Drop a routable cable (a ``data-cable`` library entry): two ends
-        and the cable between them, in one undo step. Returns the cable."""
-        from diagrammer.commands.add_command import AddItemsCommand
-        from diagrammer.items.cable_item import cable_from_def
-        views = self.views()
-        spacing = None
-        if views and getattr(views[0], '_snap_enabled', True):
-            spacing = getattr(views[0], 'grid_spacing', None)
-        a, b, cable = cable_from_def(component_def, pos, spacing)
-        cable.routing_mode = self.default_routing_mode
-        for item in (a, b, cable):
-            self.assign_active_layer(item)
-        self._undo_stack.push(AddItemsCommand(
-            self, [a, b, cable], text=f"Add {component_def.name}"))
-        return cable
 
     # -- Connection creation --
 
@@ -1039,9 +1019,7 @@ class DiagramScene(QGraphicsScene):
             # branch reuses the junction instead of stacking a second,
             # invisible one on top of it.
             for item in self.items():
-                if getattr(item, "is_cable_end", False):
-                    yield from item.attach_ports   # never the cable's anchor
-                elif isinstance(item, JunctionItem):
+                if isinstance(item, JunctionItem):
                     yield item.port
 
         for port in (*self._all_port_items(), *_junction_ports()):
@@ -1325,11 +1303,10 @@ class DiagramScene(QGraphicsScene):
         # it into one of them would carry that wire away through the
         # junction and leave the other dangling — a fake tee drawn with
         # the old corner's radius.
-        from diagrammer.items.cable_item import is_cable_end
         from diagrammer.items.junction_item import JunctionItem
         if not isinstance(source_port.component, JunctionItem):
             return
-        if new_conn.is_cable or is_cable_end(source_port.component):
+        if new_conn.is_cable:
             return
         others = [c for c in self.connections_on_port(source_port)
                   if c is not new_conn and not c.is_cable]
@@ -1982,8 +1959,6 @@ class DiagramScene(QGraphicsScene):
             if isinstance(item, ConnectionItem):
                 if not item.closed and item.isVisible() and not item.is_cable:
                     wires.append(item)
-            elif getattr(item, "is_cable_end", False):
-                continue
             elif isinstance(item, (ComponentItem, JunctionItem)):
                 # Free-end junctions are always hidden; their wires'
                 # visibility is checked in _tee_directions instead.
@@ -2100,7 +2075,7 @@ class DiagramScene(QGraphicsScene):
 
         groups: dict[tuple[float, float], list] = {}
         for it in self.items():
-            if isinstance(it, JunctionItem) and not getattr(it, "is_cable_end", False):
+            if isinstance(it, JunctionItem):
                 key = (round(it.pos().x() / tol) * tol, round(it.pos().y() / tol) * tol)
                 groups.setdefault(key, []).append(it)
 
@@ -2157,24 +2132,6 @@ class DiagramScene(QGraphicsScene):
             return
         doomed_ids = set(id(i) for i in items)
         doomed = list(items)
-
-        # A cable goes with both of its ends, and an end with its cable
-        # (and so with the other end): neither is any use alone.
-        from diagrammer.items.cable_item import is_cable, is_cable_end
-        changed = True
-        while changed:
-            changed = False
-            for it in list(doomed):
-                linked = []
-                if is_cable(it):
-                    linked = [it.source_port.component, it.target_port.component]
-                elif is_cable_end(it) and it.cable is not None:
-                    linked = [it.cable]
-                for other in linked:
-                    if other is not None and id(other) not in doomed_ids:
-                        doomed.append(other)
-                        doomed_ids.add(id(other))
-                        changed = True
 
         # Wires attached to a deleted component/junction. Scan the scene
         # rather than the port index so this also works for connections

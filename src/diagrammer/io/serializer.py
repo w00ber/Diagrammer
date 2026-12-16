@@ -110,7 +110,7 @@ from PySide6.QtWidgets import QGraphicsScene
 #         = automatic). Optional connection "heads": "end" | "start" |
 #         "both", arrowheads at the wire's ends. A reader before 2.8
 #         routes a curve orthogonally and draws no heads.
-#   2.9 - routable cables (items/cable_item.py): a junction with
+#   2.9 - routable cables (a cable object, replaced in 2.10): a junction with
 #         "cable_end": "coax" | "twisted_pair" is a cable end, whose
 #         ports are "center" (the cable's own anchor) plus "pin", or "a"
 #         and "b", for wires; a connection with "cable": {"kind", "spec",
@@ -118,10 +118,18 @@ from PySide6.QtWidgets import QGraphicsScene
 #         "back" | "cut"; its "arrows" are its "..." breaks). A reader
 #         before 2.9 draws the cable as a plain wire and drops the wires
 #         on its ends.
+#   2.10 - cables are a wire style (items/cable_wire.py): any connection
+#         may carry "cable": {"kind": "coax" | "twisted_pair", "size",
+#         "outline", "ends": [source, target]}, drawn as that cable; its
+#         "line_width" is the centre pin's (or the strands'). No more
+#         cable-end junctions: a 2.9 "cable_end" junction loads as a plain
+#         junction (wires on its "pin", "a" or "b" port join it there) and
+#         a 2.9 cable as a cable wire of that presentation's medium size.
+#         A reader before 2.10 draws a cable as a plain wire.
 # ---------------------------------------------------------------------------
 
 FORMAT_MAJOR = 2
-FORMAT_MINOR = 9
+FORMAT_MINOR = 10
 FORMAT_VERSION = f"{FORMAT_MAJOR}.{FORMAT_MINOR}"
 
 
@@ -500,18 +508,9 @@ class DiagramSerializer:
 
         _restore_profile(scene, data)
 
-        # Load junctions
-        from diagrammer.items.cable_item import (
-            CABLE_KINDS,
-            CableEndItem,
-            CableItem,
-            is_cable_end,
-        )
+        # Load junctions (a 2.9 cable end is a plain junction now)
         for jd in data.get("junctions", []):
-            if jd.get("cable_end") in CABLE_KINDS:
-                item = CableEndItem(jd["cable_end"], instance_id=jd.get("id"))
-            else:
-                item = JunctionItem(instance_id=jd.get("id"))
+            item = JunctionItem(instance_id=jd.get("id"))
             item.setPos(QPointF(jd["pos"][0], jd["pos"][1]))
             item._layer_index = jd.get("layer", 0)
             scene.addItem(item)
@@ -549,17 +548,7 @@ class DiagramSerializer:
             if src_port is None or tgt_port is None:
                 continue
 
-            cable = cd.get("cable")
-            if isinstance(cable, dict) and is_cable_end(src_comp) and is_cable_end(tgt_comp):
-                conn = CableItem(src_comp, tgt_comp, str(cable.get("kind", "")),
-                                 str(cable.get("spec") or "paper"),
-                                 instance_id=cd.get("id"))
-                try:
-                    conn.ends = tuple(cable.get("ends") or conn.ends)
-                except (TypeError, ValueError):
-                    pass
-            else:
-                conn = ConnectionItem(src_port, tgt_port, instance_id=cd.get("id"))
+            conn = ConnectionItem(src_port, tgt_port, instance_id=cd.get("id"))
             # Apply style
             if "line_width" in cd:
                 conn.line_width = cd["line_width"]
@@ -623,16 +612,6 @@ class DiagramSerializer:
             _restore_group(conn, cd)
             _restore_stack_z(conn, cd)
             id_map[conn.instance_id] = conn
-
-        # A wire on a cable end may have loaded before its cable placed the
-        # end's ports: route those wires again now that every cable has.
-        for item in list(id_map.values()):
-            if getattr(item, "is_cable", False) and hasattr(scene, "connections_on_port"):
-                item.update_route()
-                for end in (item.source_end, item.target_end):
-                    for port in end.attach_ports:
-                        for c in scene.connections_on_port(port):
-                            c.update_route()
 
         # Load crossover overrides (2.1+) — tolerant of malformed entries
         if isinstance(scene, DiagramScene):
@@ -816,6 +795,41 @@ def restore_wire_pattern(conn, cd: dict) -> None:
     if isinstance(key, str) and key:
         from diagrammer.modes.wire_styles import canonical_key
         conn.wire_style = canonical_key(key)
+    restore_cable(conn, cd.get("cable"))
+
+
+#: A 2.9 cable object's look per presentation ("spec"): its medium coax
+#: outline, its twisted pair's swing, and the conductor width its library
+#: drew (the 2.9 cable saved a meaningless line_width of 1).
+_V29_CABLES = {
+    "paper": (1.0, 8.4, 2.0),
+    "slides": (1.6, 12.6, 3.0),
+    "lab": (1.6, 20.0, 6.0),
+}
+
+
+def restore_cable(conn, data) -> None:
+    """Apply a saved ``cable`` (2.10, or a 2.9 cable object's), tolerating
+    junk: a bad value draws the plain wire."""
+    from diagrammer.items.cable_wire import COAX, CableLook
+    if not isinstance(data, dict):
+        conn.cable = None
+        return
+    if "spec" in data and "size" not in data:          # 2.9 cable object
+        outline, swing, width = _V29_CABLES.get(str(data.get("spec")),
+                                                _V29_CABLES["paper"])
+        kind = data.get("kind")
+        data = {**data, "size": 27.2 if kind == COAX else swing,
+                "outline": outline}
+        conn.line_width = width
+    look = CableLook.from_data(data)
+    ends = data.get("ends")
+    if look is not None and isinstance(ends, (list, tuple)) and len(ends) == 2:
+        try:
+            conn.cable_ends = tuple(ends)
+        except ValueError:
+            pass
+    conn.cable = look
 
 
 def _deliberate_by_preset(scene, conn) -> bool:
@@ -902,8 +916,6 @@ def _serialize_junction(item) -> dict:
         data["end_marker"] = item.end_marker
     if getattr(item, 'hide_dot', False):
         data["hide_dot"] = True
-    if getattr(item, 'is_cable_end', False):
-        data["cable_end"] = item.kind
     return data
 
 
@@ -962,10 +974,9 @@ def _serialize_connection(item) -> dict:
     # Direction arrows (2.4+) — additive optional field, only when present
     if item._arrows:
         data["arrows"] = [_serialize_arrow(a) for a in item._arrows]
-    # Routable cables (2.9+)
+    # Cable wires (2.10+)
     if getattr(item, "is_cable", False):
-        data["cable"] = {"kind": item.kind, "spec": item.spec_key,
-                         "ends": list(item.ends)}
+        data["cable"] = {**item.cable.to_data(), "ends": list(item.cable_ends)}
     return data
 
 

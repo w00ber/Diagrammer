@@ -13,9 +13,11 @@ from __future__ import annotations
 
 from PySide6.QtGui import QColor, QUndoCommand
 
+from diagrammer.items.cable_wire import look_from_style
+
 #: What a style sets on a wire, and so what one undo step snapshots.
 STYLE_ATTRS = ("line_width", "line_color", "corner_radius", "routing_mode",
-               "dash", "heads", "wire_style", "style_deliberate")
+               "dash", "heads", "cable", "wire_style", "style_deliberate")
 
 
 def _snapshot(conn) -> dict:
@@ -164,6 +166,7 @@ def styled_values(scene, conn, key: str | None, style) -> dict:
         "routing_mode": style.routing or conn.routing_mode,
         "dash": tuple(style.dash),
         "heads": style.heads or conn.heads,
+        "cable": look_from_style(style),
         "wire_style": key,
         "style_deliberate": deliberate,
     }
@@ -181,7 +184,8 @@ def matches_style(scene, conn, style) -> bool:
             and abs(conn.corner_radius - want["corner_radius"]) <= _TOL
             and conn.routing_mode == want["routing_mode"]
             and tuple(conn.dash) == want["dash"]
-            and conn.heads == want["heads"])
+            and conn.heads == want["heads"]
+            and conn.cable == want["cable"])
 
 
 def style_state(scene, conn) -> tuple[object | None, bool]:
@@ -228,7 +232,11 @@ def style_from_wire(scene, conn, base, name: str):
                        <= _TOL else radius),
         routing=routing if (base.routing or routing != scene_routing) else None,
         heads=(conn.heads if (base.heads or conn.heads != "none") else None),
-        dash=tuple(conn.dash))
+        dash=tuple(conn.dash),
+        cable=conn.cable.kind if conn.cable is not None else
+        ("none" if base.cable not in (None, "none") else None),
+        cable_size=conn.cable.size if conn.cable is not None else None,
+        cable_outline=conn.cable.outline if conn.cable is not None else None)
 
 
 class ApplyWireStyleCommand(QUndoCommand):

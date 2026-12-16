@@ -432,6 +432,14 @@ wire may take `routing: curve` and `heads`, and any mode's styles may set
 them. The geometry is in `utils/geometry.py` ("Curved routing"); `.dgm` 2.8
 stores `"routing_mode": "curve"`, optional `"curve_arms"` and `"heads"`.
 
+**Cables** are wire styles too (`items/cable_wire.py`): a style with
+`cable: coax` or `cable: twisted_pair` draws its wires as that cable, sized
+by `cable_size` (and a coax's `cable_outline`); the wire's width is the
+conductor's. Circuits ships Coax thin / med / fat (your COAX1 drawings'
+diameters 15 / 27.2 / 37.4) and Twisted pair, with heavier outlines and a
+wider twist in its Slides and Lab presentations. `.dgm` 2.10 stores
+`"cable": {"kind", "size", "outline", "ends"}` on the connection.
+
 Not yet: shapes that show their title when placed (labels are off by
 default everywhere), sliding perimeter ports, graphulator's angle and label
 tools.
@@ -487,6 +495,11 @@ wire_styles:            # optional (phase 2); none: the Open mode's set
     corner_radius: 8
     routing: ortho_45   # ortho | ortho_45 | direct | curve; unset keeps the wire's
     heads: end          # arrowheads: none | end | start | both; unset keeps the wire's
+  coax_med:
+    name: Coax med
+    cable: coax         # draw the wire as a cable: none | coax | twisted_pair
+    cable_size: 27.2    # coax diameter, or a twisted pair's full swing (pt)
+    cable_outline: 1    # coax outline weight; the wire's width is the pin's
 
 port_kinds:             # optional (phase 3): what attaches at a port
   kf25:                 # the id a part writes as data-kind="kf25"; no spaces

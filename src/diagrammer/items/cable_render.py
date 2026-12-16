@@ -474,6 +474,9 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
     length = smp.length
     if length <= 1e-6:
         return geo
+    # The outline is centred on the body's edge, as a stroke is in the SVG
+    # drawings, so the body is exactly as tall as the end ellipses (which
+    # are stroked on the same w/2): w + ow outside, w - ow of grey inside.
     w, ow = spec.diameter, spec.outline_width
     gap = spec.break_gap * w
     spans = _break_spans(breaks, length, gap, spec.cap_rx + w / 2)
@@ -487,8 +490,8 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         # 2 units between points keeps a drag responsive; on a 30 radius
         # bend the chord sags 0.02.
         whole = _decimated(smp)
-        geo.outline = _stroke(whole, w + 2 * ow)
-        geo.body = _stroke(whole, w)
+        geo.outline = _stroke(whole, w + ow)
+        geo.body = _stroke(whole, w - ow)
     else:
         edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
         extra = w  # pieces run on past a cut; the wave region trims them back
@@ -497,7 +500,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
             i0 = smp.index_at(max(s0 - (extra if k else 0.0), 0.0))
             i1 = smp.index_at(min(s1 + (extra if k + 2 < len(edges) else 0.0), length))
             piece = _polyline([smp.point(i) for i in range(i0, i1 + 1)])
-            outline, body = _stroke(piece, w + 2 * ow), _stroke(piece, w)
+            outline, body = _stroke(piece, w + ow), _stroke(piece, w - ow)
             if k:                       # cut at the start of this piece
                 j = smp.index_at(s0)
                 cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=False)
