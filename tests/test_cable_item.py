@@ -71,6 +71,25 @@ class TestLibraryEntry:
             assert d.cable_spec == "paper"
             assert [p.name for p in d.ports] == ["start", "end"]
 
+    @pytest.mark.parametrize("folder,spec_key", [
+        ("PAPER_2pt/circuits/µwave/coax and twp/", "paper"),
+        ("SLIDES_3pt/circuits/µwave/coax and twp/", "slides"),
+        ("CRYO_WIRING_6pt/µwave/coax/", "lab"),
+    ])
+    def test_every_presentation_has_both_cables(self, library, folder, spec_key):
+        from diagrammer.items.cable_item import SPECS
+        for name, kind in (("CABLE_COAX", COAX), ("CABLE_TWP", TWISTED_PAIR)):
+            d = library.get(folder + name)
+            assert d is not None, folder + name
+            assert (d.cable_kind, d.cable_spec) == (kind, spec_key)
+            assert (kind, spec_key) in SPECS
+
+    def test_slides_drop_uses_the_slides_spec(self, lib_scene):
+        lib_scene.place_component(lib_scene.library.get(
+            "SLIDES_3pt/circuits/µwave/coax and twp/CABLE_COAX"), QPointF(0, 0))
+        (cable,) = _cables(lib_scene)
+        assert cable.spec is cr.SLIDES_COAX
+
     def test_drop_builds_cable_in_one_undo_step(self, lib_scene):
         cable = _drop(lib_scene, COAX_KEY, QPointF(100, 100))
         assert isinstance(cable, CableItem)

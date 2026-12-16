@@ -52,10 +52,14 @@ TWISTED_PAIR = "twisted_pair"
 CABLE_KINDS = (COAX, TWISTED_PAIR)
 
 #: Renderer spec per (kind, spec key). The spec key comes from the library
-#: entry's ``data-cable-spec``; Slides and Lab join in a later PR.
+#: entry's ``data-cable-spec``: one per presentation of Circuits.
 SPECS: dict[tuple[str, str], object] = {
     (COAX, "paper"): cr.PAPER_COAX,
     (TWISTED_PAIR, "paper"): cr.PAPER_TWISTED_PAIR,
+    (COAX, "slides"): cr.SLIDES_COAX,
+    (TWISTED_PAIR, "slides"): cr.SLIDES_TWISTED_PAIR,
+    (COAX, "lab"): cr.LAB_COAX,
+    (TWISTED_PAIR, "lab"): cr.LAB_TWISTED_PAIR,
 }
 
 #: Length of a freshly placed cable, scene units (on the 20 pt grid).

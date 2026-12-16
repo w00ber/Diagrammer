@@ -110,6 +110,24 @@ class TwistedPairSpec:
 PAPER_COAX = CoaxSpec()
 PAPER_TWISTED_PAIR = TwistedPairSpec()
 
+#: Slides (3 pt): SLIDES_3pt COAX1_MED has the same body, a 1.6 outline, a
+#: 3 pt lead, and its back cap 1.5 from the port.
+SLIDES_COAX = CoaxSpec(outline_width=1.6, back_port=1.5, lead_width=3.0)
+#: Slides twisted pair: Paper's twist scaled with the strand, 2 -> 3.
+SLIDES_TWISTED_PAIR = TwistedPairSpec(
+    amplitude=6.3, period=60.0, strand_width=3.0, clearance=1.8,
+    break_gap=30.0, dot_pitch=8.0, dot_radius=1.8, default_radius=30.0)
+
+#: Lab (6 pt, CRYO_WIRING_6pt): COAX1_MED's 6 pt leads, a 9.5 pin and its
+#: back cap 5.5 from the port.
+LAB_COAX = CoaxSpec(outline_width=1.6, pin=9.5, back_port=5.5, lead_width=6.0)
+#: Lab twisted pair: 6 pt strands need a wider twist; the ends are 40 apart
+#: (both on the 20 grid) so the fanned strands stay clear of each other.
+LAB_TWISTED_PAIR = TwistedPairSpec(
+    amplitude=10.0, period=100.0, strand_width=6.0, port_half_spacing=20.0,
+    tail=40.0, clearance=3.0, break_gap=50.0, dot_pitch=14.0, dot_radius=3.0,
+    default_radius=50.0)
+
 
 # ---------------------------------------------------------------------------
 # Centre path

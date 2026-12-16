@@ -565,7 +565,7 @@ New arrows use the default style from **Settings → Line Styles** (filled or ho
 
 ### Routable cables (coax and twisted pair)
 
-A routable cable is a coax or a twisted pair that bends like a wire. Find **CABLE_COAX** and **CABLE_TWP** in the Paper library (circuits ▸ µwave ▸ coax and twp) and drop one on the canvas: it lands as a straight cable with an end at each side.
+A routable cable is a coax or a twisted pair that bends like a wire. Find **CABLE_COAX** and **CABLE_TWP** in each Circuits library (Paper and Slides: circuits ▸ µwave ▸ coax and twp; Lab: µwave ▸ coax), drawn at that library's weights, and drop one on the canvas: it lands as a straight cable with an end at each side.
 
 - **Drag an end** to route the cable. It follows the same router as a wire, so waypoints, segment drags, curved routing and **Direct Select** all work on it.
 - **Wires connect to the ends.** A coax end has one port, at the tip of its centre pin (face) or its short lead (back). A twisted-pair end has two, one per strand. Hover or select the cable to see them.
@@ -574,7 +574,7 @@ A routable cable is a coax or a twisted pair that bends like a wire. Find **CABL
 - **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, drag a break to slide it, **Ctrl+Shift+click** or right-click ▸ **Delete Break** to remove it.
 - **Bend radius**: the Properties panel sets it for the selected cable (0 gives sharp corners). **Use as Default** makes it the starting radius for new cables of that type.
 
-Not yet: Slides and Lab versions, and cables in Create Component from Selection or the Claude (MCP) tools.
+Not yet: cables in Create Component from Selection or the Claude (MCP) tools. Swap to Twin does not convert a placed cable; drop the other presentation's cable instead.
 
 ### Routing options (Routing menu)
 
