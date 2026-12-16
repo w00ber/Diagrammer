@@ -218,7 +218,7 @@ class TestRegistryAndOverlay:
             f"{self._native('D')} / {self._native('Shift+D')}")
         assert rows["Flip arrow"] == "Double-click"
         for label, mods in (("Add arrow (at a free end: dot)", "Ctrl+Alt"),
-                            ("Delete arrow", "Ctrl+Shift")):
+                            ("Delete anchor / arrow", "Ctrl+Shift")):
             prefix = self._native(f"{mods}+X")[:-1]  # e.g. "Ctrl+Alt+" / "⌥⌘"
             assert rows[label].startswith(prefix) and rows[label].endswith("click")
 
