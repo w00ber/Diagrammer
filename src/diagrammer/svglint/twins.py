@@ -29,11 +29,11 @@ No PySide6, like the rest of :mod:`diagrammer.svglint`.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from diagrammer.modes import twin_libraries, twin_partners
+from diagrammer.modes import LiveTwinLibraries, twin_partners
 from diagrammer.svglint.model import Finding, Marker
 
 #: The libraries that come in twins, and their lead weight: the presentations
@@ -44,8 +44,10 @@ from diagrammer.svglint.model import Finding, Marker
 #: (ELECTRICAL_2pt, ELECTRICAL_3pt). Parts are paired only inside one mode's set
 #: (``diagrammer.modes.twin_partners``).
 #: CRYO_WIRING_6pt is Circuits' Lab presentation, marked ``twin: false``: its
-#: parts are its own, so it has no twins and is not checked.
-TWIN_LIBRARIES: dict[str, float] = twin_libraries()
+#: parts are its own, so it has no twins and is not checked. Read live: a
+#: user's twin set (``~/.diagrammer/modes/``) counts too, while every
+#: shipped library keeps its shipped weight (``modes.checked_modes``).
+TWIN_LIBRARIES: Mapping[str, float] = LiveTwinLibraries()
 
 #: Port positions closer than this are the same position (viewBox units).
 POSITION_TOL = 0.05
@@ -202,7 +204,7 @@ def _compare(a: Path, b: Path, other_lib: str) -> list[Finding]:
 
 
 def check_twins(components: Path,
-                libraries: Sequence[str] = tuple(TWIN_LIBRARIES)
+                libraries: Sequence[str] | None = None
                 ) -> list[TwinFinding]:
     """Check every part of each library in *libraries* against its twin.
 
@@ -210,6 +212,8 @@ def check_twins(components: Path,
     A drifting pair is reported once, against the first library's file; a
     part with no twin is reported from its own side.
     """
+    if libraries is None:
+        libraries = tuple(TWIN_LIBRARIES)
     roots = {lib: components / lib for lib in libraries
              if (components / lib).is_dir()}
     keys = {lib: _keys(root) for lib, root in roots.items()}

@@ -22,18 +22,24 @@ then **HVAC**, with the HVAC library.
 | Location | Who | Notes |
 | -------- | --- | ----- |
 | `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `vacuum`, `plumbing`, `hvac`, `electrical`, `flair`, `flowchart`, `open` |
-| `~/.diagrammer/modes/*.yaml` | the user | Same `id` as a shipped one replaces it whole; a broken file is logged and skipped |
+| `~/.diagrammer/modes/*.yaml` | the user | A new `id` adds a mode; `extends: <id>` adds presentations, wire styles or port kinds to an existing mode; the same `id` as a shipped one replaces it whole. A broken file is logged and skipped; `python -m diagrammer.modes check` says why |
 
 The loader is `diagrammer.modes` (no Qt, and it falls back to a small built-in
 parser when PyYAML is missing, so svglint still runs under a bare `python3` in
 the pre-commit hook). Two entry points:
 
-* `builtin_modes()`: the **shipped** manifests only. Validation, twins and
-  label defaults read these, so a manifest in the user's folder cannot change
-  how the shipped libraries are checked.
+* `builtin_modes()`: the **shipped** manifests only. The shipped library
+  profiles (`BUILTIN_PROFILES`) and label defaults read these.
 * `available_modes()`: the user's folder over the shipped ones
   (`load_modes()`), read once and re-read by Library ▸ Refresh Libraries.
   The mode picker, the library panel and the document profile read these.
+* `checked_modes()`: `available_modes()` with every **shipped** library
+  pinned to its shipped conventions. Twin pairing (`twin_partners`, the
+  live `TWIN_LIBRARIES` / `WEIGHT_LIBRARIES`) and a user library's svglint
+  profile (`svglint.profiles.manifest_profiles`) read these. So a user's own
+  library is checked against the lead width, grid, port kinds and twins its
+  manifest declares, and a manifest in the user's folder still cannot change
+  how a shipped library is checked.
 
 ## What reads them today
 
@@ -539,7 +545,89 @@ read as `circuits` / `lab`, and a wire key `cryo_wiring/<style>` as
 `circuits/<style>` (`modes.profile.RENAMED_MODES`, which also takes
 `new_diagram(mode="cryo_wiring")` from the MCP server).
 
-## Adding a library or a mode
+## Your own modes, presentations and libraries
+
+Nothing here needs the repository: a user's library is a folder of SVGs the
+app scans (`~/.diagrammer/components/` or an Additional Library Folder,
+whose top-level folders are libraries), and a user's mode is a manifest in
+`~/.diagrammer/modes/`. The walkthrough, with Claude doing the drawing, is
+[guides/new-mode-with-claude.md](guides/new-mode-with-claude.md); the
+`diagrammer-mode` skill (`.claude/skills/`) follows it.
+
+| You want | Write |
+| -------- | ----- |
+| Parts for an existing library (a Circuits part) | SVGs under a folder named like the library (`~/DiagrammerParts/PAPER_2pt/…`); no manifest |
+| A **library** of your own in an existing presentation | an `extends:` manifest that adds a presentation, or a sidecar `library.json` if no mode should own it |
+| A **presentation** of an existing mode (Circuits · Poster) | `extends: circuits` with only the new `presentations` entry; its library folder |
+| A **mode** (Home brewing) | a manifest with a new `id`, at least one presentation, its library folders |
+
+```yaml
+# ~/.diagrammer/modes/circuits-poster.yaml
+extends: circuits
+presentations:
+  poster:
+    name: Poster
+    purpose: posters
+    libraries:
+      POSTER_4pt:          # a top-level folder in a scanned library root
+        display_name: Poster (4 pt)
+        lead_width: 4
+        grid: 20
+```
+
+**`extends:`** merges `presentations`, `wire_styles` and `port_kinds` into
+the named mode by key: a new key is appended (a new presentation joins the
+Convert menu after the shipped ones), a repeated key replaces that entry
+whole; `name` or `order` replace the mode's. The file follows the shipped
+manifest when the app updates, which a whole copy does not. Extensions apply
+after every plain manifest, in file-name order, so one can extend a user's
+own mode too. A new presentation is a twin of the mode's others unless it
+says `twin: false`, so Convert Diagram to Library swaps parts that have a
+twin in it (by path inside the library) and leaves the rest.
+
+**What follows a user's manifest**, once it loads: the mode menu, File ▸ New
+in Mode, the library panel, wire styles and port kinds (phase 1 to 3, as for
+a shipped mode); svglint, the in-app validator and the Inspector check its
+libraries against its `lead_width`, `grid`, `corner_radius` and port kinds
+(the profile's source reads `manifest`; a `library.json` still wins); its
+twin set converts, swaps and weight-checks like a shipped one. **What does
+not**: a shipped library's conventions, which stay the shipped ones even if
+a user's manifest lists the library with other numbers, and `tools/gen_labels.py`,
+which bakes label sizes into shipped parts only.
+
+**Installing.** Library ▸ Import Library… (`diagrammer/library_import.py`)
+takes a bundle, a `.zip` or folder of library folders plus any manifests,
+shows what it holds, then copies it to `~/.diagrammer/libraries/<name>/`,
+registers that as an Additional Library Folder, writes the manifests to
+`~/.diagrammer/modes/` (a differing file of the same name is kept as
+`<name>.yaml.bak-<time>`, which the loader ignores), reloads, and runs the
+checks below. A manifest that would not load stops the import before
+anything is written. Nothing in a bundle is executed; a zip with absolute
+or `..` paths is refused.
+
+**Checking.** Three front ends, all reading the same code:
+
+* `python -m diagrammer.modes check [DIR] [--components ROOT …]`: every user
+  manifest that did not load and why; what each adds; where each library's
+  folder was found (the overlay, the shipped tree and the enabled Additional
+  Library Folders, read from `settings.json`); a whole-copy warning that
+  suggests `extends:`; and the twin check across the set, wherever its
+  folders are. Exit status 1 on an error. No Qt.
+* `python -m diagrammer.svglint <library folder>`: the parts, against the
+  manifest's conventions.
+* `python -m diagrammer.review_sheet LIB_2pt LIB_3pt -o review.png [--notes]`:
+  a **review sheet**, twins side by side at one scale, drawn from the app's
+  own parser: leads in magenta, each port ringed with an arrow the way a
+  wire leaves it (red off the 5 pt grid) and its name and kind, label slots
+  with their defaults, stretch lines, and the validator's verdict under each
+  part. `--notes` prints the same facts as text. This is what a person
+  accepts a part on.
+
+The MCP server has the first and last as `check_library` (which also
+re-reads the libraries and modes, so new parts can be placed) and
+`review_library` (the sheet and its notes, a page at a time).
+
+## Adding a library or a mode to the repository
 
 1. Put the library folder under `src/diagrammer/components/`.
 2. Declare it in the manifest of the mode it belongs to (a new presentation,

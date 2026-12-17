@@ -10,6 +10,7 @@ should be a deliberate edit here too.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -160,7 +161,7 @@ def test_fallback_parser_agrees_with_pyyaml(path):
     assert modes.parse_simple_yaml(text, str(path)) == yaml.safe_load(text)
 
 
-def test_svglint_without_pyyaml_or_pyside6():
+def test_svglint_without_pyyaml_or_pyside6(tmp_path):
     script = (
         "import sys\n"
         "class Block:\n"
@@ -173,10 +174,12 @@ def test_svglint_without_pyyaml_or_pyside6():
         f"sys.path.insert(0, {str(REPO / 'src')!r})\n"
         "from diagrammer.svglint import profiles, twins\n"
         "assert 'yaml' not in sys.modules\n"
-        "print(sorted(profiles.BUILTIN_PROFILES), twins.TWIN_LIBRARIES)\n"
+        "print(sorted(profiles.BUILTIN_PROFILES), dict(twins.TWIN_LIBRARIES))\n"
     )
+    # A HOME of its own: TWIN_LIBRARIES now counts the user's twin sets.
+    env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
     out = subprocess.run([sys.executable, "-c", script],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, env=env)
     assert out.returncode == 0, out.stderr
     assert ("['CRYO_WIRING_6pt', 'ELECTRICAL_2pt', 'ELECTRICAL_3pt', "
             "'FLAIR', 'FLOWCHART_2pt', 'FLOWCHART_3pt', 'HVAC_2pt', "

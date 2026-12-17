@@ -86,6 +86,13 @@ class MenuMixin:
         import_svg_act.triggered.connect(self._import_svg_image)
         file_menu.addAction(import_svg_act)
 
+        import_lib_act = QAction("Import &Library...", self)
+        import_lib_act.setStatusTip(
+            "Install a library bundle (a .zip of parts and, for a new mode, "
+            "its manifest) and check it")
+        import_lib_act.triggered.connect(self._import_library)
+        file_menu.addAction(import_lib_act)
+
         file_menu.addSeparator()
 
         create_comp_act = QAction("Create &Component from Selection...", self)
@@ -589,6 +596,13 @@ class MenuMixin:
         library_menu.addAction(inspect_file_act)
 
         library_menu.addSeparator()
+
+        import_lib_mirror = QAction("&Import Library\u2026", self)
+        import_lib_mirror.setStatusTip(
+            "Install a library bundle (a .zip of parts and, for a new mode, "
+            "its manifest) and check it")
+        import_lib_mirror.triggered.connect(self._import_library)
+        library_menu.addAction(import_lib_mirror)
 
         validate_act = QAction("&Validate Component Libraries\u2026", self)
         self._register_shortcut(validate_act, "library.validate_all")

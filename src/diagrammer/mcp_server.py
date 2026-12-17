@@ -45,12 +45,12 @@ def _library_guide() -> str:
     an edit. Weight libraries are "pick ONE"; shared ones (flair) go with
     any of them. Names are spelled as the folders on disk, which is
     how keys spell them."""
-    from diagrammer.modes import builtin_modes
+    from diagrammer.modes import available_modes
     root = builtin_components_root()
     on_disk = ({p.name.casefold(): p.name for p in root.iterdir() if p.is_dir()}
                if root.is_dir() else {})
     weights, shared = [], []
-    for mode in builtin_modes():
+    for mode in available_modes():
         libs = []
         for pres in mode.presentations:
             for lib in pres.libraries:
@@ -189,6 +189,18 @@ Conventions:
   coax or transmission-line run is ONE stretched part, not chained segments.
   Decorative parts (borders, shaded regions) have no ports: place them by
   centre and size them with stretch=[dx, dy].
+
+Making parts, presentations or modes (the user's own, in their folders):
+- Call authoring_guide first; it says where files go and holds the style
+  brief to run with the user (the diagrammer-mode skill, if present, too).
+  A mode or presentation is a YAML manifest in ~/.diagrammer/modes/ (a
+  new presentation of a shipped mode: extends: <mode id>); parts are SVGs
+  in a library folder the app scans. Twins are hand-drawn real files, one
+  per presentation, never one rescaled.
+- check_library after every change: it re-reads everything and validates
+  the manifests, the twin set and the parts. Then review_library, and walk
+  the user through the sheet (ports, leads, labels, naming) before calling
+  the parts done. Place a part in a test diagram and render it, too.
 """
 
 mcp = _Server("diagrammer", instructions=INSTRUCTIONS)
@@ -518,6 +530,140 @@ async def open_diagram(path: str) -> str:
     instance ids; call get_diagram to see them."""
     _d().load(path)
     return json.dumps(_d().summary())
+
+
+# ---------------------------------------------------------------------------
+# Authoring: checking and reviewing a user's own modes and libraries
+# ---------------------------------------------------------------------------
+
+def _folders(folders: list[str] | None) -> list:
+    from pathlib import Path
+    out = [Path(f).expanduser() for f in folders or ()]
+    missing = [str(f) for f in out if not f.is_dir()]
+    if missing:
+        raise ToolError("not a folder: " + ", ".join(missing))
+    return out
+
+
+_AUTHORING = """\
+Making a user's own library, presentation or mode (full walkthrough:
+docs/guides/new-mode-with-claude.md in the repository).
+
+Where things go (the user's folders, never the installed package):
+- ~/.diagrammer/modes/<name>.yaml  a mode manifest. A new mode has its own
+  id; a new presentation of an existing mode is `extends: <mode id>` with
+  only its `presentations` entry. list_modes shows what exists.
+- A library is a folder of component SVGs named as the manifest names it
+  (BREW_2pt), inside ~/.diagrammer/components/ or a folder the user adds
+  under Settings > Libraries > Additional Library Folders.
+
+Order of work: (1) the style brief below, one question at a time; record
+the answers in STYLE.md beside the libraries; (2) the manifest; (3) the
+parts, from a small generator whose constants come from STYLE.md, one file
+per presentation (twins are drawn, never rescaled); (4) check_library until
+nothing FAILs; place a few parts in a test diagram and render; (5)
+review_library, walking the user through every part: name, ports, leads,
+labels, kinds and twins, style. Done when the user accepts each part.
+(6) Hand back one zip (library folders, the manifest, STYLE.md, the
+generator); the user installs it with Library > Import Library... in the
+app, which adds the folder, installs the manifest and checks it.
+
+"""
+
+
+@mcp.tool()
+@_quiet
+async def authoring_guide() -> str:
+    """How to make a user's own component library, presentation (a new
+    weight such as Poster) or drawing mode, and the style brief to run with
+    the user before drawing: which choices are the app's contract and which
+    are taste, and the questions to ask about taste. Call this first when
+    asked for new parts in a style of their own, a new library or a mode."""
+    from pathlib import Path
+    brief = Path(__file__).resolve().parent / "docs" / "style-brief.md"
+    return _AUTHORING + brief.read_text(encoding="utf-8")
+
+
+@mcp.tool()
+@_quiet
+async def check_library(folders: list[str] | None = None) -> str:
+    """Validate a user's own modes and libraries, as the app will see them.
+
+    Re-reads ~/.diagrammer/modes/ and every component folder (so parts and
+    manifests written since start-up can be placed), then reports: each
+    user manifest that failed to load and why; what each one adds (mode,
+    presentations, libraries) and where its library folders were found;
+    the twin check of its twin set; and svglint over *folders* (library
+    folders such as ~/DiagrammerParts/BREW_2pt), checked against the lead
+    width and grid their manifest declares. FAIL lines are parts that
+    misbehave on the canvas; fix them before review_library."""
+    from diagrammer.modes.check import check_manifests, default_component_roots
+    from diagrammer.svglint.batch import scan_paths
+    paths = _folders(folders)
+    n = _d().reload_library()
+    roots = default_component_roots()
+    roots += [p.parent for p in paths if p.parent not in roots]
+    lines = [f"Re-read the libraries: {n} parts.", "", "Mode manifests:"]
+    lines += ["  " + f.line() for f in check_manifests(roots=roots)]
+    bad = warned = total = 0
+    if paths:
+        lines += ["", "Parts:"]
+        for rep in scan_paths(paths):
+            total += 1
+            if rep.verdict == "ok":
+                continue
+            bad += rep.verdict == "fail"
+            warned += rep.verdict == "warn"
+            lines.append(f"  {'FAIL' if rep.verdict == 'fail' else 'warn'} "
+                         f"{rep.path} (as {rep.profile.label})")
+            if rep.read_error:
+                lines.append(f"      error: cannot read: {rep.read_error}")
+            lines += [f"      {f.severity}: {f.message}"
+                      for f in rep.findings if f.severity != "info"]
+        lines.append(f"  {total - bad - warned} sound, {warned} with "
+                     f"warnings, {bad} failing (of {total})")
+    return "\n".join(lines)
+
+
+@mcp.tool()
+@_quiet
+async def review_library(folders: list[str], parts: list[str] | None = None,
+                         page: int = 1, rows_per_page: int = 6,
+                         scale: float = 3.0) -> list:
+    """A review sheet for the user to accept parts on, with its notes.
+
+    *folders* are library folders shown side by side, twins in order
+    (["~/DiagrammerParts/BREW_2pt", "~/DiagrammerParts/BREW_3pt"]); parts
+    are paired by path. *parts* keeps only paths containing one of the
+    strings. Each part is drawn on a 5 pt grid with its leads in magenta,
+    each port ringed with an arrow the way a wire leaves it (red when off
+    the grid) and its name and kind, label slots as diamonds with their
+    default text, stretch lines dashed orange, and the validator's verdict.
+    The notes list the same facts as text. Show the image to the user and
+    walk through it part by part: ports (names, positions, direction,
+    kinds), leads (which strokes, which weight), labels (slots, defaults),
+    naming; then ask them to accept or name changes. Returns the notes, then
+    the image; the notes end by saying how many pages there are."""
+    import tempfile
+    from pathlib import Path
+
+    from diagrammer.review_sheet import review_notes, review_sheets, rows_for
+    libs = _folders(folders)
+    if not libs:
+        raise ToolError("give one or more library folders")
+    rows = rows_for(libs, parts)
+    if not rows:
+        raise ToolError("no parts match")
+    pages = max(1, -(-len(rows) // max(1, rows_per_page)))
+    page = min(max(1, page), pages)
+    chunk = rows[(page - 1) * rows_per_page: page * rows_per_page]
+    out = Path(tempfile.mkdtemp(prefix="diagrammer-review-")) / "review.png"
+    review_sheets(libs, out, scale=scale, rows_per_page=len(chunk),
+                  rows=chunk)
+    notes = review_notes(libs, rows=chunk)
+    notes += (f"\nPage {page} of {pages} ({len(rows)} parts). Sheet saved "
+              f"as {out}.")
+    return [notes, Image(path=str(out))]
 
 
 def main() -> None:

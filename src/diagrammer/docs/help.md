@@ -1038,6 +1038,24 @@ that changed on disk, e.g. in an external editor. Saving a shipped component
 usually makes your own copy instead of changing the shipped file; the shipped
 file's rows then read *replaced by your copy*, and opening one opens the copy.
 
+### Importing a Library
+
+**Library ▸ Import Library…** (also in the File menu) installs a library
+bundle in one step: a `.zip` of component folders, and, for a new drawing
+mode or presentation, its mode file (`.yaml`). It is what Claude hands back
+when it makes a library for you (see *Building Diagrams with Claude*), and
+how you install one someone shares.
+
+Before anything is written it lists what the bundle holds: its libraries
+with their part counts, the modes it adds or extends, and anything it would
+replace. On OK it copies the bundle to your own folder, adds it under
+**Settings ▸ Libraries ▸ Additional Library Folders**, installs the mode
+file, reloads the libraries and checks the parts against the conventions
+the mode file declares. A new mode then appears in the library panel's mode
+menu and in **File ▸ New in Mode**. Importing the same bundle again replaces
+the earlier copy; a mode file of yours that it replaces is kept as a backup
+beside it. Nothing in a bundle is run.
+
 #### Library conventions
 
 Each library has its own house style — lead weight above all, since the wire you
@@ -1070,6 +1088,10 @@ terminal or a Claude product rather than this app:
 - [Make components with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/components-with-claude.md):
   new parts in a folder of your own, which this app then loads from
   **Settings ▸ Libraries ▸ Additional Library Folders**.
+- [Make your own library, presentation or mode with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/new-mode-with-claude.md):
+  a whole set of parts in a style you choose, or a new drawing mode, which
+  you then install here with **Library ▸ Import Library…**. Needs no
+  installation beyond this app.
 - [From a sketch to a .dgm](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/sketch-to-dgm.md):
   a photo of a hand-drawn schematic, turned into a diagram.
 - [Schematics in a Claude chat](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/schematics-in-chat.md):

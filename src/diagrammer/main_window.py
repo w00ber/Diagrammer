@@ -887,6 +887,72 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             f"Libraries refreshed — {count} components loaded", 3000
         )
 
+    def _import_library(self, path: Path | None = None) -> bool:
+        """File ▸ Import Library…: install a bundle (the zip Claude hands
+        back) in one step: its library folders become an Additional Library
+        Folder, its manifests go to ``~/.diagrammer/modes/``, and the result
+        is checked. The plan is shown first; nothing is written before OK.
+        Returns True when something was installed."""
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+        from diagrammer import library_import as li
+        if path is None:
+            name, _ = QFileDialog.getOpenFileName(
+                self, "Import Library", str(Path.home()),
+                "Library bundles (*.zip);;All files (*)")
+            if not name:
+                return False
+            path = Path(name)
+        try:
+            plan = li.read_bundle(Path(path))
+        except (li.BundleError, OSError) as exc:
+            QMessageBox.warning(self, "Import Library", str(exc))
+            return False
+        if not plan.ok:
+            QMessageBox.warning(
+                self, "Import Library",
+                f"{Path(path).name} cannot be imported.\n\n{plan.summary()}")
+            return False
+        box = QMessageBox(self)
+        box.setWindowTitle("Import Library")
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setText(f"Install {Path(path).name}?")
+        box.setInformativeText(plan.summary())
+        box.setStandardButtons(QMessageBox.StandardButton.Ok
+                               | QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(QMessageBox.StandardButton.Ok)
+        if box.exec() != QMessageBox.StandardButton.Ok:
+            return False
+        try:
+            result = li.install(plan)
+        except (li.BundleError, OSError) as exc:
+            QMessageBox.warning(self, "Import Library",
+                                f"Could not install it: {exc}")
+            return False
+        entry = self._find_custom_library_entry(result.dest)
+        if entry is None:
+            app_settings.custom_library_paths.append(
+                {"path": str(result.dest), "enabled": True})
+        else:
+            entry["enabled"] = True
+        app_settings.save()
+        self._refresh_libraries()
+        errors, warnings, text = li.validate(result.dest,
+                                             list(plan.libraries))
+        where = ("the mode menu of the library panel and File ▸ New in "
+                 "Mode" if plan.manifests else "the library panel")
+        verdict = ("It passed the checks." if not errors and not warnings
+                   else f"The checks found {errors} error(s) and "
+                        f"{warnings} warning(s); details below.")
+        done = QMessageBox(self)
+        done.setWindowTitle("Import Library")
+        done.setIcon(QMessageBox.Icon.Warning if errors
+                     else QMessageBox.Icon.Information)
+        done.setText(f"Installed {plan.name}. Find it in {where}. {verdict}")
+        done.setDetailedText(text)
+        done.exec()
+        return True
+
     def _is_under_builtin(self, folder: Path) -> bool:
         """True if ``folder`` is the built-in components dir or a subdir."""
         if not self._builtin_components_path.is_dir():
