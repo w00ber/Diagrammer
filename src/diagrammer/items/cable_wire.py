@@ -29,7 +29,7 @@ import math
 from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 
 from diagrammer.items import cable_render as cr
 
@@ -196,36 +196,86 @@ def trim_polyline(points: list[QPointF], start: float, end: float) -> list[QPoin
     """*points* with *start* of arclength cut from its start and *end* from
     its end. Never trims past the middle: a cable shorter than its two caps
     keeps a stub at its midpoint."""
+    return split_polyline(points, start, end)[0]
+
+
+def split_polyline(points: list[QPointF], start: float, end: float
+                   ) -> tuple[list[QPointF], list[QPointF], list[QPointF]]:
+    """:func:`trim_polyline`, plus what it cut off: ``(middle, head,
+    tail)``, where *head* runs from the start cut back to ``points[0]`` and
+    *tail* from the end cut on to ``points[-1]``. Each cut-off part starts
+    where the middle ends, so a cable's end lead can follow the route from
+    its cap to the port, round any corner the cap trimmed away."""
     pts = [QPointF(p) for p in points]
     if len(pts) < 2:
-        return pts
+        return pts, [], []
     total = sum(_seg_len(a, b) for a, b in itertools.pairwise(pts))
     if total <= 1e-9:
-        return pts
+        return pts, [], []
     if start + end > total - 1e-3:
         scale = max(total - 1e-3, 0.0) / max(start + end, 1e-9)
         start, end = start * scale, end * scale
 
-    def cut_front(ps: list[QPointF], d: float) -> list[QPointF]:
+    def cut_front(ps: list[QPointF], d: float):
+        """(rest, removed): removed runs from ps[0] to rest[0]."""
+        removed = [QPointF(ps[0])]
         while d > 0 and len(ps) >= 2:
             seg = _seg_len(ps[0], ps[1])
             if seg <= d:
                 d -= seg
                 ps = ps[1:]
+                removed.append(QPointF(ps[0]))
                 continue
             f = d / seg
-            ps = [QPointF(ps[0].x() + (ps[1].x() - ps[0].x()) * f,
-                          ps[0].y() + (ps[1].y() - ps[0].y()) * f)] + ps[1:]
+            cut = QPointF(ps[0].x() + (ps[1].x() - ps[0].x()) * f,
+                          ps[0].y() + (ps[1].y() - ps[0].y()) * f)
+            ps = [cut] + ps[1:]
+            removed.append(QPointF(cut))
             break
-        return ps
+        return ps, removed
 
-    pts = cut_front(pts, start)
-    return list(reversed(cut_front(list(reversed(pts)), end)))
+    pts, head = cut_front(pts, start)
+    rev, tail = cut_front(list(reversed(pts)), end)
+    head = list(reversed(head)) if start > 0 else []
+    tail = list(reversed(tail)) if end > 0 else []
+    return list(reversed(rev)), head, tail
 
 
 # ---------------------------------------------------------------------------
 # The body a cable wire draws
 # ---------------------------------------------------------------------------
+
+def _clear_stub(route: list[QPointF], inset: float, width: float) -> float:
+    """How far in from ``route[0]`` the cable should start, at least
+    *inset*. A coax cannot bend in a stub shorter than itself: where the
+    cap would land less than one *width* before a corner (a port's short
+    stub up to the run), start it past that corner instead, on the next
+    segment (*inset* plus a quarter width, so the lead runs straight out of
+    the cap before it turns), and let the lead go round to the port."""
+    if inset <= 0 or len(route) < 3:
+        return inset
+    s = inset
+    vertex = 0.0
+    for k in range(len(route) - 2):        # never past the last corner
+        vertex += _seg_len(route[k], route[k + 1])
+        if s >= vertex:
+            continue                       # the cut is beyond this corner
+        if vertex - s >= width:
+            break                          # room to run straight: stays
+        s = vertex + inset + width / 4
+    return s
+
+
+def _tail_points(points: list[QPointF], radius: float) -> list[QPointF] | None:
+    """A trimmed-off end of the route as the points a lead is drawn
+    through, with its corners rounded like the cable's own."""
+    if len(points) < 2:
+        return None
+    if len(points) == 2:
+        return points
+    polys = cr.filleted_path(points, radius).toSubpathPolygons()
+    return list(polys[0]) if polys else points
+
 
 class CableBody:
     """A cable wire's drawn geometry, rebuilt with its path."""
@@ -234,6 +284,7 @@ class CableBody:
         self.geo = None
         self.spec = None
         self.centre = QPainterPath()
+        self.tails: tuple = (None, None)
 
     def insets(self, wire) -> tuple[float, float]:
         """How far in from each port the body starts (coax caps)."""
@@ -252,17 +303,28 @@ class CableBody:
 
     def centre_path(self, wire) -> QPainterPath:
         """The path the renderer draws around: the route, trimmed by the
-        end caps and filleted with true arcs (or the curve, when curved)."""
+        end caps and filleted with true arcs (or the curve, when curved).
+        Also sets ``tails``: the trimmed-off route at each end, from the cap
+        out to the port, which the end leads follow."""
         from diagrammer.items.connection_item import ROUTE_CURVE
         start, end = self.insets(wire)
-        if wire.routing_mode == ROUTE_CURVE and not wire.closed:
+        curved = wire.routing_mode == ROUTE_CURVE and not wire.closed
+        if curved:
             from diagrammer.utils.geometry import curve_path
             curve = curve_path(wire._curve_pieces())
             smp = cr.sample_path(curve, 1.0)
-            pts = [smp.point(i) for i in range(len(smp))]
-            return cr.filleted_path(trim_polyline(pts, start, end), 0)
-        pts = trim_polyline(wire.all_points(), start, end)
-        return cr.filleted_path(pts, wire.corner_radius)
+            route = [smp.point(i) for i in range(len(smp))]
+            radius = 0.0
+        else:
+            route = wire.all_points()
+            radius = wire.corner_radius
+        if not curved and wire.cable.kind == COAX:
+            w = self.spec.diameter
+            start = _clear_stub(route, start, w)
+            end = _clear_stub(list(reversed(route)), end, w)
+        middle, head, tail = split_polyline(route, start, end)
+        self.tails = (_tail_points(head, radius), _tail_points(tail, radius))
+        return cr.filleted_path(middle, radius)
 
     def break_fractions(self, wire, centre: QPainterPath) -> tuple[float, ...]:
         """Breaks are stored like arrows, as fractions of the routed
@@ -294,7 +356,7 @@ class CableBody:
         breaks = self.break_fractions(wire, centre)
         if look.kind == COAX:
             self.geo = cr.coax_geometry(centre, self.spec, ends=wire.cable_ends,
-                                        breaks=breaks)
+                                        breaks=breaks, tails=self.tails)
         else:
             self.geo = cr.twisted_pair_geometry(centre, self.spec, breaks=breaks)
         return centre
@@ -307,8 +369,8 @@ class CableBody:
         rect = self.shape.boundingRect() if not self.shape.isEmpty() \
             else self.centre.boundingRect()
         if self.geo is not None and getattr(self.geo, "leads", None):
-            for a, b, _round in self.geo.leads:
-                rect = rect.united(QRectF(a, b).normalized())
+            for pts, _round in self.geo.leads:
+                rect = rect.united(QPolygonF(pts).boundingRect())
         pad = HALO + 12
         return rect.adjusted(-pad, -pad, pad, pad)
 

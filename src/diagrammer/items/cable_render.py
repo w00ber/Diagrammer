@@ -523,10 +523,11 @@ class CoaxGeometry:
     body_parts: list[QPainterPath] = field(default_factory=list)
     faces: list[QPainterPath] = field(default_factory=list)       # fill white, stroke outline
     backs: list[QPainterPath] = field(default_factory=list)       # open arcs: fill body, stroke outline
-    #: (inner end, port, round inner end): the face pin starts round on
+    #: (points from the inner end to the port, round inner end): the
+    #: points follow the route round any corner near the port. The face pin starts round on
     #: the dielectric; the back lead starts square at the outline's outer
     #: edge, so no nub of it shows inside the jacket.
-    leads: list[tuple[QPointF, QPointF, bool]] = field(default_factory=list)
+    leads: list[tuple[list[QPointF], bool]] = field(default_factory=list)
     dots: list[QPointF] = field(default_factory=list)
     #: Port position per end, ``None`` for a cut end.
     ports: tuple[QPointF | None, QPointF | None] = (None, None)
@@ -566,15 +567,42 @@ def _ellipse(spec: CoaxSpec, at: QPointF, tx: float, ty: float,
     return _frame_transform(at, tx, ty).map(local)
 
 
+def _lead(c: QPointF, ox: float, oy: float, start: float, length: float,
+          tail) -> list[QPointF]:
+    """An end lead's points: from *start* out of the cap centre *c*, along
+    *tail* when given, else straight out to *length*."""
+    if tail is not None and len(tail) >= 2:
+        pts = [QPointF(p) for p in tail]
+        d = start
+        while len(pts) > 2:            # keep the last segment, however short
+            seg = math.hypot(pts[1].x() - pts[0].x(), pts[1].y() - pts[0].y())
+            if seg > d:
+                break
+            d -= seg
+            pts = pts[1:]
+        a, b = pts[0], pts[1]
+        seg = math.hypot(b.x() - a.x(), b.y() - a.y())
+        f = min(d / seg, 1.0) if seg > 1e-9 else 0.0
+        pts[0] = QPointF(a.x() + (b.x() - a.x()) * f, a.y() + (b.y() - a.y()) * f)
+        return pts
+    return [QPointF(c.x() + ox * start, c.y() + oy * start),
+            QPointF(c.x() + ox * length, c.y() + oy * length)]
+
+
 def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
                   ends: tuple[str, str] = (END_BACK, END_FACE),
                   breaks: tuple[float, ...] = (),
+                  tails: tuple = (None, None),
                   step: float = SAMPLE_STEP) -> CoaxGeometry:
     """Geometry of a coax drawn along *centre*.
 
     *ends* is the style at the path's start and end. Swapping the ends (the
     flip key) is just reversing this tuple; the route does not change.
-    *breaks* are arclength fractions of "..." breaks.
+    *breaks* are arclength fractions of "..." breaks. *tails*, per end, is
+    the route the cable was trimmed from, from the cap out to the port (or
+    None): the end's lead follows it, so it meets the port even where the
+    route turned a corner inside the cap's length. Without one the lead
+    runs straight out of the cap.
     """
     geo = CoaxGeometry()
     smp = sample_path(centre, step)
@@ -639,21 +667,20 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         c = smp.point(i)
         # Outward direction at this end: back along the path at the start.
         ox, oy = (-smp.tx[i], -smp.ty[i]) if end == 0 else (smp.tx[i], smp.ty[i])
+        tail = tails[end] if end < len(tails) else None
         if style == END_FACE:
             geo.faces.append(_ellipse(spec, c, ox, oy))
-            port = QPointF(c.x() + ox * spec.pin, c.y() + oy * spec.pin)
-            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port, True))
-            ports[end] = port
+            lead = _lead(c, ox, oy, 0.8, spec.pin, tail)
+            geo.leads.append((lead, True))
+            ports[end] = lead[-1]
         elif style == END_BACK:
             # The half of the ellipse that bulges outward.
             geo.backs.append(_ellipse(spec, c, ox, oy, -90.0, 180.0))
             edge = spec.cap_rx
-            port = QPointF(c.x() + ox * (edge + spec.back_port),
-                           c.y() + oy * (edge + spec.back_port))
             start = min(edge + spec.outline_width / 2, edge + spec.back_port)
-            geo.leads.append((QPointF(c.x() + ox * start, c.y() + oy * start),
-                              port, False))
-            ports[end] = port
+            lead = _lead(c, ox, oy, start, edge + spec.back_port, tail)
+            geo.leads.append((lead, False))
+            ports[end] = lead[-1]
         elif style == END_CUT:
             pass                        # cut with the pieces above
         else:
@@ -692,12 +719,14 @@ def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX
         painter.strokePath(f, edge_pen)
     pin = QColor(spec.pin_color) if spec.pin_color else outline
     r = spec.lead_width / 2
-    for a, b, round_start in geo.leads:
+    for pts, round_start in geo.leads:
         # Square at both ends, then a round cap only where one belongs: the
         # port, and the pin's start on the face.
+        a, b = pts[0], pts[-1]
         painter.setPen(QPen(pin, spec.lead_width, Qt.PenStyle.SolidLine,
-                            Qt.PenCapStyle.FlatCap))
-        painter.drawLine(a, b)
+                            Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPolyline(QPolygonF(pts))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(pin))
         painter.drawEllipse(b, r, r)
