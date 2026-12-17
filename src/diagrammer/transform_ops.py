@@ -581,14 +581,14 @@ class TransformMixin:
         from diagrammer.commands.add_command import MoveComponentCommand
         from diagrammer.commands.transform_command import FlipComponentCommand
         from diagrammer.items.annotation_item import AnnotationItem
-        from diagrammer.items.cable_item import swap_cable_ends
+        from diagrammer.items.cable_wire import swap_cable_ends
         from diagrammer.items.component_item import ComponentItem
         from diagrammer.items.connection_item import ConnectionItem
         from diagrammer.items.junction_item import JunctionItem
         from diagrammer.items.shape_item import ShapeItem
         from diagrammer.items.svg_image_item import SvgImageItem
 
-        # Only cables (or their ends) selected: F swaps which end shows the
+        # Only cable wires selected: F swaps which end shows the
         # dielectric face and which the plain back, instead of mirroring.
         if swap_cable_ends(self._scene, self._scene.selectedItems()):
             return

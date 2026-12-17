@@ -109,8 +109,14 @@ WIRE_ROUTINGS = ("ortho", "ortho_45", "direct", "curve")
 WIRE_HEADS = ("none", "end", "start", "both")
 
 #: Fields a wire style sets, which a presentation or a document may override.
+#: Cable bodies a wire style may draw instead of a plain line ("none" =
+#: a plain wire). items/cable_wire.py draws them.
+WIRE_CABLES = ("none", "coax", "twisted_pair")
+
 WIRE_STYLE_FIELDS = ("name", "width", "width_scale", "color",
-                     "corner_radius", "routing", "dash", "heads")
+                     "corner_radius", "routing", "dash", "heads",
+                     "cable", "cable_size", "cable_outline", "cable_fill",
+                     "cable_outline_color")
 
 
 @dataclass(frozen=True)
@@ -145,6 +151,19 @@ class WireStyle:
     #: arrowheads at the ends, one of :data:`WIRE_HEADS`, or ``None`` to
     #: keep the wire's own.
     heads: str | None = None
+    #: a cable body, one of :data:`WIRE_CABLES` ("none" = a plain wire),
+    #: or ``None`` for a plain wire too. The wire's width is then the
+    #: conductor's: a coax's centre pin, a twisted pair's strands.
+    cable: str | None = None
+    #: the cable's size: a coax's diameter (outline centre to centre), a
+    #: twisted pair's full swing (twice the strand's amplitude).
+    cable_size: float | None = None
+    #: a coax's outline weight.
+    cable_outline: float | None = None
+    #: a coax's body fill and outline colour (``#rrggbb``); unset: COAX1's
+    #: grey, and the wire's colour.
+    cable_fill: str | None = None
+    cable_outline_color: str | None = None
     #: the style a new wire in this mode starts with.
     default: bool = False
 
@@ -161,7 +180,8 @@ class WireStyle:
         """The fields that are set, as a manifest or .dgm writes them."""
         out: dict[str, Any] = {"name": self.name}
         for key in ("width", "width_scale", "color", "corner_radius",
-                    "routing", "heads"):
+                    "routing", "heads", "cable", "cable_size",
+                    "cable_outline", "cable_fill", "cable_outline_color"):
             val = getattr(self, key)
             if val is not None:
                 out[key] = val
@@ -459,6 +479,16 @@ def _wire_style(sid: str, raw: Any, where: str, *,
     if heads is not None and heads not in WIRE_HEADS:
         raise ManifestError(f"{where}.heads: one of "
                             f"{', '.join(WIRE_HEADS)}, got {heads!r}")
+    cable = _str(raw.get("cable"), f"{where}.cable", nullable=True)
+    if cable is not None and cable not in WIRE_CABLES:
+        raise ManifestError(f"{where}.cable: one of "
+                            f"{', '.join(WIRE_CABLES)}, got {cable!r}")
+    cable_colors = {}
+    for key in ("cable_fill", "cable_outline_color"):
+        val = _str(raw.get(key), f"{where}.{key}", nullable=True)
+        if val is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", val):
+            raise ManifestError(f"{where}.{key}: expected #rrggbb, got {val!r}")
+        cable_colors[key] = val.lower() if val else None
     color = _str(raw.get("color"), f"{where}.color", nullable=True)
     if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ManifestError(f"{where}.color: expected #rrggbb, got {color!r}")
@@ -475,6 +505,12 @@ def _wire_style(sid: str, raw: Any, where: str, *,
         routing=routing,
         dash=_dash(raw.get("dash"), f"{where}.dash"),
         heads=heads,
+        cable=cable,
+        cable_size=_num(raw.get("cable_size"), f"{where}.cable_size",
+                        nullable=True, positive=True),
+        cable_outline=_num(raw.get("cable_outline"), f"{where}.cable_outline",
+                           nullable=True, positive=True),
+        **cable_colors,
         default=bool(raw.get("default", False)) if default is None else default,
     )
 
@@ -771,7 +807,7 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
-    "PortKind", "Presentation", "WIRE_HEADS", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
+    "PortKind", "Presentation", "WIRE_CABLES", "WIRE_HEADS", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",
     "twin_partners",

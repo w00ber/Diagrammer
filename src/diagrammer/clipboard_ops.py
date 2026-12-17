@@ -133,8 +133,6 @@ class ClipboardMixin:
                 "end_marker": junc.end_marker,
                 "hide_dot": junc.hide_dot,
                 "group": list(junc._group_ids),
-                "cable_end": getattr(junc, "kind", None)
-                if getattr(junc, "is_cable_end", False) else None,
             })
             idx += 1
         for annot in selected_annots:
@@ -241,9 +239,9 @@ class ClipboardMixin:
                          "size": a.size, "line_width": a.line_width}
                         for a in conn._arrows
                     ],
-                    "cable": ({"kind": conn.kind, "spec": conn.spec_key,
-                               "ends": list(conn.ends)}
-                              if getattr(conn, "is_cable", False) else None),
+                    "cable": ({**conn.cable.to_data(),
+                               "ends": list(conn.cable_ends)}
+                              if conn.is_cable else None),
                 })
 
         self._note_internal_copy()
@@ -492,11 +490,7 @@ class ClipboardMixin:
                 _remap_group(item, entry)
                 new_items.append(item)
             elif entry["type"] == "junction":
-                if entry.get("cable_end"):
-                    from diagrammer.items.cable_item import CableEndItem
-                    junc = CableEndItem(entry["cable_end"])
-                else:
-                    junc = JunctionItem()
+                junc = JunctionItem()
                 pos = QPointF(entry["pos"][0] + off_x, entry["pos"][1] + off_y)
                 junc.setPos(pos)
                 if entry.get("end_marker", "none") in ("filled", "open"):
@@ -620,16 +614,7 @@ class ClipboardMixin:
                 src_port = src_item.port if entry["src_port"] == "center" else None
             if tgt_port is None and isinstance(tgt_item, JunctionItem):
                 tgt_port = tgt_item.port if entry["tgt_port"] == "center" else None
-            cable = entry.get("cable")
-            if (cable and getattr(src_item, "is_cable_end", False)
-                    and getattr(tgt_item, "is_cable_end", False)):
-                from diagrammer.items.cable_item import CableItem
-                conn = CableItem(src_item, tgt_item, cable["kind"], cable["spec"])
-                conn.ends = tuple(cable["ends"])
-                conn._layer_index = getattr(src_item, "_layer_index", 0)
-                self._scene.undo_stack.push(
-                    AddItemsCommand(self._scene, [conn], "Paste cable"))
-            elif src_port and tgt_port:
+            if src_port and tgt_port:
                 cmd = CreateConnectionCommand(self._scene, src_port, tgt_port)
                 self._scene.undo_stack.push(cmd)
                 conn = cmd.connection

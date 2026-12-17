@@ -228,11 +228,14 @@ def test_swapping_ends_swaps_caps_not_the_route():
 
 
 def test_coax_body_is_the_diameter_wide():
+    """The outline is centred on the diameter, as the SVG strokes the end
+    ellipse, so the body is exactly as tall as the face."""
     geo = coax_geometry(_straight(100))
+    ow = PAPER_COAX.outline_width
     r = geo.body.boundingRect()
-    assert r.height() == pytest.approx(PAPER_COAX.diameter, abs=0.01)
+    assert r.height() == pytest.approx(PAPER_COAX.diameter - ow, abs=0.01)
     r = geo.outline.boundingRect()
-    assert r.height() == pytest.approx(PAPER_COAX.diameter + 2 * PAPER_COAX.outline_width, abs=0.01)
+    assert r.height() == pytest.approx(PAPER_COAX.diameter + ow, abs=0.01)
 
 
 def test_coax_sharp_corner_is_filled():
@@ -282,8 +285,9 @@ def test_coax_on_a_curve_keeps_its_width():
     # the normal is on the edge, a little further is outside.
     smp = sample_path(curve, 5.0)
     for i in range(2, len(smp) - 2):
-        inside = smp.offset_point(i, PAPER_COAX.diameter / 2 - 0.5)
-        outside = smp.offset_point(i, PAPER_COAX.diameter / 2 + PAPER_COAX.outline_width + 0.5)
+        ow = PAPER_COAX.outline_width
+        inside = smp.offset_point(i, PAPER_COAX.diameter / 2 - ow / 2 - 0.5)
+        outside = smp.offset_point(i, PAPER_COAX.diameter / 2 + ow / 2 + 0.5)
         assert geo.body.contains(inside)
         assert not geo.outline.contains(outside)
 
@@ -297,3 +301,28 @@ def test_zero_length_path_is_empty_not_an_error():
     p = QPainterPath(QPointF(5, 5))
     assert coax_geometry(p).body.isEmpty()
     assert twisted_pair_geometry(p).ports is None
+
+
+def test_coax_survives_a_short_s_jog():
+    """Two close opposite fillets (an ortho-45 jog of 20) once made Qt's
+    simplified() drop almost the whole body: the stroke is now built from
+    the sampled polyline, never from the arcs."""
+    pts = [QPointF(120, 269.5), QPointF(120, 530), QPointF(140, 550), QPointF(140, 813.5)]
+    centre = cr.filleted_path(pts, 30)
+    geo = cr.coax_geometry(centre, cr.PAPER_COAX, ends=(cr.END_BACK, cr.END_FACE))
+    for path in (geo.outline, geo.body):
+        assert path.boundingRect().height() > 540
+        for p in (QPointF(120, 400), QPointF(130, 540), QPointF(140, 700)):
+            assert path.contains(p)
+
+
+def test_back_lead_starts_outside_the_jacket():
+    """Joe, 2026-12-17: a nub of the back lead showed inside the jacket.
+    It now starts square at the outline's outer edge."""
+    geo = coax_geometry(_straight(100), ends=(END_BACK, END_FACE))
+    (a, b, round_start), (pa, pb, pin_round) = geo.leads
+    assert not round_start and pin_round
+    # The path starts at x=0 heading +x, so the back bulges toward -x.
+    edge = PAPER_COAX.cap_rx + PAPER_COAX.outline_width / 2
+    assert a.x() == pytest.approx(-edge)
+    assert b.x() == pytest.approx(-(PAPER_COAX.cap_rx + PAPER_COAX.back_port))

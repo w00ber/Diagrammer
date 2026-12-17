@@ -222,10 +222,6 @@ class ConnectionItem(QGraphicsPathItem):
     # silently create a per-instance shadow.
     _new_arrow_forward: bool = True
 
-    #: True on a routable cable (items/cable_item.py): the scene never
-    #: joins, extends, splits, tees or hops a cable as it does a wire.
-    is_cable: bool = False
-
     def __init__(
         self,
         source_port: PortItem,
@@ -270,6 +266,12 @@ class ConnectionItem(QGraphicsPathItem):
         # Arrowheads at the ends (HEADS_*). The painted wire stops at each
         # head's base, so no line shows under the tip.
         self._heads: str = HEADS_NONE
+        # Cable body (items/cable_wire.py): a CableLook, or None for a
+        # plain wire; a coax's end styles at (source, target); and the
+        # drawn geometry, rebuilt with the path.
+        self._cable = None
+        self._cable_ends: tuple[str, str] = ("back", "face")
+        self._cable_body = None
         self._dragging_arm: int | None = None        # 0 = source, 1 = target
         self._drag_start_arms: tuple | None = None
         self._closed: bool = False  # True for closed polygon (source == target)
@@ -382,7 +384,54 @@ class ConnectionItem(QGraphicsPathItem):
     @line_width.setter
     def line_width(self, width: float) -> None:
         self._line_width = width
+        if self._cable is not None:
+            self.rebuild_path()   # the conductor's width sizes the pin
         self.update()
+
+    # -- Cable body (items/cable_wire.py) ---------------------------------
+
+    @property
+    def is_cable(self) -> bool:
+        """True when this wire draws a cable: the scene never joins,
+        extends, tees or hops a cable as it does a wire."""
+        return self._cable is not None
+
+    @property
+    def cable(self):
+        """The cable this wire draws (a ``CableLook``), or None."""
+        return self._cable
+
+    @cable.setter
+    def cable(self, look) -> None:
+        if look == self._cable:
+            return
+        self.prepareGeometryChange()
+        self._cable = look
+        if look is None:
+            self._cable_body = None
+        elif self._cable_body is None:
+            from diagrammer.items.cable_wire import CableBody
+            self._cable_body = CableBody()
+        if self.scene() is not None or self._expanded:
+            self.update_route()
+        self.update()
+
+    @property
+    def cable_ends(self) -> tuple[str, str]:
+        """A coax's end styles at (source, target): face, back or cut."""
+        return self._cable_ends
+
+    @cable_ends.setter
+    def cable_ends(self, value) -> None:
+        from diagrammer.items.cable_render import COAX_END_STYLES
+        a, b = tuple(value)
+        if a not in COAX_END_STYLES or b not in COAX_END_STYLES:
+            raise ValueError(f"bad coax ends {value!r}")
+        self._cable_ends = (a, b)
+        if self._cable is not None:
+            self.prepareGeometryChange()
+            self.rebuild_path()
+            self.update()
 
     @property
     def corner_radius(self) -> float:
@@ -414,6 +463,8 @@ class ConnectionItem(QGraphicsPathItem):
         self.kinds_ok = getattr(other, "kinds_ok", False)
         self._dash = other.dash
         self.wire_style = other.wire_style
+        self._cable_ends = other.cable_ends
+        self.cable = other.cable
         self.update_route()
         self._refresh_end_leads()
 
@@ -515,6 +566,9 @@ class ConnectionItem(QGraphicsPathItem):
         # Entry point for ChangeStyleCommand: whole-list snapshots.
         self.prepareGeometryChange()
         self._arrows = [a.copy() for a in arrs]
+        if self._cable is not None:
+            # A cable's "arrows" are its breaks: part of the drawing.
+            self.rebuild_path()
         self.update()
 
     def _resolved_arrow(self, arrow: WireArrow) -> tuple[str, float, float]:
@@ -539,11 +593,15 @@ class ConnectionItem(QGraphicsPathItem):
         test, and the scene-level lookup, so the visual hit region and
         the interaction hit tests can't drift apart.
         """
+        if self._cable is not None:
+            return 8.0      # a break's handle
         _style, size, _lw = self._resolved_arrow(arrow)
         return size * 0.6
 
     def _max_arrow_extent(self) -> float:
         """Largest half-extent any arrow adds beyond the wire centerline."""
+        if self._cable is not None:
+            return 10.0
         extent = 0.0
         for a in self._arrows:
             _style, _size, lw = self._resolved_arrow(a)
@@ -609,8 +667,8 @@ class ConnectionItem(QGraphicsPathItem):
         it is set outside the undo command — undoing the flip restores the
         arrow's direction but does not rewind the sticky default.
         """
-        if not (0 <= index < len(self._arrows)):
-            return
+        if not (0 <= index < len(self._arrows)) or self._cable is not None:
+            return      # a cable's break has no direction
         old = self.arrows
         new = self.arrows
         nf = not new[index].forward
@@ -1235,6 +1293,12 @@ class ConnectionItem(QGraphicsPathItem):
         ``_expanded`` or the waypoints — so segment dragging and waypoint
         storage can never pick up hop artifacts.
         """
+        if self._cable is not None:
+            # A cable draws its own body around its centre path; the path
+            # (what drags and hit tests read) is that centre line.
+            self.prepareGeometryChange()
+            self.setPath(self._cable_body.rebuild(self))
+            return
         if self._routing_mode == ROUTE_CURVE:
             # The exact curve; no crossover hops on a curve.
             self.setPath(curve_path(self._curve_pieces(trim=True),
@@ -1434,6 +1498,9 @@ class ConnectionItem(QGraphicsPathItem):
         # the wire keeps its own colour and stays clearly visible on top.
         selected = self.isSelected() and not self._group_id
         hovered = self._hovered and not self._group_id
+        if self._cable is not None:
+            self._paint_cable(painter, selected, hovered)
+            return
         if selected or hovered:
             halo_col = QColor(SELECTION_HALO_COLOR) if selected else QColor(SEGMENT_HOVER_COLOR)
             halo = QPen(halo_col, self._line_width + SELECTION_HALO_EXTRA)
@@ -1519,6 +1586,35 @@ class ConnectionItem(QGraphicsPathItem):
         if self.isSelected():
             self._paint_waypoint_handles(painter)
 
+    def _paint_cable(self, painter: QPainter, selected: bool, hovered: bool) -> None:
+        halo = None
+        if selected or hovered:
+            halo = QColor(SELECTION_HALO_COLOR if selected else SEGMENT_HOVER_COLOR)
+        self._cable_body.paint(painter, self._cable,
+                               display_color(self._line_color), halo)
+        if self.isSelected() and not self._group_id and self.is_curve:
+            r = VERTEX_HANDLE_SIZE / 2 + 0.5
+            guide = QPen(VERTEX_HANDLE_COLOR, 1.0, Qt.PenStyle.DashLine)
+            guide.setCosmetic(True)
+            for _end, p, c in self.arm_handles():
+                painter.setPen(guide)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawLine(p, c)
+                painter.setPen(QPen(VERTEX_HANDLE_COLOR, 1.5))
+                painter.setBrush(QColor(255, 255, 255))
+                painter.drawEllipse(c, r, r)
+        if self.isSelected():
+            self._paint_waypoint_handles(painter)
+            # A diamond on each break, where it can be grabbed.
+            painter.setPen(QPen(QColor(200, 80, 0), 1.2))
+            painter.setBrush(QColor(255, 160, 0, 160))
+            r = 4.0
+            for a in self._arrows:
+                p, _t = point_at_fraction(self._expanded, a.t)
+                painter.drawPolygon(QPolygonF([
+                    QPointF(p.x(), p.y() - r), QPointF(p.x() + r, p.y()),
+                    QPointF(p.x(), p.y() + r), QPointF(p.x() - r, p.y())]))
+
     def _paint_waypoint_handles(self, painter: QPainter) -> None:
         """Waypoint handles of a selected wire: squares, and orange
         diamonds for the selected ones."""
@@ -1586,6 +1682,11 @@ class ConnectionItem(QGraphicsPathItem):
     def boundingRect(self) -> QRectF:
         # Must cover the hover halo (line_width + HIT_TOLERANCE wide)
         # and the largest direction arrow.
+        if self._cable is not None:
+            rect = self._cable_body.bounding_rect()
+            for _end, p, c in self.arm_handles():
+                rect = rect.united(QRectF(c, c).normalized().adjusted(-8, -8, 8, 8))
+            return rect
         extra = max(self._line_width + HIT_TOLERANCE, VERTEX_HANDLE_SIZE) / 2 + 2
         extra = max(extra, self._max_arrow_extent())
         rect = self.path().boundingRect()
@@ -1596,6 +1697,16 @@ class ConnectionItem(QGraphicsPathItem):
         return rect.adjusted(-extra, -extra, extra, extra)
 
     def shape(self) -> QPainterPath:
+        if self._cable is not None and not self._cable_body.shape.isEmpty():
+            shape = QPainterPath(self._cable_body.shape)
+            for a in self._arrows:
+                pt, _tang = point_at_fraction(self._expanded, a.t)
+                shape.addEllipse(pt, 8.0, 8.0)
+            if self.isSelected():
+                r = VERTEX_HANDLE_SIZE
+                for _end, _p, c in self.arm_handles():
+                    shape.addEllipse(c, r, r)
+            return shape
         stroker = QPainterPathStroker()
         stroker.setWidth(max(self._line_width + HIT_TOLERANCE, 12.0))
         stroke = stroker.createStroke(self.path())
@@ -2124,6 +2235,8 @@ class ConnectionItem(QGraphicsPathItem):
             if 0 <= self._dragging_arrow < len(self._arrows) and len(self._expanded) >= 2:
                 t, _proj, _dist = fraction_at_point(self._expanded, pos)
                 self._arrows[self._dragging_arrow].t = t
+                if self._cable is not None:
+                    self.rebuild_path()   # a break cuts the body
                 self.update()
             event.accept()
             return

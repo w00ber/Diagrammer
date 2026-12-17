@@ -265,6 +265,8 @@ class CreateConnectionCommand(QUndoCommand):
             conn.routing_mode = style.routing
         if style.heads is not None:
             conn.heads = style.heads
+        from diagrammer.items.cable_wire import look_from_style
+        conn.cable = look_from_style(style)
         # Not deliberate: the wiring check measures a styled wire against
         # its style (wirecheck: style_width / style_color), so a wire still
         # looking as its style says is clean, and one resized by hand later

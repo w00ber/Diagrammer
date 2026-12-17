@@ -51,6 +51,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPainterPathStroker,
     QPen,
+    QPolygonF,
     QTransform,
 )
 
@@ -80,6 +81,8 @@ class CoaxSpec:
     outline_width: float = 1.0
     fill: str = "#cccbcb"
     outline: str = "#000000"
+    #: the centre pin's and back lead's colour; None is the outline's.
+    pin_color: str | None = None
     face_fill: str = "#ffffff"
     cap_rx: float = 7.0           # end-ellipse semi-axis along the cable
     pin: float = 6.5              # face centre -> face port
@@ -109,6 +112,24 @@ class TwistedPairSpec:
 
 PAPER_COAX = CoaxSpec()
 PAPER_TWISTED_PAIR = TwistedPairSpec()
+
+#: Slides (3 pt): SLIDES_3pt COAX1_MED has the same body, a 1.6 outline, a
+#: 3 pt lead, and its back cap 1.5 from the port.
+SLIDES_COAX = CoaxSpec(outline_width=1.6, back_port=1.5, lead_width=3.0)
+#: Slides twisted pair: Paper's twist scaled with the strand, 2 -> 3.
+SLIDES_TWISTED_PAIR = TwistedPairSpec(
+    amplitude=6.3, period=60.0, strand_width=3.0, clearance=1.8,
+    break_gap=30.0, dot_pitch=8.0, dot_radius=1.8, default_radius=30.0)
+
+#: Lab (6 pt, CRYO_WIRING_6pt): COAX1_MED's 6 pt leads, a 9.5 pin and its
+#: back cap 5.5 from the port.
+LAB_COAX = CoaxSpec(outline_width=1.6, pin=9.5, back_port=5.5, lead_width=6.0)
+#: Lab twisted pair: 6 pt strands need a wider twist; the ends are 40 apart
+#: (both on the 20 grid) so the fanned strands stay clear of each other.
+LAB_TWISTED_PAIR = TwistedPairSpec(
+    amplitude=10.0, period=100.0, strand_width=6.0, port_half_spacing=20.0,
+    tail=40.0, clearance=3.0, break_gap=50.0, dot_pitch=14.0, dot_radius=3.0,
+    default_radius=50.0)
 
 
 # ---------------------------------------------------------------------------
@@ -228,20 +249,69 @@ class PathSamples:
         return out
 
 
+def _flatten(path: QPainterPath, tol: float) -> tuple[list[float], list[float]]:
+    """The points of *path* (its first subpath and any that continue it),
+    with each cubic cut into pieces no longer than about *tol*."""
+    xs: list[float] = []
+    ys: list[float] = []
+    n = path.elementCount()
+    i = 0
+    while i < n:
+        e = path.elementAt(i)
+        if e.isMoveTo() or e.isLineTo():
+            if not xs or abs(e.x - xs[-1]) > 1e-12 or abs(e.y - ys[-1]) > 1e-12:
+                xs.append(e.x)
+                ys.append(e.y)
+            i += 1
+            continue
+        # CurveTo, then two CurveToData: control 2 and the end point.
+        c1, c2, p3 = e, path.elementAt(i + 1), path.elementAt(i + 2)
+        x0, y0 = xs[-1], ys[-1]
+        hull = (math.hypot(c1.x - x0, c1.y - y0) + math.hypot(c2.x - c1.x, c2.y - c1.y)
+                + math.hypot(p3.x - c2.x, p3.y - c2.y))
+        m = max(2, math.ceil(hull / tol))
+        for k in range(1, m + 1):
+            t = k / m
+            u = 1 - t
+            a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+            xs.append(a * x0 + b * c1.x + c * c2.x + d * p3.x)
+            ys.append(a * y0 + b * c1.y + c * c2.y + d * p3.y)
+        i += 3
+    if not xs:
+        xs, ys = [0.0], [0.0]
+    if len(xs) == 1:
+        xs.append(xs[0])
+        ys.append(ys[0])
+    return xs, ys
+
+
 def sample_path(path: QPainterPath, step: float = SAMPLE_STEP) -> PathSamples:
     """Sample *path* every *step* of arclength, with unit tangents.
 
     Tangents are central differences of the samples, so a sharp corner gets
     the average of its two directions at the corner sample.
     """
-    length = path.length()
+    # Flatten the path finely ourselves, then walk it once: Qt's
+    # pointAtPercent(percentAtLength()) is O(path) per call, which made a
+    # long cable's rebuild (every mouse move of a drag) quadratic.
+    fx, fy = _flatten(path, step / 4)
+    cum = [0.0]
+    for i in range(1, len(fx)):
+        cum.append(cum[-1] + math.hypot(fx[i] - fx[i - 1], fy[i] - fy[i - 1]))
+    length = cum[-1]
     n = max(2, math.ceil(length / step) + 1)
     ss = [length * i / (n - 1) for i in range(n)]
     xs, ys = [], []
+    j = 0
     for s in ss:
-        p = path.pointAtPercent(path.percentAtLength(s))
-        xs.append(p.x())
-        ys.append(p.y())
+        while j < len(cum) - 2 and cum[j + 1] < s:
+            j += 1
+        seg = cum[j + 1] - cum[j] if j + 1 < len(cum) else 0.0
+        f = (s - cum[j]) / seg if seg > 1e-12 else 0.0
+        f = min(max(f, 0.0), 1.0)
+        k = min(j + 1, len(fx) - 1)
+        xs.append(fx[j] + (fx[k] - fx[j]) * f)
+        ys.append(fy[j] + (fy[k] - fy[j]) * f)
     txs, tys = [], []
     for i in range(n):
         j0, j1 = max(i - 1, 0), min(i + 1, n - 1)
@@ -265,12 +335,41 @@ def _polyline(points: list[QPointF]) -> QPainterPath:
     return path
 
 
-def _stroke(path: QPainterPath, width: float) -> QPainterPath:
+def _stroke(path: QPainterPath, width: float, simplify: bool = True) -> QPainterPath:
     st = QPainterPathStroker()
     st.setWidth(width)
     st.setCapStyle(Qt.PenCapStyle.FlatCap)
     st.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    return st.createStroke(path).simplified()
+    stroke = st.createStroke(path)
+    return stroke.simplified() if simplify else stroke
+
+
+def _decimated(smp, every: int = 4) -> QPainterPath:
+    """The sampled path as a polyline through every *every*-th sample (and
+    the last): 2 units apart at the default step, plenty for a stroke."""
+    idx = list(range(0, len(smp), every))
+    if idx[-1] != len(smp) - 1:
+        idx.append(len(smp) - 1)
+    return _polyline([smp.point(i) for i in idx])
+
+
+def _union(path: QPainterPath) -> QPainterPath:
+    """A hit-test shape covering every subpath of *path*: each flattened to a
+    polygon, all wound the same way, filled with the winding rule. No path
+    boolean: QPainterPath.simplified()/united() on a long cable could take
+    minutes or lose the shape, and a hit test needs only the union."""
+    out = QPainterPath()
+    out.setFillRule(Qt.FillRule.WindingFill)
+    for poly in path.toSubpathPolygons():
+        pts = list(poly)
+        if len(pts) < 3:
+            continue
+        area = sum(a.x() * b.y() - b.x() * a.y() for a, b in zip(pts, pts[1:] + pts[:1]))
+        if area < 0:
+            pts.reverse()
+        out.addPolygon(QPolygonF(pts))
+        out.closeSubpath()
+    return out
 
 
 def _frame_transform(p: QPointF, tx: float, ty: float) -> QTransform:
@@ -322,7 +421,10 @@ class CoaxGeometry:
     body: QPainterPath = field(default_factory=QPainterPath)      # fill: body colour
     faces: list[QPainterPath] = field(default_factory=list)       # fill white, stroke outline
     backs: list[QPainterPath] = field(default_factory=list)       # open arcs: fill body, stroke outline
-    leads: list[tuple[QPointF, QPointF]] = field(default_factory=list)
+    #: (inner end, port, round inner end): the face pin starts round on
+    #: the dielectric; the back lead starts square at the outline's outer
+    #: edge, so no nub of it shows inside the jacket.
+    leads: list[tuple[QPointF, QPointF, bool]] = field(default_factory=list)
     dots: list[QPointF] = field(default_factory=list)
     #: Port position per end, ``None`` for a cut end.
     ports: tuple[QPointF | None, QPointF | None] = (None, None)
@@ -377,14 +479,24 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
     length = smp.length
     if length <= 1e-6:
         return geo
+    # The outline is centred on the body's edge, as a stroke is in the SVG
+    # drawings, so the body is exactly as tall as the end ellipses (which
+    # are stroked on the same w/2): w + ow outside, w - ow of grey inside.
     w, ow = spec.diameter, spec.outline_width
     gap = spec.break_gap * w
     spans = _break_spans(breaks, length, gap, spec.cap_rx + w / 2)
 
-    # Pieces between breaks; the exact path when there are none.
+    # Pieces between breaks; the whole path when there are none. Always
+    # stroke the sampled polyline, never the arcs themselves: Qt's
+    # simplified() can lose nearly all of a stroke built from curves (an S
+    # jog of two close fillets came back 1 unit tall), while on a polygon it
+    # is exact.
     if not spans:
-        geo.outline = _stroke(centre, w + 2 * ow)
-        geo.body = _stroke(centre, w)
+        # 2 units between points keeps a drag responsive; on a 30 radius
+        # bend the chord sags 0.02.
+        whole = _decimated(smp)
+        geo.outline = _stroke(whole, w + ow)
+        geo.body = _stroke(whole, w - ow)
     else:
         edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
         extra = w  # pieces run on past a cut; the wave region trims them back
@@ -393,7 +505,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
             i0 = smp.index_at(max(s0 - (extra if k else 0.0), 0.0))
             i1 = smp.index_at(min(s1 + (extra if k + 2 < len(edges) else 0.0), length))
             piece = _polyline([smp.point(i) for i in range(i0, i1 + 1)])
-            outline, body = _stroke(piece, w + 2 * ow), _stroke(piece, w)
+            outline, body = _stroke(piece, w + ow), _stroke(piece, w - ow)
             if k:                       # cut at the start of this piece
                 j = smp.index_at(s0)
                 cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=False)
@@ -416,7 +528,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         if style == END_FACE:
             geo.faces.append(_ellipse(spec, c, ox, oy))
             port = QPointF(c.x() + ox * spec.pin, c.y() + oy * spec.pin)
-            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port))
+            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port, True))
             ports[end] = port
         elif style == END_BACK:
             # The half of the ellipse that bulges outward.
@@ -424,7 +536,9 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
             edge = spec.cap_rx
             port = QPointF(c.x() + ox * (edge + spec.back_port),
                            c.y() + oy * (edge + spec.back_port))
-            geo.leads.append((QPointF(c.x() + ox * (edge - 0.5), c.y() + oy * (edge - 0.5)), port))
+            start = min(edge + spec.outline_width / 2, edge + spec.back_port)
+            geo.leads.append((QPointF(c.x() + ox * start, c.y() + oy * start),
+                              port, False))
             ports[end] = port
         elif style == END_CUT:
             # Centre the wave one swing in from the end, so its crests reach
@@ -445,7 +559,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         closed = QPainterPath(b)
         closed.closeSubpath()
         shape.addPath(closed)
-    geo.shape = shape.simplified()
+    geo.shape = _union(shape)
     return geo
 
 
@@ -466,10 +580,19 @@ def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX
     for f in geo.faces:
         painter.fillPath(f, QColor(spec.face_fill))
         painter.strokePath(f, edge_pen)
-    painter.setPen(QPen(outline, spec.lead_width, Qt.PenStyle.SolidLine,
-                        Qt.PenCapStyle.RoundCap))
-    for a, b in geo.leads:
+    pin = QColor(spec.pin_color) if spec.pin_color else outline
+    r = spec.lead_width / 2
+    for a, b, round_start in geo.leads:
+        # Square at both ends, then a round cap only where one belongs: the
+        # port, and the pin's start on the face.
+        painter.setPen(QPen(pin, spec.lead_width, Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.FlatCap))
         painter.drawLine(a, b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(pin))
+        painter.drawEllipse(b, r, r)
+        if round_start:
+            painter.drawEllipse(a, r, r)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(outline))
     r = spec.dot_radius * spec.diameter
@@ -636,7 +759,8 @@ def twisted_pair_geometry(centre: QPainterPath,
     )
     for _a, sc, _b in spans:
         geo.dots += _dots(smp, sc, spec.dot_pitch)
-    geo.shape = _stroke(centre, 2 * (max(spec.amplitude, h) + spec.strand_width))
+    geo.shape = _union(_stroke(_decimated(smp), 2 * (max(spec.amplitude, h) + spec.strand_width),
+                               simplify=False))
     return geo
 
 

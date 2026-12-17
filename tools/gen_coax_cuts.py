@@ -27,7 +27,11 @@ Run from the repo root:  python3 tools/gen_coax_cuts.py
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coax_ellipse import cap as _cap, face as _face, face_left as _face_left  # noqa: E402
 
 COMPONENTS = Path("src/diagrammer/components")
 SUBDIR = "circuits/µwave/coax and twp"
@@ -38,19 +42,19 @@ WAVE_AMP_FRAC = 0.065   # half peak-to-peak swing, as a fraction of body height
 WAVE_HANDLE = 0.5       # control-point reach, as a fraction of the half period
 WAVE_PHASE = -1         # -1: the wave first bulges left (toward -x) below the top
 
-# --- per-size geometry, copied from PAPER_2pt COAX1_FAT.svg / COAX1_MED.svg --
+# --- per-size geometry, matching PAPER_2pt COAX1_FAT.svg / COAX1_MED.svg ----
+# The ellipses are exact and mirror-symmetric (tools/coax_ellipse.py).
 SIZES = {
     "FAT": dict(
         top=1.3, bot=38.7, stroke=1.6,
         # rounded (left) end, from the top outline round to the bottom one
         cap_x=11.3,
-        cap="C6.1 1.3 1.7 9.7 1.7 20 C1.7 30.3 6 38.7 11.3 38.7",
+        cap=_cap(11.3, 9.6, 1.3, 38.7),
         # face ellipse (right end): its left half, bottom to top ...
         face_x=31.1,
-        face_left="C25.9 38.7 21.5 30.3 21.5 20 C21.5 9.7 25.8 1.3 31.1 1.3",
+        face_left=_face_left(31.1, 9.6, 1.3, 38.7),
         # ... and the visible outline, open where the inner conductor leaves
-        face="M40.2 25.6 C39 33.2 35.4 38.7 31.1 38.7 C26.8 38.7 21.5 30.3 21.5 20 "
-             "C21.5 9.7 25.8 1.3 31.1 1.3 C36.4 1.3 39.1 6.8 40.2 14.4",
+        face=_face(31.1, 9.6, 1.3, 38.7, 5.6),
         lead_right="M40 20 L32.2 20",
         lead_left="M1.2 20 L0 20",
         # centre line of the wave for each cut
@@ -59,11 +63,10 @@ SIZES = {
     "MED": dict(
         top=6.4, bot=33.6, stroke=1.0,
         cap_x=9.5,
-        cap="C5.7 6.4 2.5 12.5 2.5 20 S5.6 33.6 9.5 33.6",
+        cap=_cap(9.5, 7.0, 6.4, 33.6),
         face_x=33.5,
-        face_left="C29.7 33.6 26.5 27.5 26.5 20 S29.6 6.4 33.5 6.4",
-        face="M40.1 24.1 C39.2 29.6 36.6 33.6 33.5 33.6 S26.5 27.5 26.5 20 "
-             "S29.6 6.4 33.5 6.4 S39.3 10.4 40.1 15.9",
+        face_left=_face_left(33.5, 7.0, 6.4, 33.6),
+        face=_face(33.5, 7.0, 6.4, 33.6, 4.1),
         lead_right="M40 20 L34.3 20",
         lead_left="M2 20 L0 20",
         lcut_x=9.75, rcut_x=24.85,
@@ -76,7 +79,7 @@ LIBRARY_OVERRIDES = {
     ("SLIDES_3pt", "MED"): dict(
         stroke=1.6,
         cap_x=8.5,
-        cap="C4.7 6.4 1.5 12.5 1.5 20 S4.6 33.6 8.5 33.6",
+        cap=_cap(8.5, 7.0, 6.4, 33.6),
         lead_left="M0.5 20 L0 20",
         lead_right="M40 20 L33.2 20",
     ),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
@@ -103,16 +104,6 @@ class PropertiesPanel(QDockWidget):
             self._info_label.show()
             self._form_widget.hide()
             return
-        # A cable and its ends (as a rubber band selects them) is one cable.
-        from diagrammer.items.cable_item import is_cable, is_cable_end
-        if selected and all(is_cable(i) or is_cable_end(i) for i in selected):
-            cables = {i if is_cable(i) else i.cable for i in selected} - {None}
-            if len(cables) == 1:
-                self._current_item = cable = cables.pop()
-                self._info_label.hide()
-                self._form_widget.show()
-                self._build_cable_form(cable)
-                return
         if len(selected) > 1:
             self._info_label.hide()
             self._form_widget.show()
@@ -172,65 +163,122 @@ class PropertiesPanel(QDockWidget):
                     parts.append("V")
                 widget.setText(", ".join(parts) if parts else "None")
 
-    # -- Cable form --
+    # -- Cable rows (a wire drawn as a coax or twisted pair) --
 
-    def _build_cable_form(self, cable) -> None:
+    def _add_cable_rows(self, group, item) -> None:
+        """Cable: none / coax / twisted pair, its size and outline, and a
+        coax's two end styles. items/cable_wire.py."""
         from diagrammer.items import cable_render as cr
-        from diagrammer.items.cable_item import COAX, swap_cable_ends
-        title = "Coax" if cable.kind == COAX else "Twisted Pair"
-        self._form.addRow(QLabel(f"<b>{title} Cable</b>"))
+        from diagrammer.items.cable_wire import (
+            COAX,
+            DEFAULT_OUTLINE,
+            DEFAULT_SIZE,
+            TWISTED_PAIR,
+            CableLook,
+            swap_cable_ends,
+        )
+        look = item.cable
+        kind_combo = QComboBox()
+        kinds = (("None", None), ("Coax", COAX), ("Twisted pair", TWISTED_PAIR))
+        for text, kind in kinds:
+            kind_combo.addItem(text, kind)
+        kind_combo.setCurrentIndex([k for _t, k in kinds].index(
+            look.kind if look is not None else None))
+        kind_combo.setToolTip(
+            "Draw this wire as a cable. Its width is then the centre pin's "
+            "(coax) or the strands' (twisted pair).")
 
-        radius_spin = QDoubleSpinBox()
-        radius_spin.setRange(0.0, 200.0)
-        radius_spin.setValue(cable.corner_radius)
-        radius_spin.setSuffix(" pt")
-        radius_spin.setSingleStep(5.0)
-        radius_spin.setToolTip("Radius of every bend; 0 for sharp corners")
-        radius_spin.valueChanged.connect(
-            lambda v, it=cable: self._push_style(it, 'corner_radius', it.corner_radius, v))
-        self._form.addRow("Bend radius:", radius_spin)
+        def set_kind(_i, it=item, cb=kind_combo):
+            kind = cb.currentData()
+            old = it.cable
+            new = None if kind is None else CableLook(
+                kind=kind, size=DEFAULT_SIZE[kind], outline=DEFAULT_OUTLINE)
+            if (old is None) != (new is None) or (old and new and old.kind != new.kind):
+                self._push_style(it, 'cable', old, new)
+                self._refresh_later()
+        kind_combo.currentIndexChanged.connect(set_kind)
+        group.addRow("Cable:", kind_combo)
+        if look is None:
+            return
 
-        default_btn = QPushButton("Use as Default")
-        default_btn.setToolTip(
-            "New cables of this type start with this bend radius")
-        default_btn.clicked.connect(
-            lambda _c=False, it=cable: self._adopt_cable_radius(it))
-        self._form.addRow("", default_btn)
+        size_spin = QDoubleSpinBox()
+        size_spin.setRange(2.0, 200.0)
+        size_spin.setDecimals(1)
+        size_spin.setValue(look.size)
+        size_spin.setSuffix(" pt")
+        size_spin.setToolTip(
+            "Coax: diameter, outline centre to centre (thin 15, med 27.2, "
+            "fat 37.4). Twisted pair: the full swing of the twist.")
+        size_spin.valueChanged.connect(
+            lambda v, it=item: self._push_style(
+                it, 'cable', it.cable, replace(it.cable, size=float(v))))
+        group.addRow("Size:", size_spin)
 
-        if cable.kind == COAX:
-            names = (("Face (dielectric)", cr.END_FACE), ("Back", cr.END_BACK),
-                     ("Cut", cr.END_CUT))
-            for idx, label in ((0, "Start end:"), (1, "Finish end:")):
-                combo = QComboBox()
-                for text, style in names:
-                    combo.addItem(text, style)
-                combo.setCurrentIndex([s for _t, s in names].index(cable.ends[idx]))
-                combo.currentIndexChanged.connect(
-                    lambda _i, it=cable, i=idx, cb=combo:
-                    self._set_cable_end(it, i, cb.currentData()))
-                self._form.addRow(label, combo)
-            swap_btn = QPushButton("Swap Ends")
-            swap_btn.clicked.connect(
-                lambda _c=False, it=cable: swap_cable_ends(self._scene, [it]))
-            self._form.addRow("", swap_btn)
+        if look.kind != COAX:
+            return
+        outline_spin = QDoubleSpinBox()
+        outline_spin.setRange(0.1, 10.0)
+        outline_spin.setSingleStep(0.1)
+        outline_spin.setValue(look.outline)
+        outline_spin.setSuffix(" pt")
+        outline_spin.setToolTip("Weight of the coax's outline")
+        outline_spin.valueChanged.connect(
+            lambda v, it=item: self._push_style(
+                it, 'cable', it.cable, replace(it.cable, outline=float(v))))
+        group.addRow("Outline:", outline_spin)
 
-        if cable.arrows:
+        def set_color(field, c, it=item):
+            self._push_style(it, 'cable', it.cable,
+                             replace(it.cable, **{field: QColor(c).name().lower()}))
+
+        fill_btn = self._make_color_button(
+            QColor(look.fill or cr.PAPER_COAX.fill),
+            lambda c: set_color("fill", c))
+        fill_btn.setToolTip("The coax body's fill")
+        group.addRow("Fill:", fill_btn)
+        oc_btn = self._make_color_button(
+            QColor(look.outline_color or item.line_color.name()),
+            lambda c: set_color("outline_color", c))
+        oc_btn.setToolTip("The coax's outline colour (unset: the wire's "
+                          "colour, which the centre pin always takes)")
+        group.addRow("Outline color:", oc_btn)
+        if look.fill or look.outline_color:
+            reset_btn = QPushButton("Default Colors")
+            reset_btn.setToolTip("Grey body, outline in the wire's colour")
+            reset_btn.clicked.connect(
+                lambda _c=False, it=item: (
+                    self._push_style(it, 'cable', it.cable, replace(
+                        it.cable, fill=None, outline_color=None)),
+                    self._refresh_later()))
+            group.addRow("", reset_btn)
+
+        names = (("Face (dielectric)", cr.END_FACE), ("Back", cr.END_BACK),
+                 ("Cut", cr.END_CUT))
+        for idx, label in ((0, "Start end:"), (1, "Finish end:")):
+            combo = QComboBox()
+            for text, style in names:
+                combo.addItem(text, style)
+            combo.setCurrentIndex([s for _t, s in names].index(item.cable_ends[idx]))
+            combo.currentIndexChanged.connect(
+                lambda _i, it=item, i=idx, cb=combo:
+                self._set_cable_end(it, i, cb.currentData()))
+            group.addRow(label, combo)
+        swap_btn = QPushButton("Swap Ends")
+        swap_btn.setToolTip("Swap the two ends' styles (F)")
+        swap_btn.clicked.connect(
+            lambda _c=False, it=item: (swap_cable_ends(self._scene, [it]),
+                                       self._refresh_later()))
+        group.addRow("", swap_btn)
+        if item.arrows:
             clear_btn = QPushButton("Remove All Breaks")
             clear_btn.clicked.connect(
-                lambda _c=False, it=cable: it._push_arrows_change(it.arrows, []))
-            self._form.addRow("", clear_btn)
+                lambda _c=False, it=item: it._push_arrows_change(it.arrows, []))
+            group.addRow("", clear_btn)
 
     def _set_cable_end(self, cable, index: int, style: str) -> None:
-        new = list(cable.ends)
+        new = list(cable.cable_ends)
         new[index] = style
-        self._push_style(cable, 'ends', cable.ends, tuple(new))
-
-    def _adopt_cable_radius(self, cable) -> None:
-        from diagrammer.panels.settings_dialog import app_settings
-        radii = dict(getattr(app_settings, "cable_bend_radius", {}) or {})
-        radii[f"{cable.kind}/{cable.spec_key}"] = float(cable.corner_radius)
-        app_settings.cable_bend_radius = radii
-        app_settings.save()
+        self._push_style(cable, 'cable_ends', cable.cable_ends, tuple(new))
 
     # -- Connection form --
 
@@ -251,7 +299,7 @@ class PropertiesPanel(QDockWidget):
         group.addRow("Width:", width_spin)
 
         radius_spin = QDoubleSpinBox()
-        radius_spin.setRange(0.0, 50.0)
+        radius_spin.setRange(0.0, 200.0)
         radius_spin.setValue(item.corner_radius)
         radius_spin.setSuffix(" pt")
         radius_spin.setSingleStep(1.0)
@@ -291,6 +339,10 @@ class PropertiesPanel(QDockWidget):
             lambda v, it=item: self._push_style(it, 'heads', it.heads, v)
         )
         group.addRow("Arrowheads:", heads_combo)
+        if item.is_cable:
+            heads_combo.setEnabled(False)
+            heads_combo.setToolTip("A cable draws its own ends")
+        self._add_cable_rows(group, item)
 
         # Regularize Wiring (#47): say when this wire differs from its
         # leads. A wire with a style says it with "Name*" instead.

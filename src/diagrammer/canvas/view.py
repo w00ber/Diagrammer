@@ -2358,15 +2358,7 @@ class DiagramView(QGraphicsView):
                         tgt_port = new_tgt.port_by_name(si.target_port.port_name)
                     elif hasattr(new_tgt, 'port'):
                         tgt_port = new_tgt.port
-                    if si.is_cable and src_port and tgt_port:
-                        from diagrammer.commands.add_command import AddItemsCommand
-                        from diagrammer.items.cable_item import CableItem
-                        conn = CableItem(new_src, new_tgt, si.kind, si.spec_key)
-                        conn.ends = si.ends
-                        conn._layer_index = getattr(si, "_layer_index", 0)
-                        self._diagram_scene.undo_stack.push(AddItemsCommand(
-                            self._diagram_scene, [conn], "Duplicate cable"))
-                    elif src_port and tgt_port:
+                    if src_port and tgt_port:
                         cmd = CreateConnectionCommand(self._diagram_scene, src_port, tgt_port)
                         self._diagram_scene.undo_stack.push(cmd)
                         conn = cmd.connection
@@ -2381,6 +2373,8 @@ class DiagramView(QGraphicsView):
                         conn.corner_radius = si.corner_radius
                         conn.routing_mode = si.routing_mode
                         conn.closed = si.closed
+                        conn.cable_ends = si.cable_ends
+                        conn.cable = si.cable
                         conn.arrows = si.arrows
                         if si.vertices:
                             conn.vertices = [QPointF(w) for w in si.vertices]
@@ -2430,10 +2424,6 @@ class DiagramView(QGraphicsView):
                 clone.lead_end_markers = item.lead_end_markers
                 clone.setPos(item.pos())
                 clone.setZValue(item.zValue() + 0.01)
-        elif getattr(item, "is_cable_end", False):
-            from diagrammer.items.cable_item import CableEndItem
-            clone = CableEndItem(item.kind)
-            clone.setZValue(item.zValue() + 0.01)
         elif isinstance(item, JunctionItem):
             clone = JunctionItem()
             clone.setVisible(item.isVisible())
@@ -2708,10 +2698,10 @@ class DiagramView(QGraphicsView):
         from PySide6.QtGui import QActionGroup
 
         from diagrammer.items import cable_render as cr
-        from diagrammer.items.cable_item import COAX, swap_cable_ends
-        if cable.kind == COAX:
+        from diagrammer.items.cable_wire import COAX, swap_cable_ends
+        if cable.cable.kind == COAX:
             swap_act = menu.addAction("Swap Cable Ends")
-            swap_act.setEnabled(cable.ends[0] != cable.ends[1])
+            swap_act.setEnabled(cable.cable_ends[0] != cable.cable_ends[1])
             swap_act.triggered.connect(
                 lambda _c=False, cn=cable: swap_cable_ends(self._diagram_scene, [cn]))
             for idx, title in ((0, "Start End"), (1, "Finish End")):
@@ -2722,7 +2712,7 @@ class DiagramView(QGraphicsView):
                                      ("Cut", cr.END_CUT)):
                     act = sub.addAction(label)
                     act.setCheckable(True)
-                    act.setChecked(cable.ends[idx] == style)
+                    act.setChecked(cable.cable_ends[idx] == style)
                     grp.addAction(act)
                     act.triggered.connect(
                         lambda _c=False, cn=cable, i=idx, st=style:
@@ -2731,17 +2721,17 @@ class DiagramView(QGraphicsView):
             here = QPointF(scene_pos)
             brk_act = menu.addAction("Add Break Here")
             brk_act.triggered.connect(
-                lambda _c=False, cn=cable, p=here: cn.add_break_at(p))
+                lambda _c=False, cn=cable, p=here: cn.add_arrow_at(p))
 
     def _set_cable_end(self, cable, index: int, style: str) -> None:
         from diagrammer.commands.style_command import ChangeStyleCommand
-        old = cable.ends
+        old = cable.cable_ends
         new = list(old)
         new[index] = style
         new = tuple(new)
         if new != old:
             self._diagram_scene.undo_stack.push(
-                ChangeStyleCommand(cable, "ends", old, new))
+                ChangeStyleCommand(cable, "cable_ends", old, new))
 
     def _add_swap_action(self, menu, item) -> None:
         """Convert to Library for one part (#47 stage 4): *Swap to
@@ -2855,7 +2845,7 @@ class DiagramView(QGraphicsView):
                 menu.addSeparator()
             del_break_act = menu.addAction("Delete Break")
             del_break_act.triggered.connect(
-                lambda _c=False, cn=arrow_hit[0], i=arrow_hit[1]: cn.delete_break(i))
+                lambda _c=False, cn=arrow_hit[0], i=arrow_hit[1]: cn._delete_arrow(i))
         elif arrow_hit is not None:
             from PySide6.QtGui import QActionGroup as _ArrowActionGroup
             arr_conn, arr_idx = arrow_hit
@@ -2980,12 +2970,11 @@ class DiagramView(QGraphicsView):
                     lambda checked, j=tee:
                     self._set_junction_dot_hidden(j, not checked))
 
-        if getattr(item, "is_cable_end", False):
-            item = item.cable
         if getattr(item, "is_cable", False):
             if menu.actions():
                 menu.addSeparator()
             self._add_cable_menu(menu, item, scene_pos, arrow_hit is None)
+            self._add_wire_style_menu(menu, item)
         elif isinstance(item, ConnectionItem):
             if menu.actions():
                 menu.addSeparator()
