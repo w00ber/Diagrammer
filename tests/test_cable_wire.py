@@ -356,3 +356,25 @@ class TestColors:
             "presentations": {"a": {"libraries": {}}}})
         look = look_from_style(m.wire_styles[0])
         assert look.fill == "#ffcc00" and look.outline_color is None
+
+
+def test_switching_cable_kind_in_the_panel_does_not_crash(scene):
+    """The Cable combo rebuilds the form; doing so inside the combo's own
+    signal deleted it mid-emission and crashed the app."""
+    from PySide6.QtWidgets import QApplication, QComboBox
+
+    from diagrammer.panels.properties_panel import PropertiesPanel
+    conn = _cable(scene, look=None, b=(200, 100))
+    conn.setSelected(True)
+    panel = PropertiesPanel()
+    panel.show()
+    panel.update_for_selection(scene)
+    QApplication.processEvents()
+    for kind in (COAX, TWISTED_PAIR, None, TWISTED_PAIR, COAX):
+        combo = [c for c in panel.findChildren(QComboBox)
+                 if c.findData(TWISTED_PAIR) >= 0][-1]
+        combo.setCurrentIndex(combo.findData(kind))
+        QApplication.processEvents()
+        assert (conn.cable.kind if conn.cable else None) == kind
+        _render(scene)
+    panel.deleteLater()

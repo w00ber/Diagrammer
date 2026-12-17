@@ -195,7 +195,7 @@ class PropertiesPanel(QDockWidget):
                 kind=kind, size=DEFAULT_SIZE[kind], outline=DEFAULT_OUTLINE)
             if (old is None) != (new is None) or (old and new and old.kind != new.kind):
                 self._push_style(it, 'cable', old, new)
-                self.update_for_selection(self._scene)
+                self._refresh_later()
         kind_combo.currentIndexChanged.connect(set_kind)
         group.addRow("Cable:", kind_combo)
         if look is None:
@@ -249,7 +249,7 @@ class PropertiesPanel(QDockWidget):
                 lambda _c=False, it=item: (
                     self._push_style(it, 'cable', it.cable, replace(
                         it.cable, fill=None, outline_color=None)),
-                    self.update_for_selection(self._scene)))
+                    self._refresh_later()))
             group.addRow("", reset_btn)
 
         names = (("Face (dielectric)", cr.END_FACE), ("Back", cr.END_BACK),
@@ -267,7 +267,7 @@ class PropertiesPanel(QDockWidget):
         swap_btn.setToolTip("Swap the two ends' styles (F)")
         swap_btn.clicked.connect(
             lambda _c=False, it=item: (swap_cable_ends(self._scene, [it]),
-                                       self.update_for_selection(self._scene)))
+                                       self._refresh_later()))
         group.addRow("", swap_btn)
         if item.arrows:
             clear_btn = QPushButton("Remove All Breaks")
