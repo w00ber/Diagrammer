@@ -307,7 +307,7 @@ class CableBody:
         rect = self.shape.boundingRect() if not self.shape.isEmpty() \
             else self.centre.boundingRect()
         if self.geo is not None and getattr(self.geo, "leads", None):
-            for a, b in self.geo.leads:
+            for a, b, _round in self.geo.leads:
                 rect = rect.united(QRectF(a, b).normalized())
         pad = HALO + 12
         return rect.adjusted(-pad, -pad, pad, pad)

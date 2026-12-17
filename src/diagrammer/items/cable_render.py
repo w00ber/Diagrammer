@@ -421,7 +421,10 @@ class CoaxGeometry:
     body: QPainterPath = field(default_factory=QPainterPath)      # fill: body colour
     faces: list[QPainterPath] = field(default_factory=list)       # fill white, stroke outline
     backs: list[QPainterPath] = field(default_factory=list)       # open arcs: fill body, stroke outline
-    leads: list[tuple[QPointF, QPointF]] = field(default_factory=list)
+    #: (inner end, port, round inner end): the face pin starts round on
+    #: the dielectric; the back lead starts square at the outline's outer
+    #: edge, so no nub of it shows inside the jacket.
+    leads: list[tuple[QPointF, QPointF, bool]] = field(default_factory=list)
     dots: list[QPointF] = field(default_factory=list)
     #: Port position per end, ``None`` for a cut end.
     ports: tuple[QPointF | None, QPointF | None] = (None, None)
@@ -525,7 +528,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
         if style == END_FACE:
             geo.faces.append(_ellipse(spec, c, ox, oy))
             port = QPointF(c.x() + ox * spec.pin, c.y() + oy * spec.pin)
-            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port))
+            geo.leads.append((QPointF(c.x() + ox * 0.8, c.y() + oy * 0.8), port, True))
             ports[end] = port
         elif style == END_BACK:
             # The half of the ellipse that bulges outward.
@@ -533,7 +536,9 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
             edge = spec.cap_rx
             port = QPointF(c.x() + ox * (edge + spec.back_port),
                            c.y() + oy * (edge + spec.back_port))
-            geo.leads.append((QPointF(c.x() + ox * (edge - 0.5), c.y() + oy * (edge - 0.5)), port))
+            start = min(edge + spec.outline_width / 2, edge + spec.back_port)
+            geo.leads.append((QPointF(c.x() + ox * start, c.y() + oy * start),
+                              port, False))
             ports[end] = port
         elif style == END_CUT:
             # Centre the wave one swing in from the end, so its crests reach
@@ -575,11 +580,19 @@ def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX
     for f in geo.faces:
         painter.fillPath(f, QColor(spec.face_fill))
         painter.strokePath(f, edge_pen)
-    painter.setPen(QPen(QColor(spec.pin_color) if spec.pin_color else outline,
-                        spec.lead_width, Qt.PenStyle.SolidLine,
-                        Qt.PenCapStyle.RoundCap))
-    for a, b in geo.leads:
+    pin = QColor(spec.pin_color) if spec.pin_color else outline
+    r = spec.lead_width / 2
+    for a, b, round_start in geo.leads:
+        # Square at both ends, then a round cap only where one belongs: the
+        # port, and the pin's start on the face.
+        painter.setPen(QPen(pin, spec.lead_width, Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.FlatCap))
         painter.drawLine(a, b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(pin))
+        painter.drawEllipse(b, r, r)
+        if round_start:
+            painter.drawEllipse(a, r, r)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(outline))
     r = spec.dot_radius * spec.diameter

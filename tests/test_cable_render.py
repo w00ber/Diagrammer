@@ -314,3 +314,15 @@ def test_coax_survives_a_short_s_jog():
         assert path.boundingRect().height() > 540
         for p in (QPointF(120, 400), QPointF(130, 540), QPointF(140, 700)):
             assert path.contains(p)
+
+
+def test_back_lead_starts_outside_the_jacket():
+    """Joe, 2026-12-17: a nub of the back lead showed inside the jacket.
+    It now starts square at the outline's outer edge."""
+    geo = coax_geometry(_straight(100), ends=(END_BACK, END_FACE))
+    (a, b, round_start), (pa, pb, pin_round) = geo.leads
+    assert not round_start and pin_round
+    # The path starts at x=0 heading +x, so the back bulges toward -x.
+    edge = PAPER_COAX.cap_rx + PAPER_COAX.outline_width / 2
+    assert a.x() == pytest.approx(-edge)
+    assert b.x() == pytest.approx(-(PAPER_COAX.cap_rx + PAPER_COAX.back_port))
