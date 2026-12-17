@@ -253,26 +253,42 @@ def test_attached_wire_body_still_drags_a_segment(scene, view, stub):
     assert part.pos() == QPointF(0, 0)
 
 
-def test_dragging_a_free_cable_body_moves_the_whole_cable(library):
-    from diagrammer.canvas.scene import DiagramScene
-    from diagrammer.canvas.view import DiagramView
-    from tests.test_cable_item import COAX_KEY
+def test_dragging_a_free_cable_body_moves_the_whole_cable(scene, view):
+    from tests.test_cable_wire import MED, _cable
 
-    scene = DiagramScene(library=library)
-    v = DiagramView(scene)
-    v.resize(800, 800)
-    v.setSceneRect(-300, -300, 900, 900)
-    try:
-        scene.place_component(library.get(COAX_KEY), QPointF(0, 0))
-        (cable,) = [i for i in scene.items() if getattr(i, "is_cable", False)]
-        ends = cable.endpoint_junctions()
-        starts = [QPointF(e.pos()) for e in ends]
-        pts = cable.all_points()
-        mid = (pts[0] + pts[-1]) / 2
-        _drag(v, mid, mid + QPointF(0, 100))
-        for e, s in zip(ends, starts):
-            assert e.pos() - s == QPointF(0, 100)
-    finally:
-        import shiboken6
-        v.setScene(None)
-        shiboken6.delete(v)
+    cable = _cable(scene, MED, a=(0, 0), b=(200, 0))
+    scene.update_connections()
+    ends = cable.endpoint_junctions()
+    starts = [QPointF(e.pos()) for e in ends]
+    pts = cable.all_points()
+    mid = (pts[0] + pts[-1]) / 2
+    _drag(view, mid, mid + QPointF(0, 100))
+    for e, s in zip(ends, starts):
+        assert e.pos() - s == QPointF(0, 100)
+
+
+# -- regressions ---------------------------------------------------------
+
+def test_dragging_a_lone_part_moves_it(scene, view, library):
+    """A part with no wires at all drags. The free-end rule once imported
+    a module that cables-as-wire-styles had removed, so every part drag
+    raised before it started (Dec 2026)."""
+    part = _part(scene, library, 0, 0)
+    c = part.sceneBoundingRect().center()
+    _drag(view, c, c + QPointF(100, 40))
+    assert part.pos() == QPointF(100, 40)
+
+
+def test_cable_free_end_travels_with_its_part(scene, library):
+    """A cable's free end is the cable's own end, not a stub left behind."""
+    from tests.test_cable_wire import MED
+
+    part = _part(scene, library, 0, 0)
+    port = _rightmost(part)
+    c = port.scene_center()
+    end = _junction(scene, c.x() + 200, c.y())
+    wire = _connect(scene, port, end.port)
+    wire.cable = MED
+    cl = movable_closure(scene.items(), [part])
+    assert end in cl.junctions
+    assert wire in cl.internal_wires

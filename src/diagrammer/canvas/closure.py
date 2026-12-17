@@ -97,6 +97,7 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
     neighbours: dict[int, tuple] = {}
     selected_links: dict[int, list] = {}
     wires: list[ConnectionItem] = []
+    cable_ends: set[int] = set()
     for it in scene_items:
         if not isinstance(it, ConnectionItem):
             continue
@@ -106,18 +107,21 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
         for jct, other in ((a, b), (b, a)):
             if not isinstance(jct, JunctionItem):
                 continue
+            if getattr(it, "is_cable", False):
+                cable_ends.add(id(jct))
             if id(jct) in selected_ids:
                 selected_links.setdefault(id(jct), []).append(other)
                 continue
             neighbours.setdefault(id(jct), (jct, []))[1].append(other)
 
     # Free ends: one wire, not selected, not seeded by a selected wire.
-    # A cable end is the cable's own part and travels by the old rule.
-    from diagrammer.items.cable_item import is_cable_end
+    # A cable's end is the cable's own part and travels by the old rule.
+    # Cables are a wire style, so that is a junction whose wire draws a
+    # cable.
     free_ends = {
         jid for jid, (jct, others) in neighbours.items()
         if len(others) == 1 and jid not in seed_junctions
-        and not is_cable_end(jct)
+        and jid not in cable_ends
     }
 
     # 1. Reach outward from the selection along junction chains. Only a
