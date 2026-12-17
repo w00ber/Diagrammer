@@ -256,7 +256,7 @@ def test_cut_end_has_no_port_and_stops_at_the_wave():
 def test_coax_break_splits_the_body_and_adds_dots():
     w = PAPER_COAX.diameter
     geo = coax_geometry(_straight(300), breaks=(0.5,))
-    assert len(geo.body.toFillPolygons()) == 2
+    assert len(geo.body_parts) == 2
     gap = PAPER_COAX.break_gap * w
     amp = PAPER_COAX.cut_amplitude * w
     assert not geo.body.contains(QPointF(150 - gap / 2 + amp + 0.5, 0))
@@ -326,3 +326,19 @@ def test_back_lead_starts_outside_the_jacket():
     edge = PAPER_COAX.cap_rx + PAPER_COAX.outline_width / 2
     assert a.x() == pytest.approx(-edge)
     assert b.x() == pytest.approx(-(PAPER_COAX.cap_rx + PAPER_COAX.back_port))
+
+
+def test_long_curved_coax_with_a_break_is_fast_and_whole():
+    """A break used to run path booleans on the whole cable: seconds per
+    rebuild on a long curve, and the outline lost most of its length."""
+    import time
+    path = QPainterPath(QPointF(0, 0))
+    path.cubicTo(QPointF(800, -200), QPointF(1200, 300), QPointF(2200, 80))
+    t = time.perf_counter()
+    geo = coax_geometry(path, breaks=(0.1,))
+    assert time.perf_counter() - t < 2.0
+    # The outline covers the whole run past the break, out to the far end.
+    right = geo.outline.boundingRect().right()
+    assert right > 2200 - PAPER_COAX.diameter
+    end = path.pointAtPercent(0.97)
+    assert geo.outline.contains(end) and geo.body.contains(end)

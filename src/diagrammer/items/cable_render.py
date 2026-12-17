@@ -371,6 +371,103 @@ def _union(path: QPainterPath) -> QPainterPath:
         out.closeSubpath()
     return out
 
+#: How far past a cut the boolean window reaches into a piece, in diameters.
+_CUT_WINDOW = 1.0
+#: Overlap between a cut window and the rest of its piece. None: they abut
+#: on the same sample, and in one winding fill the shared cap edges cancel
+#: (an overlap would darken the rim, where antialiased edges add up).
+_SEAM = 0.0
+
+
+def _sub_polyline(smp, a: float, b: float, every: int = 4) -> QPainterPath:
+    """The samples between arclengths *a* and *b*, decimated like
+    :func:`_decimated`."""
+    i0, i1 = smp.index_at(a), smp.index_at(b)
+    idx = list(range(i0, i1 + 1, every))
+    if not idx or idx[-1] != i1:
+        idx.append(i1)
+    return _polyline([smp.point(i) for i in idx])
+
+
+def _signed_area(pts) -> float:
+    return sum(a.x() * b.y() - b.x() * a.y() for a, b in zip(pts, pts[1:] + pts[:1]))
+
+
+_STROKE_SIGN: float | None = None
+
+
+def _stroke_sign() -> float:
+    """Which way QPainterPathStroker winds a stroke (it is the same for
+    every polyline, being one pass down each side)."""
+    global _STROKE_SIGN
+    if _STROKE_SIGN is None:
+        probe = _polyline([QPointF(0, 0), QPointF(10, 0)])
+        polys = _stroke(probe, 2.0, simplify=False).toSubpathPolygons()
+        area = sum(_signed_area(list(q)) for q in polys)
+        _STROKE_SIGN = 1.0 if area >= 0 else -1.0
+    return _STROKE_SIGN
+
+
+def _join_oriented(main: QPainterPath, extra: list[QPainterPath]) -> QPainterPath:
+    """*main* (a raw stroke) plus the simple *extra* paths, wound the way
+    *main* is, in one winding-filled path: they fill as their union, in one
+    fill, so a shared edge cancels instead of being antialiased twice."""
+    sign = _stroke_sign()
+    out = QPainterPath(main)
+    out.setFillRule(Qt.FillRule.WindingFill)
+    for path in extra:
+        for poly in path.toSubpathPolygons():
+            pts = list(poly)
+            if len(pts) < 3:
+                continue
+            if _signed_area(pts) * sign < 0:
+                pts.reverse()
+            out.addPolygon(QPolygonF(pts))
+            out.closeSubpath()
+    return out
+
+
+def _add_piece(geo, smp, a: float, b: float, start_cut, end_cut,
+               w: float, ow: float, spec) -> None:
+    """Stroke the stretch [a, b] of the cable into *geo*'s parts. A cut
+    (arclength, region) at either end is applied to a short window there
+    only, which then joins the rest of the piece with matching winding."""
+    win = _CUT_WINDOW * w + spec.cut_amplitude * w + ow
+    lo, hi = a, b
+    windows = []
+    if start_cut is not None:
+        lo = start_cut[0] + win
+        windows.append((a, lo + _SEAM, start_cut[1]))
+    if end_cut is not None:
+        hi = end_cut[0] - win
+        windows.append((hi - _SEAM, b, end_cut[1]))
+    if hi - lo <= 4.0:
+        # Too short to split: cut the whole piece (it is small).
+        line = _sub_polyline(smp, a, b)
+        outline, body = _stroke(line, w + ow), _stroke(line, w - ow)
+        for _s0, _s1, region in windows:
+            outline, body = outline.subtracted(region), body.subtracted(region)
+        geo.outline_parts.append(outline)
+        geo.body_parts.append(body)
+        return
+    line = _sub_polyline(smp, lo, hi)
+    cut_lines = [(_sub_polyline(smp, s0, s1, every=1), region)
+                 for s0, s1, region in windows]
+    for width, parts in ((w + ow, geo.outline_parts), (w - ow, geo.body_parts)):
+        extra = [_stroke(cl, width).subtracted(region) for cl, region in cut_lines]
+        parts.append(_join_oriented(_stroke(line, width, simplify=False), extra))
+
+
+def _union_parts(parts: list[QPainterPath]) -> QPainterPath:
+    """All *parts* in one winding-filled path, for hit tests and bounds.
+    Pieces never overlap, so no reorienting is needed."""
+    joined = QPainterPath()
+    joined.setFillRule(Qt.FillRule.WindingFill)
+    for part in parts:
+        joined.addPath(part)
+    return joined
+
+
 
 def _frame_transform(p: QPointF, tx: float, ty: float) -> QTransform:
     """Local frame at *p*: +x along the tangent, +y to the right of travel."""
@@ -419,6 +516,11 @@ def _dots(samples: PathSamples, sc: float, pitch: float) -> list[QPointF]:
 class CoaxGeometry:
     outline: QPainterPath = field(default_factory=QPainterPath)   # fill: outline colour
     body: QPainterPath = field(default_factory=QPainterPath)      # fill: body colour
+    #: What is painted: the outline and body as separate fills, one per
+    #: piece. Neighbouring pieces overlap a little, which separate opaque
+    #: fills hide; one path with them all would need booleans to merge.
+    outline_parts: list[QPainterPath] = field(default_factory=list)
+    body_parts: list[QPainterPath] = field(default_factory=list)
     faces: list[QPainterPath] = field(default_factory=list)       # fill white, stroke outline
     backs: list[QPainterPath] = field(default_factory=list)       # open arcs: fill body, stroke outline
     #: (inner end, port, round inner end): the face pin starts round on
@@ -486,38 +588,50 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
     gap = spec.break_gap * w
     spans = _break_spans(breaks, length, gap, spec.cap_rx + w / 2)
 
-    # Pieces between breaks; the whole path when there are none. Always
-    # stroke the sampled polyline, never the arcs themselves: Qt's
-    # simplified() can lose nearly all of a stroke built from curves (an S
-    # jog of two close fillets came back 1 unit tall), while on a polygon it
-    # is exact.
-    if not spans:
-        # 2 units between points keeps a drag responsive; on a 30 radius
-        # bend the chord sags 0.02.
-        whole = _decimated(smp)
-        geo.outline = _stroke(whole, w + ow)
-        geo.body = _stroke(whole, w - ow)
-    else:
-        edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
-        extra = w  # pieces run on past a cut; the wave region trims them back
-        for k in range(0, len(edges), 2):
-            s0, s1 = edges[k], edges[k + 1]
-            i0 = smp.index_at(max(s0 - (extra if k else 0.0), 0.0))
-            i1 = smp.index_at(min(s1 + (extra if k + 2 < len(edges) else 0.0), length))
-            piece = _polyline([smp.point(i) for i in range(i0, i1 + 1)])
-            outline, body = _stroke(piece, w + ow), _stroke(piece, w - ow)
-            if k:                       # cut at the start of this piece
-                j = smp.index_at(s0)
-                cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=False)
-                outline, body = outline.subtracted(cut), body.subtracted(cut)
-            if k + 2 < len(edges):      # cut at its end
-                j = smp.index_at(s1)
-                cut = _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j], forward=True)
-                outline, body = outline.subtracted(cut), body.subtracted(cut)
-            geo.outline.addPath(outline)
-            geo.body.addPath(body)
-        for _a, sc, _b in spans:
-            geo.dots += _dots(smp, sc, spec.dot_pitch * w)
+    # Where the body is cut, as (arclength, region to remove): each break's
+    # two wavy edges, and a cut end's wave. Worked out first, so every
+    # piece knows its cuts before it is stroked.
+    end_cuts: list[tuple[float, QPainterPath] | None] = [None, None]
+    for end, style in enumerate(ends):
+        if style != END_CUT:
+            continue
+        i = 0 if end == 0 else len(smp) - 1
+        ox, oy = (-smp.tx[i], -smp.ty[i]) if end == 0 else (smp.tx[i], smp.ty[i])
+        # Centre the wave one swing in from the end, so its crests reach
+        # the end and never run past the body's flat stroke cap there.
+        back = spec.cut_amplitude * spec.diameter + spec.outline_width
+        sc = back if end == 0 else length - back
+        j = smp.index_at(sc)
+        end_cuts[end] = (sc, _wave_region(spec, smp.point(j), ox, oy, forward=True))
+
+    # Pieces between breaks; the whole path when there are none. Each runs
+    # on past a cut (the wave region trims it back) and is stroked from the
+    # sampled polyline, never the arcs: Qt's simplified() could lose
+    # nearly all of a stroke built from curves. No path boolean ever sees
+    # a whole piece either: on a long or curved cable one took seconds and
+    # could drop most of the outline. Only a short window at each cut is
+    # cut with a boolean; the rest is stroked as is.
+    edges = [0.0] + [v for a, _c, b in spans for v in (a, b)] + [length]
+    extra = w
+    for k in range(0, len(edges), 2):
+        s0, s1 = edges[k], edges[k + 1]
+        start_cut = end_cuts[0] if k == 0 else None
+        end_cut = end_cuts[1] if k + 2 == len(edges) else None
+        if k:
+            j = smp.index_at(s0)
+            start_cut = (s0, _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j],
+                                          forward=False))
+        if k + 2 < len(edges):
+            j = smp.index_at(s1)
+            end_cut = (s1, _wave_region(spec, smp.point(j), smp.tx[j], smp.ty[j],
+                                        forward=True))
+        a = max(s0 - (extra if k else 0.0), 0.0)
+        b = min(s1 + (extra if k + 2 < len(edges) else 0.0), length)
+        _add_piece(geo, smp, a, b, start_cut, end_cut, w, ow, spec)
+    for _a, sc, _b in spans:
+        geo.dots += _dots(smp, sc, spec.dot_pitch * w)
+    geo.outline = _union_parts(geo.outline_parts)
+    geo.body = _union_parts(geo.body_parts)
 
     ports: list[QPointF | None] = [None, None]
     for end, style in enumerate(ends):
@@ -541,13 +655,7 @@ def coax_geometry(centre: QPainterPath, spec: CoaxSpec = PAPER_COAX, *,
                               port, False))
             ports[end] = port
         elif style == END_CUT:
-            # Centre the wave one swing in from the end, so its crests reach
-            # the end and never run past the body's flat stroke cap there.
-            back = spec.cut_amplitude * spec.diameter + spec.outline_width
-            j = smp.index_at(back if end == 0 else smp.length - back)
-            cut = _wave_region(spec, smp.point(j), ox, oy, forward=True)
-            geo.outline = geo.outline.subtracted(cut)
-            geo.body = geo.body.subtracted(cut)
+            pass                        # cut with the pieces above
         else:
             raise ValueError(f"unknown coax end style {style!r}")
     geo.ports = (ports[0], ports[1])
@@ -568,8 +676,10 @@ def paint_coax(painter: QPainter, geo: CoaxGeometry, spec: CoaxSpec = PAPER_COAX
     body = QColor(spec.fill)
     painter.save()
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.fillPath(geo.outline, outline)
-    painter.fillPath(geo.body, body)
+    for part in geo.outline_parts or [geo.outline]:
+        painter.fillPath(part, outline)
+    for part in geo.body_parts or [geo.body]:
+        painter.fillPath(part, body)
     edge_pen = QPen(outline, spec.outline_width, Qt.PenStyle.SolidLine,
                     Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin)
     for b in geo.backs:
