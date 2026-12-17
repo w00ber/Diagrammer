@@ -1065,7 +1065,51 @@ class _DragThumbnail(QLabel):
         from diagrammer.panels.hover_names import instant_tips, part_name
         self.setToolTip(part_name(comp_def))
         self.installEventFilter(instant_tips())
-        self.setStyleSheet("QLabel:hover { background: #ddeeff; border-radius: 3px; }")
+        self._hovered = False
+
+    # -- hover highlight ----------------------------------------------------
+    # Tracked by hand rather than with a ``QLabel:hover`` style rule. That
+    # rule follows Qt's under-mouse flag, which only a Leave event clears,
+    # and a drag (``QDrag.exec`` holds the mouse) or a context menu can
+    # swallow that Leave, notably on macOS: the tile stayed lit until the
+    # pointer happened to cross it again. Here the flag is re-read from the
+    # pointer's real position whenever one of those hand control back.
+
+    _HOVER_FILL = "#ddeeff"
+
+    def _set_hovered(self, on: bool) -> None:
+        if on != self._hovered:
+            self._hovered = on
+            self.update()
+
+    def _sync_hover(self) -> None:
+        """Light the tile only if the pointer is really over it now."""
+        from PySide6.QtGui import QCursor
+        self._set_hovered(self.isVisible() and self.rect().contains(
+            self.mapFromGlobal(QCursor.pos())))
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        self._set_hovered(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._set_hovered(False)
+        super().leaveEvent(event)
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self._set_hovered(False)
+        super().hideEvent(event)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        if self._hovered:
+            from PySide6.QtGui import QColor, QPainter
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(self._HOVER_FILL))
+            painter.drawRoundedRect(self.rect(), 3, 3)
+            painter.end()
+        super().paintEvent(event)
 
     # A drag starts once the pointer has moved, not on the press: a drag
     # begun on the press swallows the click, and with it the double-click
@@ -1095,6 +1139,9 @@ class _DragThumbnail(QLabel):
             drag.setMimeData(mime)
             drag.setPixmap(self.pixmap())
             drag.exec(Qt.DropAction.CopyAction)
+            # The drag held the mouse, so no Leave arrived if the part was
+            # dropped elsewhere: clear the highlight from where it ended.
+            self._sync_hover()
             return
         super().mouseMoveEvent(event)
 
@@ -1114,6 +1161,7 @@ class _DragThumbnail(QLabel):
             self._place_on_release = False
             if self._panel is not None:
                 self._panel.request_place(self._comp_def)
+            self._sync_hover()
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -1127,6 +1175,7 @@ class _DragThumbnail(QLabel):
     def contextMenuEvent(self, event) -> None:
         """Same component menu as the tree view, so either view can reach it."""
         self.build_menu().exec(event.globalPos())
+        self._sync_hover()  # the menu held the mouse too
 
 
 # =========================================================================
