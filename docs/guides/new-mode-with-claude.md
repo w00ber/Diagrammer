@@ -124,7 +124,8 @@ and what they mean are in
 
 ## 3. The manifest
 
-A mode or a presentation is a small YAML file in `~/.diagrammer/modes/`.
+A mode or a presentation is a small YAML file that sits at the top of your
+library folder, beside the library folders it names.
 For a new mode:
 
 ```yaml
@@ -187,14 +188,15 @@ for every presentation, so twins can't drift apart, and a change ("the
 valves a little smaller") is one edit and a re-run.
 
 The library folders are named the way the manifest names them (`BREW_2pt`,
-`BREW_3pt`). They go in a folder of yours, such as `~/DiagrammerParts/`.
+`BREW_3pt`). They go in a folder of yours, such as `~/DiagrammerParts/`,
+beside the manifest (`~/DiagrammerParts/brewing.yaml`) and `STYLE.md`.
 
 ## 5. The checks
 
 Claude runs these after every change:
 
 ```bash
-python -m diagrammer.modes check                      # the manifests
+python -m diagrammer.modes check ~/DiagrammerParts    # the manifests
 python -m diagrammer.svglint ~/DiagrammerParts/BREW_2pt ~/DiagrammerParts/BREW_3pt
 ```
 
@@ -253,16 +255,30 @@ manifest, `STYLE.md` and the generator. Then, in the app:
    it adds or extends, anything it replaces) and press OK.
 
 That is all. The app copies the bundle to `~/.diagrammer/libraries/`, adds
-it as an Additional Library Folder, puts the manifest in
-`~/.diagrammer/modes/`, reloads, and checks every part against your
-manifest. Your mode is in the library panel's mode menu and in File ▸ New in
-Mode; a new presentation shows up under its mode. Importing a newer zip of
-the same name replaces the old one.
+it as an Additional Library Folder (the manifest travels inside it),
+reloads, and checks every part against your manifest. Your mode is in the
+library panel's mode menu and in File ▸ New in Mode; a new presentation
+shows up under its mode. Importing a newer zip of the same name replaces
+the old one.
 
-Working in your own folders instead (Claude Code on your machine), you can
-skip the zip: add the parts folder under **Settings ▸ Libraries ▸ Additional
-Library Folders**, keep the manifest in `~/.diagrammer/modes/`, and press
-**Library ▸ Refresh Libraries** (F5) after each change.
+Working in your own folders instead (Claude Code on your machine), skip the
+zip: **Library ▸ Use Library Folder…**, pick the folder, and choose **Use
+Where It Is**. Press **Library ▸ Refresh Libraries** (F5) after each change.
+
+## Moving between computers and versions
+
+Keep one folder: the library folders, the manifest at its top level, and
+`STYLE.md` (the generator too, if you have it). Put it anywhere that syncs
+or is backed up (Dropbox, iCloud Drive, OneDrive, a git repository). On each
+computer, once: **Library ▸ Use Library Folder…**, pick it, **Use Where It
+Is**. An edit on one computer shows up on the next after Refresh Libraries.
+
+* A new Diagrammer version changes nothing here. It reads the same folder
+  and `~/.diagrammer/` settings; your mode loads as before.
+* Diagrams don't depend on the folder at all. A `.dgm` embeds the SVG of
+  every part it uses, so it opens on a computer without your library.
+* No synced folder? Keep the zip. **Import Library…** on the new computer
+  puts everything back.
 
 **Library ▸ Validate Component Libraries** checks your parts in the app
 against your manifest. **Library ▸ Inspect & Validate Component** opens one

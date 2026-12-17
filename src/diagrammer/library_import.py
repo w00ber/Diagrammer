@@ -1,20 +1,24 @@
-"""Import a library bundle: the zip Claude hands back, installed in one step.
+"""Import a library bundle: the zip Claude hands back, or a folder the user
+keeps, installed in one step.
 
 A bundle holds one or more library folders (component SVGs), and for a new
 mode or presentation its manifest (``*.yaml``), usually with a ``STYLE.md``
-and the generator that drew the parts. Installing one by hand takes two
-steps a non-programmer stumbles on: adding the folder under Settings ▸
-Libraries ▸ Additional Library Folders, and dropping the manifest into the
-hidden ``~/.diagrammer/modes/``. File ▸ Import Library… does both:
+and the generator that drew the parts. The app reads mode files at the top
+level of every registered library folder (:func:`diagrammer.modes.
+manifest_dirs`), so the bundle stays one folder that moves between
+computers and versions whole. File ▸ Import Library… (a zip) and Library ▸
+Use Library Folder… (a folder):
 
-1. :func:`read_bundle` reads the zip (or a folder) without writing anything,
-   finds the library folders and the manifests, and checks each manifest
-   loads (:class:`ImportPlan`, with ``problems`` that stop the import).
-2. The app shows the plan; on OK :func:`install` copies the bundle to
-   ``~/.diagrammer/libraries/<name>/`` and the manifests to
-   ``~/.diagrammer/modes/`` (an existing manifest of the same name that
-   differs is kept as ``<name>.yaml.bak-<time>``, which the loader ignores).
-3. The app adds the bundle folder as an Additional Library Folder, re-reads
+1. :func:`read_bundle` reads the source without writing anything, finds
+   the library folders and the manifests, and checks each manifest loads
+   (:class:`ImportPlan`, with ``problems`` that stop the import).
+2. The app shows the plan; on OK :func:`install` either copies the bundle
+   to ``~/.diagrammer/libraries/<name>/`` with the manifests at its top
+   level, or (a folder whose manifests already sit at its top level, the
+   user's choice) uses it where it is. A file in ``~/.diagrammer/modes/``
+   that would shadow one of the manifests is renamed
+   ``<name>.yaml.bak-<time>``, which the loader ignores.
+3. The app registers the folder as an Additional Library Folder, re-reads
    modes and libraries, and :func:`validate` reports the manifest check and
    svglint over what was installed.
 
@@ -71,6 +75,12 @@ class ImportPlan:
     replaces_manifests: list[str] = field(default_factory=list)
     #: True when ``dest`` already exists (an earlier import of it).
     replaces_bundle: bool = False
+    #: a folder source: the folder that holds the library folders (the
+    #: source, less any wrapper folder), which "use in place" registers.
+    root: Path | None = None
+    #: manifests below the top level, which a library folder used in
+    #: place would not have read (an import copies them to the top).
+    nested_manifests: list[str] = field(default_factory=list)
     #: what stops the import.
     problems: list[str] = field(default_factory=list)
     #: worth saying, does not stop it.
@@ -80,7 +90,12 @@ class ImportPlan:
     def ok(self) -> bool:
         return not self.problems and bool(self.libraries or self.manifests)
 
-    def summary(self) -> str:
+    @property
+    def can_use_in_place(self) -> bool:
+        """A folder whose mode files the app would read where they are."""
+        return self.root is not None and not self.nested_manifests
+
+    def summary(self, *, in_place: bool = False) -> str:
         """The plan in words, for the confirmation dialog."""
         lines = []
         if self.libraries:
@@ -91,11 +106,15 @@ class ImportPlan:
             lines.append("Modes:")
             lines += [f"  {self.manifest_notes.get(m, m)} ({m})"
                       for m in self.manifests]
-        lines.append(f"Installs to: {self.dest}")
-        if self.replaces_bundle:
-            lines.append("Replaces the earlier import of the same name.")
+        if in_place and self.root is not None:
+            lines.append(f"Used where it is: {self.root} (keep it there; "
+                         "changes to it show up on Refresh Libraries)")
+        else:
+            lines.append(f"Installs to: {self.dest}")
+            if self.replaces_bundle:
+                lines.append("Replaces the earlier import of the same name.")
         for m in self.replaces_manifests:
-            lines.append(f"Replaces your {m} (the old one is kept as a "
+            lines.append(f"Replaces your ~/.diagrammer/modes/{m} (kept as a "
                          "backup beside it).")
         lines += [f"Note: {w}" for w in self.warnings]
         lines += [f"Cannot import: {p}" for p in self.problems]
@@ -156,23 +175,25 @@ def _skipped(rel: str) -> bool:
 
 
 def _strip_wrapper(entries: dict[str, bytes], known: set[str]
-                   ) -> dict[str, bytes]:
+                   ) -> tuple[dict[str, bytes], str]:
     """Drop folders that only wrap the bundle (``brewing/BREW_2pt/...``
-    zipped as one folder), until a level holds a library or files."""
+    zipped as one folder), until a level holds a library or files. Returns
+    the entries and the prefix dropped (``"brewing/"`` or ``""``)."""
+    prefix = ""
     while entries:
         tops = {rel.split("/", 1)[0] for rel in entries}
         if len(tops) != 1:
-            return entries
+            break
         top = tops.pop()
         if any("/" not in rel for rel in entries):
-            return entries          # files at this level: it is the root
+            break                   # files at this level: it is the root
         if top.casefold() in known:
-            return entries          # the single top folder is a library
+            break                   # the single top folder is a library
         inner = {rel.split("/", 1)[1]: data for rel, data in entries.items()}
         if not any("/" in rel for rel in inner if rel.endswith(".svg")):
-            return entries          # SVGs directly inside: top is a library
-        entries = inner
-    return entries
+            break                   # SVGs directly inside: top is a library
+        entries, prefix = inner, prefix + top + "/"
+    return entries, prefix
 
 
 def read_bundle(source: Path, *, modes_dir: Path | None = None,
@@ -204,11 +225,13 @@ def read_bundle(source: Path, *, modes_dir: Path | None = None,
             r"^\s{4,}([A-Za-z0-9_.-]+):\s*$", text, re.M))
     known = declared | {lib.name.casefold() for m in _modes.available_modes()
                         for lib in m.libraries}
-    entries = _strip_wrapper(entries, known)
+    entries, prefix = _strip_wrapper(entries, known)
 
     name = _safe_name(source.stem if source.is_file() else source.name)
     plan = ImportPlan(source=source, name=name, dest=home / name)
     plan.replaces_bundle = plan.dest.exists()
+    if source.is_dir():
+        plan.root = source / prefix if prefix else source
 
     for rel, data in entries.items():
         if rel.lower().endswith(_MANIFEST_SUFFIXES):
@@ -222,6 +245,8 @@ def read_bundle(source: Path, *, modes_dir: Path | None = None,
                 plan.problems.append(f"two manifests named {fname}")
                 continue
             plan.manifests[fname] = text
+            if "/" in rel:
+                plan.nested_manifests.append(rel)
             continue
         plan.files[rel] = data
         if rel.endswith(".svg") and "/" in rel:
@@ -243,25 +268,42 @@ def read_bundle(source: Path, *, modes_dir: Path | None = None,
 
 
 def _check_manifests(plan: ImportPlan, modes_dir: Path) -> None:
-    """Load each manifest as the app will, beside the user's own, and say
-    what it does; a manifest that would be skipped stops the import."""
+    """Load each manifest as the app will (from the library folder, after
+    the user's ``~/.diagrammer/modes/``) and say what it does; a manifest
+    that would be skipped stops the import. A file in the modes folder
+    that would shadow one of them (the same file name, or the same mode
+    ``id``) is listed to be backed up."""
     import tempfile
     lib_names = {n.casefold() for n in plan.libraries}
+    ids = {}
+    for fname, text in plan.manifests.items():
+        try:
+            data = _modes._map(_modes._load_yaml(text, fname), fname)
+        except _modes.ManifestError:
+            continue
+        if data.get("extends") is None and data.get("id") is not None:
+            ids[str(data.get("id"))] = fname
     with tempfile.TemporaryDirectory() as tmp:
-        trial = Path(tmp)
-        if modes_dir.is_dir():
-            for f in modes_dir.iterdir():
-                if f.suffix.lower() in _MANIFEST_SUFFIXES and f.is_file() \
-                        and f.name not in plan.manifests:
-                    shutil.copy(f, trial / f.name)
-        before = {m.id: m for m in _modes.load_modes_report(trial)[0]}
+        mine, theirs = Path(tmp) / "modes", Path(tmp) / "bundle"
+        mine.mkdir()
+        theirs.mkdir()
+        for f in _modes._manifest_files(modes_dir):
+            shadow = f.name in plan.manifests
+            if not shadow and ids:
+                try:
+                    shadow = str(_modes._read_user_manifest(f).get("id")) in ids
+                except _modes.ManifestError:
+                    shadow = False
+            if shadow:
+                plan.replaces_manifests.append(f.name)
+            else:
+                shutil.copy(f, mine / f.name)
+        before = {m.id: m for m in _modes.load_modes_report(
+            mine, extra_dirs=())[0]}
         for fname, text in plan.manifests.items():
-            (trial / fname).write_text(text, encoding="utf-8")
-            existing = modes_dir / fname
-            if existing.is_file() and existing.read_text(
-                    encoding="utf-8", errors="replace") != text:
-                plan.replaces_manifests.append(fname)
-        after, problems = _modes.load_modes_report(trial)
+            (theirs / fname).write_text(text, encoding="utf-8")
+        after, problems = _modes.load_modes_report(mine, extra_dirs=[theirs])
+        trial = theirs
     for problem in problems:
         for fname in plan.manifests:
             where = str(trial / fname)
@@ -297,6 +339,11 @@ def _check_manifests(plan: ImportPlan, modes_dir: Path) -> None:
     for fname in plan.manifests:
         plan.manifest_notes[fname] = "; ".join(dict.fromkeys(
             by_file.get(fname, ["(loads, adds nothing)"])))
+    if plan.root is not None and plan.nested_manifests:
+        plan.warnings.append(
+            "to use this folder where it is, move "
+            + ", ".join(plan.nested_manifests) + " to its top level, "
+            "beside the library folders; importing a copy does that for you")
 
 
 @dataclass
@@ -306,47 +353,56 @@ class InstallResult:
     backups: list[Path]
 
 
-def install(plan: ImportPlan, *, modes_dir: Path | None = None
-            ) -> InstallResult:
-    """Write *plan*: the bundle to ``plan.dest`` (an earlier import of the
-    same name is replaced), each manifest to the modes folder (one that
-    differs is kept as a ``.bak-<time>`` backup). Raises on a plan with
-    problems."""
+def install(plan: ImportPlan, *, in_place: bool = False,
+            modes_dir: Path | None = None) -> InstallResult:
+    """Write *plan*. The mode files stay with the libraries, at the top of
+    the folder the app is then pointed at, where it reads them:
+
+    * a copy (default): the bundle to ``plan.dest`` (an earlier import of
+      the same name is replaced), its manifests at the top level;
+    * *in_place*: nothing is copied; ``plan.root``, a folder the user keeps
+      (a synced folder), is the library folder.
+
+    A file in ``~/.diagrammer/modes/`` that would shadow one of the bundle's
+    mode files (``plan.replaces_manifests``) is renamed to
+    ``<name>.bak-<time>``, which the loader ignores. Raises on a plan with
+    problems, or *in_place* for a zip."""
     if not plan.ok:
         raise BundleError("; ".join(plan.problems) or "nothing to import")
+    if in_place and not plan.can_use_in_place:
+        raise BundleError("only a folder with its mode files at the top "
+                          "level can be used where it is")
     modes_dir = _modes.user_modes_dir() if modes_dir is None else modes_dir
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    staging = plan.dest.with_name(plan.dest.name + f".importing-{stamp}")
-    staging.mkdir(parents=True)
-    try:
-        for rel, data in plan.files.items():
-            out = staging / rel
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(data)
-        for fname, text in plan.manifests.items():
-            (staging / fname).write_text(text, encoding="utf-8")
-        if plan.dest.exists():
-            old = plan.dest.with_name(plan.dest.name + f".old-{stamp}")
-            plan.dest.rename(old)
-            shutil.rmtree(old, ignore_errors=True)
-        staging.rename(plan.dest)
-    except BaseException:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
-    modes_dir.mkdir(parents=True, exist_ok=True)
-    written, backups = [], []
-    for fname, text in plan.manifests.items():
+    if in_place:
+        dest = plan.root
+    else:
+        dest = plan.dest
+        staging = dest.with_name(dest.name + f".importing-{stamp}")
+        staging.mkdir(parents=True)
+        try:
+            for rel, data in plan.files.items():
+                out = staging / rel
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(data)
+            for fname, text in plan.manifests.items():
+                (staging / fname).write_text(text, encoding="utf-8")
+            if dest.exists():
+                old = dest.with_name(dest.name + f".old-{stamp}")
+                dest.rename(old)
+                shutil.rmtree(old, ignore_errors=True)
+            staging.rename(dest)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+    backups = []
+    for fname in plan.replaces_manifests:
         target = modes_dir / fname
         if target.is_file():
-            if target.read_text(encoding="utf-8", errors="replace") == text:
-                written.append(target)
-                continue
             backup = target.with_name(f"{fname}.bak-{stamp}")
             target.rename(backup)
             backups.append(backup)
-        target.write_text(text, encoding="utf-8")
-        written.append(target)
-    return InstallResult(plan.dest, written, backups)
+    return InstallResult(dest, [dest / f for f in plan.manifests], backups)
 
 
 def validate(dest: Path, libraries: list[str] | None = None

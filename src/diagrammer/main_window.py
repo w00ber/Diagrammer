@@ -887,47 +887,82 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
             f"Libraries refreshed — {count} components loaded", 3000
         )
 
-    def _import_library(self, path: Path | None = None) -> bool:
-        """File ▸ Import Library…: install a bundle (the zip Claude hands
-        back) in one step: its library folders become an Additional Library
-        Folder, its manifests go to ``~/.diagrammer/modes/``, and the result
-        is checked. The plan is shown first; nothing is written before OK.
-        Returns True when something was installed."""
+    def _import_library(self, path: Path | None = None, *,
+                        folder: bool = False,
+                        in_place: bool | None = None) -> bool:
+        """File ▸ Import Library… (a zip) and Library ▸ Use Library Folder…
+        (*folder*): install a bundle in one step. Its library folders, with
+        the mode files at their top level, become an Additional Library
+        Folder, and the result is checked. The plan is shown first; nothing
+        is written before OK.
+
+        A folder whose mode files sit at its top level can be used where it
+        is (a synced folder the user keeps, so the same library follows them
+        to another computer) or copied in; *in_place* answers that without
+        asking (tests). Returns True when something was installed."""
         from PySide6.QtWidgets import QFileDialog, QMessageBox
 
         from diagrammer import library_import as li
+        title = "Use Library Folder" if folder else "Import Library"
         if path is None:
-            name, _ = QFileDialog.getOpenFileName(
-                self, "Import Library", str(Path.home()),
-                "Library bundles (*.zip);;All files (*)")
+            if folder:
+                name = QFileDialog.getExistingDirectory(
+                    self, title, str(Path.home()))
+            else:
+                name, _ = QFileDialog.getOpenFileName(
+                    self, title, str(Path.home()),
+                    "Library bundles (*.zip);;All files (*)")
             if not name:
                 return False
             path = Path(name)
         try:
             plan = li.read_bundle(Path(path))
         except (li.BundleError, OSError) as exc:
-            QMessageBox.warning(self, "Import Library", str(exc))
+            QMessageBox.warning(self, title, str(exc))
             return False
         if not plan.ok:
             QMessageBox.warning(
-                self, "Import Library",
+                self, title,
                 f"{Path(path).name} cannot be imported.\n\n{plan.summary()}")
             return False
-        box = QMessageBox(self)
-        box.setWindowTitle("Import Library")
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setText(f"Install {Path(path).name}?")
-        box.setInformativeText(plan.summary())
-        box.setStandardButtons(QMessageBox.StandardButton.Ok
-                               | QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(QMessageBox.StandardButton.Ok)
-        if box.exec() != QMessageBox.StandardButton.Ok:
-            return False
+        if in_place is None:
+            box = QMessageBox(self)
+            box.setWindowTitle(title)
+            box.setIcon(QMessageBox.Icon.Question)
+            if plan.can_use_in_place:
+                box.setText(f"Use {Path(path).name} where it is, or copy it "
+                            "into Diagrammer?")
+                box.setInformativeText(
+                    plan.summary(in_place=True)
+                    + "\n\nWhere it is: keep the folder there (a synced "
+                    "folder works on every computer). Copy: a snapshot in "
+                    f"{li.libraries_home()}.")
+                use_btn = box.addButton("Use Where It Is",
+                                        QMessageBox.ButtonRole.AcceptRole)
+                copy_btn = box.addButton("Copy It In",
+                                         QMessageBox.ButtonRole.AcceptRole)
+                box.addButton(QMessageBox.StandardButton.Cancel)
+                box.setDefaultButton(use_btn)
+                box.exec()
+                if box.clickedButton() is use_btn:
+                    in_place = True
+                elif box.clickedButton() is copy_btn:
+                    in_place = False
+                else:
+                    return False
+            else:
+                box.setText(f"Install {Path(path).name}?")
+                box.setInformativeText(plan.summary())
+                box.setStandardButtons(QMessageBox.StandardButton.Ok
+                                       | QMessageBox.StandardButton.Cancel)
+                box.setDefaultButton(QMessageBox.StandardButton.Ok)
+                if box.exec() != QMessageBox.StandardButton.Ok:
+                    return False
+                in_place = False
         try:
-            result = li.install(plan)
+            result = li.install(plan, in_place=bool(in_place))
         except (li.BundleError, OSError) as exc:
-            QMessageBox.warning(self, "Import Library",
-                                f"Could not install it: {exc}")
+            QMessageBox.warning(self, title, f"Could not install it: {exc}")
             return False
         entry = self._find_custom_library_entry(result.dest)
         if entry is None:
@@ -945,13 +980,19 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                    else f"The checks found {errors} error(s) and "
                         f"{warnings} warning(s); details below.")
         done = QMessageBox(self)
-        done.setWindowTitle("Import Library")
+        done.setWindowTitle(title)
         done.setIcon(QMessageBox.Icon.Warning if errors
                      else QMessageBox.Icon.Information)
-        done.setText(f"Installed {plan.name}. Find it in {where}. {verdict}")
+        how = "Using" if in_place else "Installed"
+        done.setText(f"{how} {plan.name}. Find it in {where}. {verdict}")
         done.setDetailedText(text)
         done.exec()
         return True
+
+    def _use_library_folder(self) -> bool:
+        """Library ▸ Use Library Folder…: :meth:`_import_library` on a
+        folder."""
+        return self._import_library(folder=True)
 
     def _is_under_builtin(self, folder: Path) -> bool:
         """True if ``folder`` is the built-in components dir or a subdir."""
@@ -1263,7 +1304,10 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
                 invalidate_latex_availability_cache,
             )
             invalidate_latex_availability_cache()
-            # Rebuild library from scratch (handles add/remove + enable/disable)
+            # Rebuild library from scratch (handles add/remove + enable/disable);
+            # a library folder may carry mode files, so re-read those too.
+            from diagrammer.modes import reload_modes
+            reload_modes()
             self._rebuild_library()
             self._apply_library_visibility()
             # Re-apply keyboard shortcuts (may have been customized)

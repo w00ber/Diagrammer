@@ -11,15 +11,20 @@ is a drawing domain (Circuits, Vacuum, Plumbing) with one or more
 presentations, its wire styles and its port kinds. Modes are YAML manifests.
 
 Everything here goes in the **user's own folders**, never the repository,
-unless they ask for a change to the shipped tree. The user installs the
-result with **Library ▸ Import Library…**, from a zip (step 6). The app
-loads it from:
+unless they ask for a change to the shipped tree. Keep the whole thing in
+**one folder** (for example `~/DiagrammerParts/`, ideally one they sync), so
+it moves between computers and Diagrammer versions as one piece:
 
-- `~/.diagrammer/modes/*.yaml`: manifests.
-- Component folders. Either `~/.diagrammer/components/` or a folder they add
-  under Settings ▸ Libraries ▸ Additional Library Folders (for example
-  `~/DiagrammerParts/`). Each top-level folder in it is a library, named the
-  way the manifest names it (`BREW_2pt`).
+- `brewing.yaml`: the manifest, at the top level. The app reads mode files
+  at the top of every registered library folder (and in
+  `~/.diagrammer/modes/`, which wins on a clash; avoid putting them there).
+- `BREW_2pt/`, `BREW_3pt/`: one folder per library, named the way the
+  manifest names it.
+- `STYLE.md` and the generator.
+
+The user registers it once with **Library ▸ Use Library Folder…** ▸ **Use
+Where It Is** (or Settings ▸ Libraries ▸ Additional Library Folders), or
+installs a zip of it with **Library ▸ Import Library…** (step 6).
 
 Read first: `docs/modes.md` ("Your own modes, presentations and libraries",
 then "Fields"), `src/diagrammer/docs/style-brief.md`, and the
@@ -80,7 +85,8 @@ Use the field reference in `docs/modes.md`. Rules that bite:
 - Write block style. Use flow lists only for short scalar lists
   (`[3, 2]`). Quote colours (`"#1f5fbf"`).
 
-Then run `python -m diagrammer.modes check`, which runs with no Qt. Repeat
+Then run `python -m diagrammer.modes check ~/DiagrammerParts`, which runs
+with no Qt and reads the manifest there before the folder is registered. Repeat
 until it reports no FAIL and you understand every warning.
 
 ## 3. Draw the parts: generate, don't hand-author
@@ -98,7 +104,7 @@ It should:
 ## 4. Check
 
 ```bash
-python -m diagrammer.modes check
+python -m diagrammer.modes check ~/DiagrammerParts
 python -m diagrammer.svglint ~/DiagrammerParts/BREW_2pt ~/DiagrammerParts/BREW_3pt
 ```
 
@@ -151,8 +157,9 @@ validator is quiet.
 
 ## 6. Hand over
 
-Hand back **one zip**. The user installs it in one step with File ▸ Import
-Library…:
+If you worked outside the user's machine (a cloud session, a chat), hand
+back **one zip** of the folder. The user installs it in one step with
+Library ▸ Import Library…:
 
 ```
 brewing.zip
@@ -182,9 +189,14 @@ Mode.
 
 If you worked in the user's own folders on their machine, they need no zip:
 
-- They add the folder once, under Settings ▸ Libraries ▸ Additional Library
-  Folders.
+- They pick the folder once with Library ▸ Use Library Folder… and choose
+  **Use Where It Is**.
 - Library ▸ Refresh Libraries (F5) picks up later changes.
+
+Tell them how to keep it: the folder is the whole library. Kept in a synced
+place, it works on another computer after the same Use Library Folder…
+there, and a new Diagrammer version reads it unchanged. Their diagrams
+don't depend on it (a `.dgm` embeds the parts it uses).
 
 The zip is also how they share the library. Offer to open an issue or a pull
 request if the library belongs in the shipped set. That route goes through

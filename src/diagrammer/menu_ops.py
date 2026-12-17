@@ -604,6 +604,13 @@ class MenuMixin:
         import_lib_mirror.triggered.connect(self._import_library)
         library_menu.addAction(import_lib_mirror)
 
+        use_folder_act = QAction("&Use Library Folder\u2026", self)
+        use_folder_act.setStatusTip(
+            "Use a library folder you keep (a synced folder, with its mode "
+            "files at the top) where it is, or copy it in, and check it")
+        use_folder_act.triggered.connect(self._use_library_folder)
+        library_menu.addAction(use_folder_act)
+
         validate_act = QAction("&Validate Component Libraries\u2026", self)
         self._register_shortcut(validate_act, "library.validate_all")
         validate_act.triggered.connect(self._validate_libraries)

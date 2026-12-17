@@ -172,6 +172,9 @@ def isolate_user_modes(tmp_path, monkeypatch):
 
     folder = tmp_path / "user-modes"
     monkeypatch.setattr(modes, "user_modes_dir", lambda: folder)
+    # Mode files kept in the developer's Additional Library Folders, read
+    # from the real settings file until the app's settings module loads.
+    monkeypatch.setattr(modes, "library_folder_dirs", lambda: [])
     monkeypatch.setattr(modes, "_AVAILABLE", None)
     yield folder
     modes._AVAILABLE = None

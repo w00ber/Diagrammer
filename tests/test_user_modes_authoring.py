@@ -235,6 +235,17 @@ def test_modes_cli(tmp_path, capsys):
     assert main(["check", str(tmp_path), "--quiet"]) == 1
 
 
+def test_modes_cli_reads_a_library_folder(tmp_path, capsys):
+    """``check FOLDER`` on a library folder not yet added in the app: its
+    mode file and its libraries are found there."""
+    from diagrammer.modes.check import main
+    root = _kept_folder(tmp_path)
+    assert main(["check", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "adds the mode 'brewing'" in out
+    assert "twins agree" in out
+
+
 # ---------------------------------------------------------------------------
 # The review sheet
 # ---------------------------------------------------------------------------
@@ -362,20 +373,27 @@ def test_read_bundle_refuses_a_broken_manifest_and_unsafe_paths(
         read_bundle(evil)
 
 
-def test_install_and_validate(tmp_path, lib_home, isolate_user_modes):
+def test_install_and_validate(tmp_path, lib_home, isolate_user_modes,
+                              monkeypatch):
     from diagrammer.library_import import install, read_bundle, validate
     bundle = _bundle(tmp_path)
-    (isolate_user_modes).mkdir(parents=True, exist_ok=True)
-    (isolate_user_modes / "brewing.yaml").write_text(
-        BREWING.replace("Home brewing", "Old brewing"), encoding="utf-8")
+    # An earlier import (before mode files moved to the library folder) left
+    # a brewing.yaml in the modes folder, which would shadow the new one.
+    _write(isolate_user_modes, "brewing.yaml",
+           BREWING.replace("Home brewing", "Old brewing"))
     plan = read_bundle(bundle)
     assert plan.replaces_manifests == ["brewing.yaml"]
+    assert not plan.can_use_in_place          # a zip is always copied
     result = install(plan)
     assert (result.dest / "BREW_2pt" / "vessels" / "CAP1.svg").is_file()
-    assert (isolate_user_modes / "brewing.yaml").read_text(
+    # The mode file stays with the libraries, at the top of the folder.
+    assert (result.dest / "brewing.yaml").read_text(
         encoding="utf-8") == BREWING
+    assert result.manifests == [result.dest / "brewing.yaml"]
+    assert not (isolate_user_modes / "brewing.yaml").exists()
     assert len(result.backups) == 1 and result.backups[0].name.startswith(
         "brewing.yaml.bak-")
+    monkeypatch.setattr(modes, "library_folder_dirs", lambda: [result.dest])
     modes.reload_modes()
     assert any(m.id == "brewing" and m.name == "Home brewing"
                for m in modes.available_modes())
@@ -390,6 +408,79 @@ def test_install_and_validate(tmp_path, lib_home, isolate_user_modes):
     assert not list(lib_home.glob("*.old-*"))
 
 
+# ---------------------------------------------------------------------------
+# Mode files kept in a library folder (moving between computers)
+# ---------------------------------------------------------------------------
+
+def _kept_folder(tmp_path: Path) -> Path:
+    """A folder a user keeps in a synced place: the libraries, the mode
+    file at the top, and things that are not mode files."""
+    root = _parts(tmp_path / "Sync" / "brewing")
+    _write(root, "brewing.yaml", BREWING)
+    _write(root, "notes.yaml", "todo: [label the fermenter]\n")
+    _write(root, "broken.yml", "id: [unclosed\n")
+    _write(root, "STYLE.md", "# Style\n")
+    return root
+
+
+def test_mode_files_in_a_library_folder_load(tmp_path, isolate_user_modes,
+                                              monkeypatch):
+    root = _kept_folder(tmp_path)
+    monkeypatch.setattr(modes, "library_folder_dirs", lambda: [root])
+    assert modes.manifest_dirs() == [isolate_user_modes, root]
+    got, problems = modes.load_modes_report()
+    # Other YAML in a library folder is not a mode file: skipped quietly.
+    assert problems == []
+    brewing = next(m for m in got if m.id == "brewing")
+    assert brewing.origin == "user" and brewing.path == root / "brewing.yaml"
+    # The modes folder wins over a library folder on the same id.
+    _write(isolate_user_modes, "mine.yaml",
+           BREWING.replace("Home brewing", "My brewing"))
+    got, _ = modes.load_modes_report()
+    assert [m.name for m in got if m.id == "brewing"] == ["My brewing"]
+
+
+def test_library_folders_come_from_the_app_settings(tmp_path,
+                                                    isolate_user_modes,
+                                                    monkeypatch):
+    from diagrammer.panels.settings_dialog import app_settings
+    root = _kept_folder(tmp_path)
+    monkeypatch.setattr(modes, "library_folder_dirs",
+                        modes._settings_library_dirs)
+    app_settings.custom_library_paths = [
+        {"path": str(root), "enabled": True},
+        {"path": str(tmp_path / "gone"), "enabled": True},
+        {"path": str(tmp_path), "enabled": False}]
+    assert modes.library_folder_dirs() == [root]
+    modes.reload_modes()
+    assert any(m.id == "brewing" for m in modes.available_modes())
+
+
+def test_a_kept_folder_is_used_in_place(tmp_path, lib_home,
+                                        isolate_user_modes):
+    from diagrammer.library_import import BundleError, install, read_bundle
+    root = _kept_folder(tmp_path)
+    (root / "notes.yaml").unlink()
+    (root / "broken.yml").unlink()
+    plan = read_bundle(root)
+    assert plan.ok, plan.problems
+    assert plan.can_use_in_place and plan.root == root
+    assert "Used where it is" in plan.summary(in_place=True)
+    result = install(plan, in_place=True)
+    assert result.dest == root and not lib_home.exists()
+    # A mode file below the top level is not read where it is: the plan
+    # says so and only a copy (which lifts it to the top) is offered.
+    (root / "brewing.yaml").rename(root / "BREW_2pt" / "brewing.yaml")
+    nested = read_bundle(root)
+    assert nested.ok and not nested.can_use_in_place
+    assert nested.nested_manifests == ["BREW_2pt/brewing.yaml"]
+    assert any("top level" in w for w in nested.warnings)
+    with pytest.raises(BundleError):
+        install(nested, in_place=True)
+    copied = install(nested)
+    assert (copied.dest / "brewing.yaml").is_file()
+
+
 def test_import_library_in_the_app(tmp_path, lib_home, isolate_user_modes,
                                    monkeypatch):
     from PySide6.QtWidgets import QMessageBox
@@ -398,14 +489,30 @@ def test_import_library_in_the_app(tmp_path, lib_home, isolate_user_modes,
     from diagrammer.panels.settings_dialog import app_settings
     monkeypatch.setattr(QMessageBox, "exec",
                         lambda self: QMessageBox.StandardButton.Ok)
+    monkeypatch.setattr(modes, "library_folder_dirs",
+                        modes._settings_library_dirs)
     win = MainWindow()
     try:
         assert win._import_library(_bundle(tmp_path))
         dest = str(lib_home / "brewing")
         assert {"path": dest, "enabled": True} in \
             app_settings.custom_library_paths
+        assert not (isolate_user_modes / "brewing.yaml").exists()
         assert any(m.id == "brewing" for m in modes.available_modes())
         keys = [d.category for d in win._library.all_defs()]
         assert "BREW_2pt/vessels" in keys and "BREW_3pt/vessels" in keys
+        # A kept folder, used where it is.
+        kept = _parts(tmp_path / "Sync" / "cellar")
+        _write(kept, "cellar.yaml", BREWING.replace("id: brewing",
+                                                    "id: cellar").replace(
+            "Home brewing", "Cellar").replace("BREW_", "CELLAR_"))
+        for old in kept.glob("BREW_*"):
+            old.rename(kept / old.name.replace("BREW_", "CELLAR_"))
+        assert win._use_library_folder.__doc__
+        assert win._import_library(kept, folder=True, in_place=True)
+        assert {"path": str(kept), "enabled": True} in \
+            app_settings.custom_library_paths
+        assert any(m.id == "cellar" for m in modes.available_modes())
+        assert not (lib_home / "cellar").exists()
     finally:
         win.hide()

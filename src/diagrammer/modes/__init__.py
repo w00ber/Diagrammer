@@ -721,36 +721,112 @@ def apply_extension(base: Mode, data: Mapping, path: Path) -> Mode:
     return replace(mode, extended_by=base.extended_by + (path,))
 
 
-def load_modes_report(user_dir: Path | None = None
+def _settings_library_dirs() -> list[Path]:
+    """The enabled Additional Library Folders, from the app's settings file.
+
+    A library folder may carry its mode files at its top level, beside the
+    library folders they declare, so one synced folder holds a whole mode
+    (:func:`manifest_dirs`). The app's live settings when its settings
+    module is loaded (the app, the MCP server), else the settings file read
+    as JSON, so this module needs no Qt.
+    """
+    import json
+    import sys
+    sd = sys.modules.get("diagrammer.panels.settings_dialog")
+    live = getattr(sd, "app_settings", None)
+    if live is not None:
+        entries = list(getattr(live, "custom_library_paths", None) or [])
+    else:
+        settings = Path.home() / ".diagrammer" / "settings.json"
+        try:
+            data = json.loads(settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        entries = (data.get("custom_library_paths") or []
+                   if isinstance(data, dict) else [])
+    out: list[Path] = []
+    for entry in entries:
+        if isinstance(entry, dict) and entry.get("enabled", True):
+            path = entry.get("path")
+            if isinstance(path, str) and path:
+                folder = Path(path).expanduser()
+                if folder.is_dir() and folder not in out:
+                    out.append(folder)
+    return out
+
+
+#: Replaceable, as ``user_modes_dir`` is: the test suite points it away
+#: from the developer's own folders.
+library_folder_dirs = _settings_library_dirs
+
+
+def manifest_dirs() -> list[Path]:
+    """Where mode files are read from, first wins on a clash of ``id``:
+    ``~/.diagrammer/modes/``, then the top level of each enabled Additional
+    Library Folder (:func:`library_folder_dirs`)."""
+    out = [user_modes_dir()]
+    out += [d for d in library_folder_dirs() if d not in out]
+    return out
+
+
+def load_modes_report(user_dir: Path | None = None, *,
+                      extra_dirs: Iterable[Path] | None = None
                       ) -> tuple[tuple[Mode, ...], list[str]]:
     """:func:`load_modes` and the problems it skipped, one line each.
+
+    Mode files are read from *user_dir*, then *extra_dirs*. With no
+    *user_dir*, from every place the app reads them (:func:`manifest_dirs`:
+    ``~/.diagrammer/modes/``, then the top level of each enabled Additional
+    Library Folder), then *extra_dirs*. A mode whose ``id`` an earlier file
+    already took is skipped and reported.
 
     ``python -m diagrammer.modes check`` and the MCP server's
     ``check_library`` show these; the app only logs them.
     """
-    folder = user_modes_dir() if user_dir is None else user_dir
+    folders = manifest_dirs() if user_dir is None else [user_dir]
+    folders += [d for d in (extra_dirs or ()) if d not in folders]
     problems: list[str] = []
     modes: dict[str, Mode] = {}
     extensions: list[tuple[Path, Mapping]] = []
-    for path in _manifest_files(folder):
-        try:
-            data = _read_user_manifest(path)
-            if data.get("extends") is not None:
-                extensions.append((path, data))
-                continue
-            mode = mode_from_data(data, str(path), path=path, source="user")
-        except ManifestError as exc:
-            problems.append(str(exc))
-            continue
-        if mode.id in modes:
-            problems.append(f"{path}: id {mode.id!r} is already used by "
-                            f"{modes[mode.id].path}; ignored")
-            continue
-        modes[mode.id] = mode
+    first = folders[0] if folders else None
+    for folder in folders:
+        for path in _manifest_files(folder):
+            _read_one(path, folder is first, modes, extensions, problems)
     for mode in builtin_modes():
         modes.setdefault(mode.id, mode)
+    return _apply_extensions(modes, extensions, problems)
+
+
+def _read_one(path: Path, in_modes_dir: bool, modes: dict[str, Mode],
+              extensions: list, problems: list[str]) -> None:
+    """Read one mode file into *modes* or *extensions*. In a library
+    folder, a YAML file with neither ``id`` nor ``extends`` is not a mode
+    file and is passed over without a word."""
+    try:
+        data = _read_user_manifest(path)
+        if not in_modes_dir and data.get("id") is None \
+                and data.get("extends") is None:
+            return
+        if data.get("extends") is not None:
+            extensions.append((path, data))
+            return
+        mode = mode_from_data(data, str(path), path=path, source="user")
+    except ManifestError as exc:
+        if in_modes_dir or "not valid YAML" not in str(exc):
+            problems.append(str(exc))
+        return
+    if mode.id in modes:
+        problems.append(f"{path}: id {mode.id!r} is already used by "
+                        f"{modes[mode.id].path}; ignored")
+        return
+    modes[mode.id] = mode
+
+
+def _apply_extensions(modes: dict[str, Mode], extensions: list,
+                      problems: list[str]
+                      ) -> tuple[tuple[Mode, ...], list[str]]:
     # Extensions last, so one can extend a shipped mode or a user's own,
-    # and in file-name order, so two extending one mode both apply.
+    # in folder then file-name order, so two extending one mode both apply.
     for path, data in extensions:
         target = data.get("extends")
         base = modes.get(str(target))
@@ -952,7 +1028,8 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 __all__ = [
     "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "LiveTwinLibraries",
     "ManifestError", "Mode", "apply_extension", "checked_modes",
-    "extend_data", "load_modes_report",
+    "extend_data", "library_folder_dirs", "load_modes_report",
+    "manifest_dirs",
     "PortKind", "Presentation", "WIRE_CABLES", "WIRE_HEADS", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",

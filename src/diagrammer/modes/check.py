@@ -51,22 +51,7 @@ def default_component_roots() -> list[Path]:
     from diagrammer.models.overrides import default_overlay_root
     roots = [default_overlay_root(),
              Path(__file__).resolve().parent.parent / "components"]
-    import sys
-    # The app's settings module, when it is loaded (the app, the MCP
-    # server, tests that redirect it); else the file it reads. Importing it
-    # here would pull in Qt.
-    sd = sys.modules.get("diagrammer.panels.settings_dialog")
-    settings = Path(getattr(sd, "_SETTINGS_FILE", None)
-                    or Path.home() / ".diagrammer" / "settings.json")
-    try:
-        data = json.loads(settings.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        data = {}
-    for entry in data.get("custom_library_paths", []) or []:
-        if isinstance(entry, dict) and entry.get("enabled", True):
-            path = entry.get("path")
-            if isinstance(path, str):
-                roots.append(Path(path).expanduser())
+    roots += [d for d in _modes.library_folder_dirs() if d not in roots]
     return [r for r in roots if r.is_dir()]
 
 
@@ -91,14 +76,19 @@ def _is_users(mode: Mode) -> bool:
 
 def check_manifests(user_dir: Path | None = None,
                     roots: Sequence[Path] | None = None, *,
-                    twins: bool = True) -> list[ManifestFinding]:
+                    twins: bool = True,
+                    extra_dirs: Sequence[Path] = ()) -> list[ManifestFinding]:
     """Everything worth saying about the user's manifests in *user_dir*
-    (default ``~/.diagrammer/modes/``), with libraries looked up under
-    *roots* (default :func:`default_component_roots`)."""
+    (default: ``~/.diagrammer/modes/`` and the top level of each enabled
+    Additional Library Folder, as the app reads them), with libraries
+    looked up under *roots* (default :func:`default_component_roots`).
+    *extra_dirs* are read after those: a library folder not registered yet,
+    whose mode file sits at its top level."""
     folder = _modes.user_modes_dir() if user_dir is None else user_dir
     roots = default_component_roots() if roots is None else list(roots)
     out: list[ManifestFinding] = []
-    modes, problems = load_modes_report(folder)
+    # With no folder named, every place the app reads mode files from.
+    modes, problems = load_modes_report(user_dir, extra_dirs=extra_dirs)
     out.extend(ManifestFinding("error", p) for p in problems)
     shipped_owner = {lib.name.casefold(): m.id
                      for m in builtin_modes() for lib in m.libraries}
@@ -111,7 +101,8 @@ def check_manifests(user_dir: Path | None = None,
     mine = [m for m in modes if _is_users(m)]
     if not mine and not problems:
         out.append(ManifestFinding(
-            "info", f"no mode manifests in {folder}"))
+            "info", "no mode manifests in " + (str(folder) if user_dir
+            else ", ".join(str(d) for d in _modes.manifest_dirs()))))
     for mode in mine:
         where = str(mode.extended_by[-1] if mode.extended_by else mode.path)
         how = ("extends the shipped mode" if mode.extended_by
@@ -217,12 +208,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(
         prog="python -m diagrammer.modes",
-        description=("Check the mode manifests in ~/.diagrammer/modes/ "
-                     "(or DIR) and the libraries they declare."))
+        description=("Check the user's mode manifests (~/.diagrammer/modes/ "
+                     "and the registered library folders, plus FOLDER) and "
+                     "the libraries they declare."))
     sub = ap.add_subparsers(dest="cmd", required=True)
     chk = sub.add_parser("check", help="check user manifests")
-    chk.add_argument("dir", nargs="?", type=Path,
-                     help="manifest folder (default ~/.diagrammer/modes)")
+    chk.add_argument("folder", nargs="?", type=Path,
+                     help=("your library folder, with its mode file at the "
+                           "top level: read as the app will once you add it "
+                           "(its libraries are looked up there too)"))
     chk.add_argument("--components", action="append", type=Path,
                      help=("a folder holding library folders; repeat. "
                            "Default: the user's overlay, the shipped tree "
@@ -230,7 +224,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     chk.add_argument("--quiet", action="store_true",
                      help="only print warnings and errors")
     args = ap.parse_args(argv)
-    findings = check_manifests(args.dir, args.components)
+    roots = args.components
+    extra: list[Path] = []
+    if args.folder is not None:
+        folder = args.folder.expanduser()
+        extra = [folder]
+        if roots is None:
+            roots = default_component_roots()
+            if folder not in roots:
+                roots.append(folder)
+    findings = check_manifests(None, roots, extra_dirs=extra)
     for f in findings:
         if args.quiet and f.severity == "info":
             continue

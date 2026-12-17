@@ -193,9 +193,10 @@ Conventions:
 Making parts, presentations or modes (the user's own, in their folders):
 - Call authoring_guide first; it says where files go and holds the style
   brief to run with the user (the diagrammer-mode skill, if present, too).
-  A mode or presentation is a YAML manifest in ~/.diagrammer/modes/ (a
-  new presentation of a shipped mode: extends: <mode id>); parts are SVGs
-  in a library folder the app scans. Twins are hand-drawn real files, one
+  A mode or presentation is a YAML manifest at the top of the user's
+  library folder, beside the library folders it names (a new presentation
+  of a shipped mode: extends: <mode id>); parts are SVGs in those library
+  folders. Twins are hand-drawn real files, one
   per presentation, never one rescaled.
 - check_library after every change: it re-reads everything and validates
   the manifests, the twin set and the parts. Then review_library, and walk
@@ -550,12 +551,18 @@ Making a user's own library, presentation or mode (full walkthrough:
 docs/guides/new-mode-with-claude.md in the repository).
 
 Where things go (the user's folders, never the installed package):
-- ~/.diagrammer/modes/<name>.yaml  a mode manifest. A new mode has its own
-  id; a new presentation of an existing mode is `extends: <mode id>` with
-  only its `presentations` entry. list_modes shows what exists.
-- A library is a folder of component SVGs named as the manifest names it
-  (BREW_2pt), inside ~/.diagrammer/components/ or a folder the user adds
-  under Settings > Libraries > Additional Library Folders.
+- One folder of the user's (e.g. ~/DiagrammerParts/brewing/, ideally one
+  they sync) holds everything, so it moves between computers whole:
+  - <folder>/<name>.yaml  the mode manifest, at the top level. A new mode
+    has its own id; a new presentation of an existing mode is
+    `extends: <mode id>` with only its `presentations` entry. list_modes
+    shows what exists.
+  - <folder>/BREW_2pt/...  each library: a folder of component SVGs named
+    as the manifest names it.
+  - <folder>/STYLE.md and the generator.
+  The app reads it once the user picks it with Library > Use Library
+  Folder... (Use Where It Is), or adds it under Settings > Libraries >
+  Additional Library Folders.
 
 Order of work: (1) the style brief below, one question at a time; record
 the answers in STYLE.md beside the libraries; (2) the manifest; (3) the
@@ -564,9 +571,10 @@ per presentation (twins are drawn, never rescaled); (4) check_library until
 nothing FAILs; place a few parts in a test diagram and render; (5)
 review_library, walking the user through every part: name, ports, leads,
 labels, kinds and twins, style. Done when the user accepts each part.
-(6) Hand back one zip (library folders, the manifest, STYLE.md, the
-generator); the user installs it with Library > Import Library... in the
-app, which adds the folder, installs the manifest and checks it.
+(6) Hand back that folder, or one zip of it when you worked outside the
+user's machine; the user installs it with Library > Use Library Folder...
+or Library > Import Library... in the app, which registers it (manifest
+included) and checks it.
 
 """
 
@@ -589,8 +597,10 @@ async def authoring_guide() -> str:
 async def check_library(folders: list[str] | None = None) -> str:
     """Validate a user's own modes and libraries, as the app will see them.
 
-    Re-reads ~/.diagrammer/modes/ and every component folder (so parts and
-    manifests written since start-up can be placed), then reports: each
+    Re-reads the mode files (~/.diagrammer/modes/, the registered library
+    folders, and the top level of the folder holding *folders*) and every
+    component folder (so parts and manifests written since start-up can be
+    placed), then reports: each
     user manifest that failed to load and why; what each one adds (mode,
     presentations, libraries) and where its library folders were found;
     the twin check of its twin set; and svglint over *folders* (library
@@ -602,9 +612,13 @@ async def check_library(folders: list[str] | None = None) -> str:
     paths = _folders(folders)
     n = _d().reload_library()
     roots = default_component_roots()
-    roots += [p.parent for p in paths if p.parent not in roots]
+    parents = [p.parent for p in paths if p.parent not in roots]
+    roots += list(dict.fromkeys(parents))
     lines = [f"Re-read the libraries: {n} parts.", "", "Mode manifests:"]
-    lines += ["  " + f.line() for f in check_manifests(roots=roots)]
+    # A mode file at the top of the folder holding *folders* is read even
+    # before the user registers that folder in the app.
+    lines += ["  " + f.line() for f in check_manifests(
+        roots=roots, extra_dirs=list(dict.fromkeys(parents)))]
     bad = warned = total = 0
     if paths:
         lines += ["", "Parts:"]

@@ -23,6 +23,7 @@ then **HVAC**, with the HVAC library.
 | -------- | --- | ----- |
 | `src/diagrammer/modes/*.yaml` | shipped | `circuits`, `vacuum`, `plumbing`, `hvac`, `electrical`, `flair`, `flowchart`, `open` |
 | `~/.diagrammer/modes/*.yaml` | the user | A new `id` adds a mode; `extends: <id>` adds presentations, wire styles or port kinds to an existing mode; the same `id` as a shipped one replaces it whole. A broken file is logged and skipped; `python -m diagrammer.modes check` says why |
+| `<library folder>/*.yaml` | the user | The top level of each enabled Additional Library Folder, beside the library folders, so one folder carries a whole mode between computers. Read after `~/.diagrammer/modes/` (which wins on a clash of `id`). Other YAML there (no `id` or `extends`, or not valid YAML) is not a mode file and is skipped without a word |
 
 The loader is `diagrammer.modes` (no Qt, and it falls back to a small built-in
 parser when PyYAML is missing, so svglint still runs under a bare `python3` in
@@ -549,8 +550,8 @@ read as `circuits` / `lab`, and a wire key `cryo_wiring/<style>` as
 
 Nothing here needs the repository: a user's library is a folder of SVGs the
 app scans (`~/.diagrammer/components/` or an Additional Library Folder,
-whose top-level folders are libraries), and a user's mode is a manifest in
-`~/.diagrammer/modes/`. The walkthrough, with Claude doing the drawing, is
+whose top-level folders are libraries), and a user's mode is a manifest at
+the top of that library folder (or in `~/.diagrammer/modes/`). The walkthrough, with Claude doing the drawing, is
 [guides/new-mode-with-claude.md](guides/new-mode-with-claude.md); the
 `diagrammer-mode` skill (`.claude/skills/`) follows it.
 
@@ -595,20 +596,32 @@ not**: a shipped library's conventions, which stay the shipped ones even if
 a user's manifest lists the library with other numbers, and `tools/gen_labels.py`,
 which bakes label sizes into shipped parts only.
 
-**Installing.** Library ▸ Import Library… (`diagrammer/library_import.py`)
-takes a bundle, a `.zip` or folder of library folders plus any manifests,
-shows what it holds, then copies it to `~/.diagrammer/libraries/<name>/`,
-registers that as an Additional Library Folder, writes the manifests to
-`~/.diagrammer/modes/` (a differing file of the same name is kept as
-`<name>.yaml.bak-<time>`, which the loader ignores), reloads, and runs the
-checks below. A manifest that would not load stops the import before
-anything is written. Nothing in a bundle is executed; a zip with absolute
-or `..` paths is refused.
+**Installing.** Library ▸ Import Library… (a `.zip`) and Library ▸ Use
+Library Folder… (a folder) both go through `diagrammer/library_import.py`.
+It reads the bundle (library folders plus any manifests), shows what it
+holds, and then either copies it to `~/.diagrammer/libraries/<name>/` with
+the manifests at its top level, or, for a folder whose manifests already sit
+at its top level, uses it where it is. Either way the folder is registered
+as an Additional Library Folder, so its manifests load from there. A file in
+`~/.diagrammer/modes/` that would shadow one of them (same file name or same
+`id`) is renamed `<name>.yaml.bak-<time>`, which the loader ignores. Then it
+reloads and runs the checks below. A manifest that would not load stops the
+import before anything is written. Nothing in a bundle is executed; a zip
+with absolute or `..` paths is refused.
+
+**Moving between computers.** Keep the library folder, its manifests and
+`STYLE.md` included, in a synced or backed-up place, and on each computer
+use Library ▸ Use Library Folder… ▸ Use Where It Is (or add it under
+Settings ▸ Libraries ▸ Additional Library Folders). A new Diagrammer version
+leaves `~/.diagrammer/` and that folder alone. Diagrams need none of this:
+a `.dgm` embeds the SVG of every part it uses.
 
 **Checking.** Three front ends, all reading the same code:
 
-* `python -m diagrammer.modes check [DIR] [--components ROOT …]`: every user
-  manifest that did not load and why; what each adds; where each library's
+* `python -m diagrammer.modes check [FOLDER] [--components ROOT …]`: every
+  user manifest that did not load and why (from `~/.diagrammer/modes/`, the
+  enabled library folders, and FOLDER, a library folder not added in the
+  app yet, whose libraries are looked up there too); what each adds; where each library's
   folder was found (the overlay, the shipped tree and the enabled Additional
   Library Folders, read from `settings.json`); a whole-copy warning that
   suggests `extends:`; and the twin check across the set, wherever its
