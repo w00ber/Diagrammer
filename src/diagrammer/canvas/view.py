@@ -1370,6 +1370,23 @@ class DiagramView(QGraphicsView):
                         event.accept()
                         return
 
+            # -- Press on a free wire's body → move the whole wire --
+            # A wire (or cable) with nothing attached has no part to grab,
+            # so its body is the handle: the drag carries both ends and
+            # every bend. Handles, arrows and arms keep their own
+            # gestures; Direct Select (A) still slides one segment.
+            elif (isinstance(item, ConnectionItem) and not event.modifiers()
+                  and self._free_wire_body_hit(item, scene_pos)):
+                if not item.isSelected():
+                    self._diagram_scene.clearSelection()
+                    self._clear_waypoint_selection()
+                    item.setSelected(True)
+                ends = item.endpoint_junctions()
+                self._begin_item_drag(ends[0], [item], scene_pos,
+                                      drive_selected_waypoints=False)
+                event.accept()
+                return
+
             # -- Click on a movable item → set up group-aware drag --
             # Covers ComponentItem, JunctionItem, AnnotationItem, and
             # ShapeItem/LineItem so that grouped shapes and annotations
@@ -2115,6 +2132,30 @@ class DiagramView(QGraphicsView):
                 m.setSelected(False)
         else:
             item.setSelected(False)
+
+    def _free_wire_body_hit(self, conn, scene_pos: QPointF) -> bool:
+        """True if a press at *scene_pos* on *conn* should move the whole
+        wire: the wire touches no part (the movable closure of the wire
+        alone carries both its ends) and the press is on its body, not
+        on a waypoint handle, a direction arrow, a curve arm or a part's
+        stretch handle."""
+        from diagrammer.canvas.closure import movable_closure
+        if getattr(conn, "_group_id", None) or conn.closed:
+            return False
+        ends = conn.endpoint_junctions()
+        if len(ends) != 2:
+            return False
+        if conn._stretch_handle_under(scene_pos) is not None:
+            return False
+        if conn.isSelected() and conn._find_waypoint_at(scene_pos) is not None:
+            return False
+        if conn._arrows and conn._find_arrow_at(scene_pos) is not None:
+            return False
+        if conn.is_curve and conn._find_arm_at(scene_pos) is not None:
+            return False
+        closure = movable_closure(self._diagram_scene.items(), [conn])
+        moving = {id(j) for j in closure.junctions}
+        return all(id(e) in moving for e in ends)
 
     def _begin_item_drag(self, anchor, selected: list, scene_pos: QPointF,
                          *, group_wires=(), drive_selected_waypoints=True) -> None:

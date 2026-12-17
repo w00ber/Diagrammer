@@ -2261,3 +2261,35 @@ class DiagramScene(QGraphicsScene):
                             from diagrammer.commands.connect_command import CreateConnectionCommand
                             cmd = CreateConnectionCommand(self, my_port, other_port)
                             self._undo_stack.push(cmd)
+
+        # A dangling wire's free end the part was dropped onto: the wire
+        # end moves onto the port and the free-end junction goes. Ends in
+        # the same drag (``exclude_ids``) and ends that already touched
+        # the port before the move are left alone, as for part ports.
+        from diagrammer.commands.connect_command import AttachFreeEndCommand
+        from diagrammer.items.junction_item import JunctionItem
+        taken: set[int] = set()
+        for my_port in moved_item.ports:
+            my_center = my_port.scene_center()
+            was_at = QPointF(my_center.x() - delta.x(), my_center.y() - delta.y())
+            best, best_dist = None, PORT_OVERLAP_DISTANCE
+            for jct in [i for i in self.items() if isinstance(i, JunctionItem)]:
+                if id(jct) in exclude_ids or id(jct) in taken:
+                    continue
+                if not self.is_free_end(jct.port):
+                    continue
+                conn = self.connections_on_port(jct.port)[0]
+                if conn.closed or not conn.isVisible() or conn.is_cable:
+                    continue
+                # A stub from this very port would become a loop.
+                if my_port in (conn.source_port, conn.target_port):
+                    continue
+                c = jct.port.scene_center()
+                dist = ((my_center.x() - c.x()) ** 2 + (my_center.y() - c.y()) ** 2) ** 0.5
+                pdist = ((was_at.x() - c.x()) ** 2 + (was_at.y() - c.y()) ** 2) ** 0.5
+                if dist < best_dist and pdist >= PORT_OVERLAP_DISTANCE:
+                    best, best_dist = (conn, jct), dist
+            if best is not None:
+                conn, jct = best
+                taken.add(id(jct))
+                self._undo_stack.push(AttachFreeEndCommand(self, conn, jct, my_port))

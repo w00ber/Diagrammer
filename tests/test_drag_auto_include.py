@@ -58,10 +58,10 @@ def _connect(scene, src_comp_or_jct, src_port_name, tgt_comp_or_jct, tgt_port_na
 
 
 class TestTerminalJunctionAutoInclude:
-    def test_free_terminal_junction_is_included(self, scene, library):
-        """Single wire from comp.right to a free junction: dragging
-        the comp must drag the junction along, otherwise the wire
-        would stretch and re-anchor onto a wrong port."""
+    def test_free_terminal_junction_stays(self, scene, library):
+        """Single wire from comp.right to a free junction: dragging the
+        comp leaves the free end where the user put it and re-routes the
+        stub (Dec 2026; it used to travel with the part)."""
         cdef = _two_port_def(library)
         comp = _place(scene, cdef, QPointF(0, 0))
         jct = JunctionItem()
@@ -70,7 +70,7 @@ class TestTerminalJunctionAutoInclude:
         _connect(scene, comp, comp.ports[-1].port_name, jct, None)
 
         pulled = _terminal_junctions_to_auto_include(scene.items(), [comp])
-        assert jct in pulled, "free terminal junction must follow its wire's component"
+        assert jct not in pulled, "a free end stays where it was put"
 
     def test_hub_junction_with_unselected_branch_is_excluded(self, scene, library):
         """Junction with wires to comp_a AND comp_b: dragging comp_a
@@ -169,9 +169,9 @@ class TestClosureAlongRails:
         pulled = _terminal_junctions_to_auto_include(scene.items(), [a])
         assert pulled == [], "rail runs on to b, which is not moving"
 
-    def test_free_end_of_a_selected_rail_comes_along(self, scene, library):
-        """A rail's dangling end has only a junction neighbour; it must
-        follow the rail rather than pin it."""
+    def test_free_end_of_a_rail_stays(self, scene, library):
+        """A rail that ends in a free end is a stub: it stays put, bend
+        junction and all, and only the wire to the part re-routes."""
         cdef = _two_port_def(library)
         a = _place(scene, cdef, QPointF(0, 100))
         j0, j_end = JunctionItem(), JunctionItem()
@@ -180,4 +180,4 @@ class TestClosureAlongRails:
         _connect(scene, a, a.ports[0].port_name, j0, None)
         _connect(scene, j0, None, j_end, None)
         pulled = set(_terminal_junctions_to_auto_include(scene.items(), [a]))
-        assert pulled == {j0, j_end}
+        assert pulled == set()
