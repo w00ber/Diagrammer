@@ -141,12 +141,20 @@ class DragSession:
                         self._reshaped.append(w)
                         break
         self._tidied = False
+        self._moved = False
 
     # ------------------------------------------------------------ moving
 
     def move_to(self, delta: QPointF) -> None:
         """Place everything at its start position plus *delta*."""
+        if delta == self.delta:
+            # Mouse jitter that snapped to where things already are.
+            # Re-routing now would only drop the wires' corner stubs
+            # (they are left off mid-drag) and open gaps at the leads of
+            # a part that was merely clicked.
+            return
         self.delta = QPointF(delta)
+        self._moved = True
         if not self._tidied and (delta.x() or delta.y()):
             # A waypoint sitting on a port that is about to move would
             # stay behind as a stub. It is redundant by construction;
@@ -179,6 +187,9 @@ class DragSession:
         # (which also refreshes crossover hops on untouched wires) runs
         # once at commit. On a large diagram a per-move rebuild of every
         # wire is what made dragging sluggish.
+        self._reroute_touched()
+
+    def _reroute_touched(self) -> None:
         touched = list(self._rigid) + list(self.closure.boundary_wires) + [
             conn for conn, _ in self._driven.values()
         ] + self._reshaped
@@ -213,6 +224,15 @@ class DragSession:
         from diagrammer.items.component_item import ComponentItem
 
         if not self.changed:
+            # Nothing to record, but the wires may still need repainting:
+            # any move_to (a jitter that snapped to zero, or a drag that
+            # came back to where it began) rebuilt them while the drag was
+            # live, without the corner stubs a wire draws over a part's
+            # shortened lead. Left like that, every wire on the part shows
+            # a gap at the lead until something else re-routes it. The
+            # caller has ended the drag by now, so this puts them back.
+            if self._moved:
+                self._reroute_touched()
             self.finish()
             return False
 
