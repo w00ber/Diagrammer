@@ -501,7 +501,9 @@ selected with this tool.
 
 ### Free wire endpoints
 
-Wires terminated in empty space (free ends) have draggable anchor points at both ends. Dragging an endpoint anchor moves the wire's end. Free wires can be copied (Ctrl+C/V) and duplicated (Option/Alt+drag).
+Wires terminated in empty space (free ends) have draggable anchor points at both ends. Dragging an endpoint anchor moves the wire's end. Dragging anywhere else along a wire that touches no part moves the whole wire, bends and all. Free wires can be copied (Ctrl+C/V) and duplicated (Option/Alt+drag).
+
+A wire from a part to a free end (a stub) is not part of the part. Dragging the part leaves the free end where it is and re-routes the stub; Option/Alt+drag and Copy take the part alone. To take the stub too, select it as well (Shift+click, or drag a box around both). Drop a part so one of its ports lands on a free end and the two connect: the wire now ends on the port, and one undo takes back both the move and the connection.
 
 ### Wire end dots
 

@@ -109,6 +109,47 @@ class AddJunctionCommand(QUndoCommand):
             self._scene.removeItem(self._junction)
 
 
+class AttachFreeEndCommand(QUndoCommand):
+    """Move a wire's free end onto a part's port (undoable).
+
+    The wire is re-pointed from the free-end junction to *port* and the
+    junction, which no longer anchors anything, leaves the scene. Undo
+    puts the junction back and re-points the wire at it. This is what a
+    part dropped onto a dangling stub's end does: the stub becomes a
+    real connection, not a wire ending on an invisible point that
+    happens to coincide with the port.
+    """
+
+    def __init__(self, scene, conn, junction, port,
+                 parent: QUndoCommand | None = None) -> None:
+        super().__init__(parent)
+        self._scene = scene
+        self._conn = conn
+        self._junction = junction
+        self._jport = junction.port
+        self._port = port
+        self._jpos = QPointF(junction.pos())
+        self.setText("Connect wire end")
+
+    def _rebind(self, old, new) -> None:
+        self._scene.unregister_connection(self._conn)
+        self._conn.rebind_port(old, new)
+        self._scene.register_connection(self._conn)
+
+    def redo(self) -> None:
+        self._rebind(self._jport, self._port)
+        if self._junction.scene() is self._scene:
+            self._scene.removeItem(self._junction)
+        self._conn.update_route()
+
+    def undo(self) -> None:
+        if self._junction.scene() is None:
+            self._scene.addItem(self._junction)
+        self._junction.setPos(self._jpos)
+        self._rebind(self._port, self._jport)
+        self._conn.update_route()
+
+
 class SetCrossoverStyleCommand(QUndoCommand):
     """Set/replace/remove the crossover override for a pair of wires.
 

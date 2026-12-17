@@ -24,8 +24,15 @@ inferred from the wire graph in two sweeps:
 2. *Prune* — drop any reached junction with a wire to an unselected
    component, then any junction whose neighbour was just dropped, until
    nothing changes. A rail that runs on to something the user left out
-   stays put; one that ends on the selection comes along, free ends
-   included.
+   stays put; one that ends on the selection comes along.
+
+A *free end* — a junction that exactly one wire ends on — is never
+reached unless the user selected it or its wire. It is a place the
+user put down on purpose, not part of any circuit: dragging a part
+leaves its dangling stub's end where it is and re-routes the stub,
+and copying the part copies the part alone. That also prunes any
+junction chain leading out to a free end, so a bent stub stays put
+the same way.
 
 Wires are then classified: *internal* when both ends are on movers,
 *boundary* when exactly one is. A drag translates internal wires
@@ -104,6 +111,15 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
                 continue
             neighbours.setdefault(id(jct), (jct, []))[1].append(other)
 
+    # Free ends: one wire, not selected, not seeded by a selected wire.
+    # A cable end is the cable's own part and travels by the old rule.
+    from diagrammer.items.cable_item import is_cable_end
+    free_ends = {
+        jid for jid, (jct, others) in neighbours.items()
+        if len(others) == 1 and jid not in seed_junctions
+        and not is_cable_end(jct)
+    }
+
     # 1. Reach outward from the selection along junction chains. Only a
     # selected item that is not a junction (or a selected wire) starts
     # the reach; selected junctions relay it once it arrives.
@@ -113,7 +129,7 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
     relays: set[int] = set()
     reached: set[int] = {
         jid for jid, (_, others) in neighbours.items()
-        if any(id(o) in starters for o in others)
+        if jid not in free_ends and any(id(o) in starters for o in others)
     }
     reached |= {jid for jid in seed_junctions if jid in neighbours}
     frontier = set(reached)
@@ -130,6 +146,8 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
                      else neighbours[jid][1])
             for o in links:
                 oid = id(o)
+                if oid in free_ends:
+                    continue
                 if oid in neighbours and oid not in reached:
                     reached.add(oid)
                     nxt.add(oid)
@@ -141,7 +159,7 @@ def movable_closure(scene_items, selection, *, include_touching: bool = False) -
     # 2. Prune anything whose neighbourhood is not entirely moving.
     touching = {
         jid for jid, (_, others) in neighbours.items()
-        if any(id(o) in selected_ids for o in others)
+        if jid not in free_ends and any(id(o) in selected_ids for o in others)
     } | set(seed_junctions)
     changed = True
     while changed:
