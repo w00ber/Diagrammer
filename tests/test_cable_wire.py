@@ -378,3 +378,22 @@ def test_switching_cable_kind_in_the_panel_does_not_crash(scene):
         assert (conn.cable.kind if conn.cable else None) == kind
         _render(scene)
     panel.deleteLater()
+
+
+def test_short_port_stub_leads_meet_the_ports(scene):
+    """Joe, 2026-12-17: wired to ports with a short stub up to the run, the
+    pin stopped beside the port, with a gap and a jog. The cable now ends on
+    the run and each lead follows the route round the corner to its port."""
+    ja, jb = _junction(scene, 0, 10), _junction(scene, 500, 10)
+    conn = ConnectionItem(ja.port, jb.port)
+    conn._waypoints = [QPointF(0, 0), QPointF(500, 0)]
+    scene.addItem(conn)
+    scene.register_connection(conn)
+    conn.cable = MED
+    geo = conn._cable_body.geo
+    ends = sorted((pts[-1].x(), pts[-1].y()) for pts, _round in geo.leads)
+    assert ends == [pytest.approx((0, 10)), pytest.approx((500, 10))]
+    # The body stays on the run: it does not try to bend into the stub.
+    body = geo.outline.boundingRect()
+    assert body.bottom() < 15 and body.left() > 0 and body.right() < 500
+    _render(scene)

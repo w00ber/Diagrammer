@@ -320,7 +320,8 @@ def test_back_lead_starts_outside_the_jacket():
     """Joe, 2026-12-17: a nub of the back lead showed inside the jacket.
     It now starts square at the outline's outer edge."""
     geo = coax_geometry(_straight(100), ends=(END_BACK, END_FACE))
-    (a, b, round_start), (pa, pb, pin_round) = geo.leads
+    (back, round_start), (_pin, pin_round) = geo.leads
+    a, b = back[0], back[-1]
     assert not round_start and pin_round
     # The path starts at x=0 heading +x, so the back bulges toward -x.
     edge = PAPER_COAX.cap_rx + PAPER_COAX.outline_width / 2
