@@ -146,7 +146,8 @@ def test_math_is_rendered_with_the_same_alignment(scene, monkeypatch):
     import diagrammer.items.annotation_item as ann
     seen = []
 
-    def fake(text, size, color, font_family="serif", align="center"):
+    def fake(text, size, color, font_family="serif", align="center",
+             math_font=None):
         seen.append(align)
         return None
 

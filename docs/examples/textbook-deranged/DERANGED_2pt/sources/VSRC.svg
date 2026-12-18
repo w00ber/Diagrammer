@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Broken on purpose by gen_deranged.py: port names swapped: 'top' is at the bottom (caught by svglint: port-name-wrong-side); edit the generator, not this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="80" viewBox="0 0 40 80">
+  <title>VSRC</title>
+  <desc>Independent voltage source: a plain circle, + outside by the upper lead (textbook style, Budak).</desc>
+  <style>
+    .wire { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .ln { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: butt; stroke-linejoin: round; }
+    .rnd { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: butt; stroke-linejoin: round; }
+    .fine { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: butt; stroke-linejoin: round; }
+    .bar { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: round; }
+    .finebar { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: round; }
+    .solid { fill: #000000; stroke: none; }
+    .open { fill: #ffffff; stroke: #000000; stroke-width: 1.75px; }
+    .lbl { font-family: 'Times New Roman'; font-size: 21px; }
+  </style>
+  <g id="artwork">
+    <circle class="ln" cx="20" cy="40" r="18"/>
+  </g>
+  <g id="leads">
+    <path class="wire" d="M20,0 V22"/>
+    <path class="wire" d="M20,80 V58"/>
+  </g>
+  <g id="upright">
+    <path class="solid" data-anchor="11,13" d="M10.12,8.25 L11.88,8.25 L11.88,12.12 L15.75,12.12 L15.75,13.88 L11.88,13.88 L11.88,17.75 L10.12,17.75 L10.12,13.88 L6.25,13.88 L6.25,12.12 L10.12,12.12 Z"/>
+  </g>
+  <g id="ports">
+    <circle id="port:bottom" fill="#cc6666" cx="20" cy="0" r="3"/>
+    <circle id="port:top" fill="#cc6666" cx="20" cy="80" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" class="lbl" x="41" y="40" data-dir="right" font-family="Times New Roman" font-size="21" data-math-font="cm">$v$</text>
+    <text id="label:value" class="lbl" x="-1" y="40" data-dir="left" font-family="Times New Roman" font-size="21" data-math-font="cm"></text>
+  </g>
+</svg>

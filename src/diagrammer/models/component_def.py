@@ -69,6 +69,10 @@ LABEL_DIRECTIONS: dict[str, tuple[float, float]] = {
 LABEL_STRETCH_MODES = ("follow", "center")
 
 
+#: Values ``data-math-font`` on a label slot may take (matplotlib mathtext
+#: font sets).
+MATH_FONT_SETS = ("cm", "stix", "stixsans", "dejavusans")
+
 @dataclass
 class LabelDef:
     """An optional label slot declared in the component SVG's ``labels``
@@ -78,7 +82,7 @@ class LabelDef:
     way the text grows from it; ``default_text`` is what the label reads
     when the user first switches it on. ``font_size``/``font_family`` are
     ``None`` when the SVG does not say, in which case the app's annotation
-    defaults apply.
+    defaults apply. ``math_font`` likewise falls back to Settings > Math font.
     """
     name: str
     x: float
@@ -88,6 +92,10 @@ class LabelDef:
     stretch_mode: str = "follow"
     font_size: float | None = None
     font_family: str | None = None
+    #: mathtext font set for ``$...$`` in this slot (``data-math-font``:
+    #: ``cm``, ``stix``, ``stixsans``, ``dejavusans``); ``None`` follows
+    #: the app's Math font setting.
+    math_font: str | None = None
 
 
 @dataclass
@@ -461,10 +469,13 @@ def _parse_labels(root: ET.Element) -> list[LabelDef]:
         family = _declared(elem, "font-family", rules)
         if family:
             family = family.split(",")[0].strip().strip("'\"") or None
+        math_font = (elem.get("data-math-font") or "").strip().lower() or None
+        if math_font not in MATH_FONT_SETS:
+            math_font = None
         labels.append(LabelDef(
             name=label_name, x=x, y=y, default_text=text,
             direction=direction, stretch_mode=stretch_mode,
-            font_size=font_size, font_family=family,
+            font_size=font_size, font_family=family, math_font=math_font,
         ))
 
     return labels

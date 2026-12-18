@@ -478,6 +478,7 @@ presentations:
       size: 10
       font: null        # null = follow the app's annotation font
       port_sizes: [24, 16]   # (name, value) on a port pentagon
+      math_font: null   # cm / stix / stixsans / dejavusans for $...$; null = Settings > Math font
     wire_styles:        # optional: this presentation's overrides, by style id
       heavy:
         width: 4

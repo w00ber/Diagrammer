@@ -1,0 +1,21 @@
+# The tutorial's bad example: Textbook parts broken on purpose
+# (gen_deranged.py says how). Register this folder to see what the checks
+# and the review sheet make of it. Never draw with it.
+extends: circuits
+presentations:
+  deranged:
+    name: Deranged
+    purpose: the tutorial's bad example; never use
+    twin: false
+    libraries:
+      DERANGED_2pt:
+        display_name: Deranged (do not use)
+        grid: 20
+        lead_width: 2
+        corner_radius: null
+        linecap: butt
+        linejoin: round
+    labels:
+      size: 21
+      font: Times New Roman
+      math_font: cm

@@ -79,13 +79,36 @@ take the house default for the rest, saying which defaults you took.
 ## Emulating a picture
 
 When the person brings a picture (an old book, a vendor's datasheet, a
-colleague's figure), measure rather than guess: the ratio of body line to
-wire line, corner radii relative to the body, how big a symbol is relative
-to its port spacing, the lettering. Draw one part both ways (theirs and the
-house style) on one sheet, and ask which features of theirs they actually
-want: people often like a picture for one or two traits, not all of them.
-Never trace or copy artwork you do not have the right to; re-draw the
-style.
+colleague's figure), measure it. Judging it by eye fails even when every
+part passes the checks: the misses are proportions, and the reviewer ends
+up listing them one by one.
+
+1. **Scale from the wire.** Call the picture's wire the library's wire
+   weight (say 2) and convert pixels to units with that ratio.
+2. **Measure every size as a multiple of it**, on enlarged crops with a
+   pixel grid: symbol lengths and widths, coil pitch and how far arches and
+   loops stand off the wire, plate gaps, circle diameters, arrowhead length,
+   width and notch, where a + sits, the cap height of the lettering.
+3. **Measure line weights by darkness**, added up across the stroke. A
+   photographed line is blurred wider than its ink, so its edges overstate
+   it. Weights are ratios to the wire (a body at 0.87 of the wire is the
+   "refined, not uniform" look of many old books).
+4. **Overlay to check.** Rebuild one of the picture's figures at its own
+   spacing with the headless API, render it, and lay it over the photo at
+   the same scale, in two colours. Disagreement shows without anyone
+   having to name it.
+5. **Look where eyes skip:** lettering size against the symbols, the back of
+   an arrowhead (a barbed head's notch needs the shaft to reach into it),
+   coil end conditions, joints at high zoom, and which math font a letter
+   comes out in (STIX's italic *v* reads as ν; Computer Modern's is round:
+   `labels.math_font`).
+
+Different figures in one book are often reduced by different amounts, so
+pick one figure as the reference and say so. Then show the overlay and ask
+which traits they actually want: people often like a picture for some
+traits and not others. Never trace or copy artwork you do not have the
+right to; re-draw the style. The worked example is
+`docs/guides/emulate-a-book-with-claude.md`.
 
 ## Recording it
 

@@ -67,6 +67,10 @@ LABEL_SIZE: dict[str, float] = {lib: s.size for lib, s in _LABELS.items()}
 #: follow the app's default annotation font (Settings); manifest
 #: ``labels.font``. The user can override it per label in the Properties panel.
 LABEL_FONT: dict[str, str | None] = {lib: s.font for lib, s in _LABELS.items()}
+#: Math font set per library (data-math-font on each slot); manifest
+#: ``labels.math_font``. None follows Settings > Math font.
+LABEL_MATH_FONT: dict[str, str | None] = {
+    lib: s.math_font for lib, s in _LABELS.items()}
 
 #: (name, value) sizes on a "port" placement: the name fills the box, and
 #: the value (its impedance, a signal name) is secondary; manifest
@@ -359,6 +363,8 @@ def slots_for(path: Path) -> str | None:
     attrs = ' data-stretch="center"' if stretches else ""
     if lib and LABEL_FONT.get(lib):
         attrs += f' font-family="{escape(LABEL_FONT[lib], {chr(34): "&quot;"})}"'
+    if lib and LABEL_MATH_FONT.get(lib):
+        attrs += f' data-math-font="{LABEL_MATH_FONT[lib]}"'
     lines = ['  <g id="labels">']
     for slot, x, y, direction, text in slots:
         size = f' font-size="{_fmt(sizes[slot])}"' if slot in sizes else ""

@@ -100,6 +100,9 @@ class LabelSpec:
     font: str | None = None
     #: (name, value) sizes on a port pentagon, or ``None``.
     port_sizes: tuple[float, float] | None = None
+    #: mathtext font set for ``$...$`` in labels (``cm``, ``stix``,
+    #: ``stixsans``, ``dejavusans``), or ``None`` to follow Settings.
+    math_font: str | None = None
 
 
 #: Routing values a wire style may name (ConnectionItem's ROUTE_* constants).
@@ -440,6 +443,12 @@ def _library(name: str, raw: Any, where: str) -> LibrarySpec:
     )
 
 
+#: Allowed ``labels.math_font`` values (matplotlib mathtext font sets); the
+#: same list as ``models.component_def.MATH_FONT_SETS``, kept here because
+#: this package must not import the app.
+MATH_FONT_SETS = ("cm", "stix", "stixsans", "dejavusans")
+
+
 def _labels(raw: Any, where: str) -> LabelSpec | None:
     if raw is None:
         return None
@@ -450,10 +459,15 @@ def _labels(raw: Any, where: str) -> LabelSpec | None:
             raise ManifestError(f"{where}.port_sizes: expected [name, value]")
         ports = (_num(ports[0], f"{where}.port_sizes", positive=True),
                  _num(ports[1], f"{where}.port_sizes", positive=True))
+    math_font = _str(raw.get("math_font"), f"{where}.math_font", nullable=True)
+    if math_font is not None and math_font not in MATH_FONT_SETS:
+        raise ManifestError(f"{where}.math_font: expected one of "
+                            f"{', '.join(MATH_FONT_SETS)}, got {math_font!r}")
     return LabelSpec(
         size=_num(raw.get("size"), f"{where}.size", positive=True),
         font=_str(raw.get("font"), f"{where}.font", nullable=True),
         port_sizes=ports,
+        math_font=math_font,
     )
 
 
