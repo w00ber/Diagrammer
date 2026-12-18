@@ -1,3 +1,3 @@
 """Diagrammer — a tool for building diagrams, including flowcharts, circuits, and more."""
 
-__version__ = "0.13.0"
+__version__ = "2.0.0rc2"
