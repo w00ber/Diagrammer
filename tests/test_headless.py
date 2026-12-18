@@ -514,6 +514,7 @@ TOOL_NAMES = [
     "add_node", "connect", "add_text", "move", "stretch_component", "remove", "undo",
     "get_diagram", "render", "save_diagram", "export_diagram", "open_diagram",
     "list_wire_styles", "set_label",
+    "authoring_guide", "check_library", "review_library",
 ]
 
 

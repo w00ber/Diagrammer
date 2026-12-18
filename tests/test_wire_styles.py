@@ -39,7 +39,9 @@ def _mode(styles=None, **pres_extra) -> dict:
 def test_shipped_styles():
     ids = [k for k, _s in styles_for("circuits", PAPER, builtin_modes())]
     assert ids == ["circuits/solid", "circuits/dashed", "circuits/long_dash",
-                   "circuits/dash_dot", "circuits/dotted"]
+                   "circuits/dash_dot", "circuits/dotted", "circuits/coax_thin",
+                   "circuits/coax_med", "circuits/coax_fat",
+                   "circuits/twisted_pair"]
     solid = resolve("circuits/solid", PAPER, builtin_modes())
     # The default sets nothing: new wires draw exactly as before styles.
     assert solid.default and solid.to_data() == {"name": "Solid"}
@@ -71,7 +73,8 @@ def test_cryo_wiring_keys_read_as_circuits():
 
 def test_the_property_panel_patterns_match_the_shipped_styles():
     shipped = {s.name: s.dash for s in
-               next(m for m in builtin_modes() if m.id == "circuits").wire_styles}
+               next(m for m in builtin_modes() if m.id == "circuits").wire_styles
+               if s.cable is None}     # cable styles draw no pattern
     assert dict(DASH_PATTERNS) == shipped
     assert pattern_name([3, 2]) == "Dashed" and pattern_name([5, 5]) is None
 

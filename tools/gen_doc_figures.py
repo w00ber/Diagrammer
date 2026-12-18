@@ -229,6 +229,18 @@ def fig_guide_chat_rc(out: Path) -> None:
     _write_diagram(d, out, "guide-chat-rc", dpi=150)
 
 
+@figure("guide-review-sheet", "ui")
+def fig_guide_review_sheet(out: Path) -> None:
+    """docs/guides/new-mode-with-claude.md: a review sheet of two shipped
+    twin pairs, as review_library draws one for a user's own library. A
+    "ui" figure: an image the app draws, with no diagram behind it."""
+    from diagrammer.review_sheet import review_sheets
+    comps = REPO / "src" / "diagrammer" / "components"
+    libs = [comps / "PAPER_2pt", comps / "SLIDES_3pt"]
+    review_sheets(libs, out / "guide-review-sheet.png",
+                  parts=["PASSIVE/BIAS_TEE1", "LCR/CAP1_VAR"], scale=2.5)
+
+
 @figure("gs-labeled", "diagram")
 def fig_gs_labeled(out: Path) -> None:
     """Getting Started step 5, the finished circuit; also the bundled

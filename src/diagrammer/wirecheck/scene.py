@@ -79,7 +79,36 @@ def snapshot(scene) -> Snapshot:
             style_color=sc,
             style_name=sname,
         )
-    return Snapshot(wires, twins)
+    lib, peers = norm_libraries(profile)
+    return Snapshot(wires, twins, norm_width(profile), lib, peers)
+
+
+def norm_width(profile) -> float | None:
+    """The lead width of the document's presentation (its first library),
+    or None when it has none (Open mode, no profile)."""
+    from diagrammer.modes.profile import resolve
+    try:
+        _mode, pres = resolve(profile)
+    except Exception:       # a broken user manifest must not stop the check
+        return None
+    if pres is None or not pres.libraries:
+        return None
+    w = pres.libraries[0].lead_width
+    return float(w) if w else None
+
+
+def norm_libraries(profile) -> tuple[str | None, tuple[str, ...]]:
+    """The presentation's own library and every library of its mode's
+    presentations; ``(None, ())`` without a profile or in Open mode."""
+    from diagrammer.modes.profile import resolve
+    try:
+        mode, pres = resolve(profile)
+    except Exception:       # a broken user manifest must not stop the check
+        return None, ()
+    if mode is None or pres is None or not pres.libraries:
+        return None, ()
+    peers = tuple(lib.name for p in mode.presentations for lib in p.libraries)
+    return pres.libraries[0].name, peers
 
 
 def _style_values(conn, a: End, b: End, profile
@@ -598,7 +627,8 @@ def hidden_after_convert(categories, hidden: set[str],
 
 #: Findings Regularize Now never acts on: a port-kind warning's only fix is
 #: to keep it, which is a judgement, not a regularization.
-_NOT_REGULARIZED = {"port-kinds-differ"}
+_NOT_REGULARIZED = {"port-kinds-differ", "wire-width-norm",
+                    "part-library-norm"}
 
 
 @dataclass(frozen=True)
@@ -652,8 +682,8 @@ def regularize_plan(scene, *, include_kept: bool = False) -> RegularizePlan:
                 if wid in snap.wires and snap.wires[wid].deliberate})
     was_kept = {wid for wid, w in snap.wires.items() if w.deliberate}
     if include_kept and was_kept:
-        snap = Snapshot({wid: replace(w, deliberate=False)
-                         for wid, w in snap.wires.items()}, snap.twins)
+        snap = replace(snap, wires={wid: replace(w, deliberate=False)
+                                    for wid, w in snap.wires.items()})
     picks, unresolved = [], []
     for f in check(snap):
         if f.check_id in _NOT_REGULARIZED:

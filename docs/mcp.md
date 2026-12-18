@@ -66,6 +66,9 @@ The plain claude.ai web chat cannot reach a local server.
 | `move`, `remove`, `undo` | Fix layout; wires on a moved part follow it |
 | `get_diagram`, `render` | Inspect as JSON; see it as a PNG |
 | `save_diagram`, `export_diagram`, `open_diagram` | `.dgm`; `.pdf`/`.svg`/`.png`; reopen a `.dgm` |
+| `authoring_guide` | Where a user's own library, presentation or mode goes, and the style brief to run with them before drawing |
+| `check_library` | Re-read the libraries and modes, then check the user's manifests, their twin sets, and svglint over given library folders |
+| `review_library` | A review sheet (ports, leads, label slots, stretch, verdicts; twins side by side) and its notes, a page at a time, to walk the user through |
 
 Options that change what a tool does (the docstrings have the rest):
 

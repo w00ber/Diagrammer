@@ -535,7 +535,8 @@ class ComponentLabelItem(QGraphicsTextItem):
             svg = _render_latex_svg(text, float(self.size),
                                     display_color(self.defaultTextColor()),
                                     font_family=self.font().family(),
-                                    align=self._align)
+                                    align=self._align,
+                                    math_font=self._def.math_font)
         except Exception:
             logger.debug("Label math render failed", exc_info=True)
             svg = None

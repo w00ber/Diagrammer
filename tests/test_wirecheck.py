@@ -256,3 +256,77 @@ def test_a_regular_diagram_is_clean(d) -> None:
     from diagrammer.wirecheck.scene import snapshot
     d.load(REPO / "src/diagrammer/examples/JPA-setup.dgm")
     assert wirecheck.check(snapshot(d.scene)) == []
+
+
+# ==========================================================================
+# wire-width-norm: runs with no leads against the presentation's width
+# ==========================================================================
+
+def _norm_snap(*wires, norm=3.0):
+    return Snapshot({w.id: w for w in wires}, {}, norm)
+
+
+def test_junction_run_off_the_presentation_width_is_flagged() -> None:
+    w = Wire("w", node("j1"), node("j2"), 2.0, "#000000")
+    (f,) = wirecheck.check(_norm_snap(w))
+    assert f.check_id == "wire-width-norm"
+    assert f.data == {"expected": 3.0, "actual": 2.0}
+    assert [fx.label for fx in f.fixes] == ["Use 3 pt", "Keep as drawn"]
+    for fx in f.fixes:
+        assert wirecheck.verified(_norm_snap(w), f, fx)
+
+
+def test_norm_is_quiet_when_it_matches_or_leads_decide() -> None:
+    ok = Wire("w", node("j1"), node("j2"), 3.0, "#000000")
+    assert wirecheck.check(_norm_snap(ok)) == []
+    # A run on a part follows the part's lead, not the presentation.
+    led = Wire("x", part("R1", L2), node("j"), 2.0, "#000000")
+    assert wirecheck.check(_norm_snap(led)) == []
+    # Deliberate wires and Open (no norm) are never flagged.
+    kept = Wire("k", node("j1"), node("j2"), 2.0, "#000000", deliberate=True)
+    assert wirecheck.check(_norm_snap(kept)) == []
+    assert wirecheck.check(_norm_snap(
+        Wire("o", node("j1"), node("j2"), 2.0, "#000000"), norm=None)) == []
+
+
+def test_regularize_now_leaves_norm_findings_alone() -> None:
+    from diagrammer.wirecheck.scene import _NOT_REGULARIZED
+    assert "wire-width-norm" in _NOT_REGULARIZED
+
+
+# ==========================================================================
+# part-library-norm: a Paper part in a Slides diagram
+# ==========================================================================
+
+def _lib_part(ref, lib, lead=L2, port="p"):
+    return End("part", ref, port, lead, f"{ref}:{port}", library=lib)
+
+
+def _lib_snap(*wires, twins=None):
+    from diagrammer.wirecheck import Twin  # noqa: F401
+    return Snapshot({w.id: w for w in wires}, twins or {}, 3.0, "SLIDES_3pt",
+                    ("PAPER_2pt", "SLIDES_3pt", "CRYO_WIRING_6pt"))
+
+
+def test_part_from_another_presentation_is_flagged_with_a_swap() -> None:
+    from diagrammer.wirecheck.model import Twin
+    w = Wire("w", _lib_part("R1", "PAPER_2pt"), node("j1"), 2.0, "#000000")
+    v = Wire("v", _lib_part("R2", "PAPER_2pt"), node("j2"), 2.0, "#000000")
+    twins = {"R1": Twin("SLIDES_3pt/r", "SLIDES_3pt", {"p": L3})}
+    snap = _lib_snap(w, v, twins=twins)
+    found = [f for f in wirecheck.check(snap) if f.check_id == "part-library-norm"]
+    assert [f.data["part"] for f in found] == ["R1", "R2"]
+    r1 = found[0]
+    assert [fx.kind for fx in r1.fixes] == ["swap", "keep"]
+    assert all(wirecheck.verified(snap, r1, fx) for fx in r1.fixes)
+    # The swap brings the wire to the twin's 3 pt lead.
+    assert r1.fixes[0].changes == {"w": {"width": 3.0}}
+    # R2 has no Slides twin: it can only be kept.
+    assert [fx.kind for fx in found[1].fixes] == ["keep"]
+
+
+def test_parts_of_the_presentation_or_other_modes_are_quiet() -> None:
+    own = Wire("w", _lib_part("R1", "SLIDES_3pt", L3), node("j"), 3.0, "#000000")
+    other_mode = Wire("v", _lib_part("V1", "JOETEK_2pt"), node("k"), 2.0, "#000000")
+    assert [f for f in wirecheck.check(_lib_snap(own, other_mode))
+            if f.check_id == "part-library-norm"] == []

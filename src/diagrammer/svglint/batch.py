@@ -42,18 +42,23 @@ def iter_svgs(targets: Iterable[Path]) -> list[Path]:
     Skips dot-prefixed path parts, which is what ``ComponentLibrary.scan``
     does — so the sweep sees exactly the files the app would load, and never
     the override index or the backup folder inside a user's overlay.
+
+    Only the parts *below* a target folder count: the folder itself may sit
+    under a dot folder, as the overlay (``~/.diagrammer/components``) and
+    imported libraries (``~/.diagrammer/libraries``) do, and reading the
+    whole path skipped every file in them.
     """
     out: list[Path] = []
     for target in targets:
         if target.is_dir():
-            out.extend(sorted(target.rglob("*.svg")))
+            out.extend(p for p in sorted(target.rglob("*.svg"))
+                       if not any(part.startswith(".") for part in
+                                  p.relative_to(target).parts))
         elif target.is_file():
             out.append(target)
     seen: set[Path] = set()
     uniq: list[Path] = []
     for p in out:
-        if any(part.startswith(".") for part in p.parts):
-            continue
         if p in seen:
             continue
         seen.add(p)
