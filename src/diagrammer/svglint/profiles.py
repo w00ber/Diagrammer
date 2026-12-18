@@ -154,6 +154,53 @@ def builtin_profile_name(path: Path) -> str | None:
     return None
 
 
+def manifest_profiles() -> dict[str, LibraryProfile]:
+    """Profiles for the libraries only a *user's* mode manifest declares.
+
+    A user who adds a mode or a presentation in ``~/.diagrammer/modes/``
+    has said what their library's lead width, grid and port kinds are, so
+    their parts are checked against that rather than the generic profile.
+    A shipped library is never in here: :data:`BUILTIN_PROFILES` covers it,
+    and :func:`diagrammer.modes.checked_modes` keeps a user's manifest from
+    changing it.
+    """
+    from diagrammer import modes as _modes
+    from diagrammer.modes.port_kinds import declared_kinds, kind_lead_widths
+    modes = _modes.checked_modes()
+    stamp = _modes._AVAILABLE
+    if _MANIFEST_CACHE and _MANIFEST_CACHE[0] is stamp:
+        return _MANIFEST_CACHE[1]
+    out = {
+        name: LibraryProfile(
+            name=spec.name, display_name=spec.display_name, grid=spec.grid,
+            lead_width=spec.lead_width, corner_radius=spec.corner_radius,
+            linecap=spec.linecap, linejoin=spec.linejoin, source="manifest",
+            port_kinds=declared_kinds(name, modes),
+            kind_widths=tuple(sorted(
+                (kind_lead_widths(name, modes) or {}).items())),
+        )
+        for name, spec in _modes.library_profiles(modes).items()
+        if name not in BUILTIN_PROFILES
+    }
+    _MANIFEST_CACHE[:] = [stamp, out]
+    return out
+
+
+#: [the available-modes tuple it was built from, the profiles].
+_MANIFEST_CACHE: list = []
+
+
+def manifest_profile_name(path: Path,
+                          profiles: Mapping[str, LibraryProfile]) -> str | None:
+    """Like :func:`builtin_profile_name`, for :func:`manifest_profiles`."""
+    by_fold = {name.casefold(): name for name in profiles}
+    for part in path.parts:
+        name = by_fold.get(part.casefold())
+        if name is not None:
+            return name
+    return None
+
+
 def profile_for(path: Path, *,
                 overrides: Mapping[str, Mapping] | None = None
                 ) -> LibraryProfile:
@@ -162,7 +209,8 @@ def profile_for(path: Path, *,
     1. the nearest ancestor ``library.json``
     2. a Settings override, keyed by profile name
     3. the built-in profile for a shipped library
-    4. ``GENERIC_PROFILE``
+    4. a user's mode manifest declaring the library (:func:`manifest_profiles`)
+    5. ``GENERIC_PROFILE``
 
     The sidecar beats Settings on purpose: it travels with the folder, so a
     library shared between machines carries its own rules, while a per-machine
@@ -170,6 +218,10 @@ def profile_for(path: Path, *,
     """
     name = builtin_profile_name(path)
     base = BUILTIN_PROFILES.get(name) if name else None
+    if base is None:
+        user = manifest_profiles()
+        name = manifest_profile_name(path, user)
+        base = user.get(name) if name else None
     if base is None:
         base = GENERIC_PROFILE
         name = name or GENERIC_PROFILE.name

@@ -50,7 +50,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -252,6 +252,11 @@ class Mode:
     #: the manifest file, and whether it shipped or is the user's.
     path: Path | None = None
     origin: str = "builtin"
+    #: the parsed manifest this mode was built from, which a user's
+    #: ``extends:`` manifest merges into (:func:`extend_data`).
+    raw: Mapping | None = field(default=None, compare=False, repr=False)
+    #: user manifests that extended this mode (``extends: <id>``).
+    extended_by: tuple[Path, ...] = ()
 
     @property
     def libraries(self) -> tuple[LibrarySpec, ...]:
@@ -628,7 +633,37 @@ def mode_from_data(data: Any, origin: str = "<manifest>", *,
                                f"{origin}: port_kinds", wire_styles),
         path=path,
         origin=source,
+        raw=data,
     )
+
+
+#: The mappings an ``extends:`` manifest merges into its base by key; a
+#: key it repeats replaces the base's entry whole.
+_MERGED_SECTIONS = ("presentations", "wire_styles", "port_kinds")
+
+
+def extend_data(base: Mapping, ext: Mapping) -> dict:
+    """The manifest data of *base* with the extension *ext* applied.
+
+    A user who wants a fourth presentation of Circuits (a poster weight,
+    say) writes only that presentation, under ``extends: circuits``, rather
+    than copying the shipped manifest: a copy would stop following the
+    shipped one when it changes. ``presentations``, ``wire_styles`` and
+    ``port_kinds`` merge by key (a new key is appended, a repeated one
+    replaces the base's entry whole); any other key the extension sets
+    (``name``, ``order``) replaces the base's. ``id`` stays the base's.
+    """
+    out = dict(base)
+    for key, val in ext.items():
+        if key in ("id", "extends"):
+            continue
+        if key in _MERGED_SECTIONS:
+            merged = dict(_map(base.get(key), key))
+            merged.update(_map(val, key))
+            out[key] = merged
+        else:
+            out[key] = val
+    return out
 
 
 def load_manifest(path: Path, *, source: str = "builtin") -> Mode:
@@ -666,30 +701,159 @@ def builtin_modes() -> tuple[Mode, ...]:
     return _ordered(modes.values())
 
 
+def _read_user_manifest(path: Path) -> Mapping:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ManifestError(f"{path}: cannot read ({exc})") from exc
+    return _map(_load_yaml(text, str(path)), str(path))
+
+
+def apply_extension(base: Mode, data: Mapping, path: Path) -> Mode:
+    """*base* with the ``extends:`` manifest *data* (read from *path*)
+    merged in, or raise :class:`ManifestError`."""
+    if base.raw is None:
+        raise ManifestError(f"{path}: cannot extend {base.id!r} (no "
+                            "manifest data)")
+    merged = extend_data(base.raw, data)
+    mode = mode_from_data(merged, str(path), path=base.path,
+                          source=base.origin)
+    return replace(mode, extended_by=base.extended_by + (path,))
+
+
+def _settings_library_dirs() -> list[Path]:
+    """The enabled Additional Library Folders, from the app's settings file.
+
+    A library folder may carry its mode files at its top level, beside the
+    library folders they declare, so one synced folder holds a whole mode
+    (:func:`manifest_dirs`). The app's live settings when its settings
+    module is loaded (the app, the MCP server), else the settings file read
+    as JSON, so this module needs no Qt.
+    """
+    import json
+    import sys
+    sd = sys.modules.get("diagrammer.panels.settings_dialog")
+    live = getattr(sd, "app_settings", None)
+    if live is not None:
+        entries = list(getattr(live, "custom_library_paths", None) or [])
+    else:
+        settings = Path.home() / ".diagrammer" / "settings.json"
+        try:
+            data = json.loads(settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        entries = (data.get("custom_library_paths") or []
+                   if isinstance(data, dict) else [])
+    out: list[Path] = []
+    for entry in entries:
+        if isinstance(entry, dict) and entry.get("enabled", True):
+            path = entry.get("path")
+            if isinstance(path, str) and path:
+                folder = Path(path).expanduser()
+                if folder.is_dir() and folder not in out:
+                    out.append(folder)
+    return out
+
+
+#: Replaceable, as ``user_modes_dir`` is: the test suite points it away
+#: from the developer's own folders.
+library_folder_dirs = _settings_library_dirs
+
+
+def manifest_dirs() -> list[Path]:
+    """Where mode files are read from, first wins on a clash of ``id``:
+    ``~/.diagrammer/modes/``, then the top level of each enabled Additional
+    Library Folder (:func:`library_folder_dirs`)."""
+    out = [user_modes_dir()]
+    out += [d for d in library_folder_dirs() if d not in out]
+    return out
+
+
+def load_modes_report(user_dir: Path | None = None, *,
+                      extra_dirs: Iterable[Path] | None = None
+                      ) -> tuple[tuple[Mode, ...], list[str]]:
+    """:func:`load_modes` and the problems it skipped, one line each.
+
+    Mode files are read from *user_dir*, then *extra_dirs*. With no
+    *user_dir*, from every place the app reads them (:func:`manifest_dirs`:
+    ``~/.diagrammer/modes/``, then the top level of each enabled Additional
+    Library Folder), then *extra_dirs*. A mode whose ``id`` an earlier file
+    already took is skipped and reported.
+
+    ``python -m diagrammer.modes check`` and the MCP server's
+    ``check_library`` show these; the app only logs them.
+    """
+    folders = manifest_dirs() if user_dir is None else [user_dir]
+    folders += [d for d in (extra_dirs or ()) if d not in folders]
+    problems: list[str] = []
+    modes: dict[str, Mode] = {}
+    extensions: list[tuple[Path, Mapping]] = []
+    first = folders[0] if folders else None
+    for folder in folders:
+        for path in _manifest_files(folder):
+            _read_one(path, folder is first, modes, extensions, problems)
+    for mode in builtin_modes():
+        modes.setdefault(mode.id, mode)
+    return _apply_extensions(modes, extensions, problems)
+
+
+def _read_one(path: Path, in_modes_dir: bool, modes: dict[str, Mode],
+              extensions: list, problems: list[str]) -> None:
+    """Read one mode file into *modes* or *extensions*. In a library
+    folder, a YAML file with neither ``id`` nor ``extends`` is not a mode
+    file and is passed over without a word."""
+    try:
+        data = _read_user_manifest(path)
+        if not in_modes_dir and data.get("id") is None \
+                and data.get("extends") is None:
+            return
+        if data.get("extends") is not None:
+            extensions.append((path, data))
+            return
+        mode = mode_from_data(data, str(path), path=path, source="user")
+    except ManifestError as exc:
+        if in_modes_dir or "not valid YAML" not in str(exc):
+            problems.append(str(exc))
+        return
+    if mode.id in modes:
+        problems.append(f"{path}: id {mode.id!r} is already used by "
+                        f"{modes[mode.id].path}; ignored")
+        return
+    modes[mode.id] = mode
+
+
+def _apply_extensions(modes: dict[str, Mode], extensions: list,
+                      problems: list[str]
+                      ) -> tuple[tuple[Mode, ...], list[str]]:
+    # Extensions last, so one can extend a shipped mode or a user's own,
+    # in folder then file-name order, so two extending one mode both apply.
+    for path, data in extensions:
+        target = data.get("extends")
+        base = modes.get(str(target))
+        if base is None:
+            problems.append(f"{path}: extends {target!r}, but no mode has "
+                            "that id; ignored")
+            continue
+        try:
+            modes[base.id] = apply_extension(base, data, path)
+        except ManifestError as exc:
+            problems.append(str(exc))
+    return _ordered(modes.values()), problems
+
+
 def load_modes(user_dir: Path | None = None) -> tuple[Mode, ...]:
     """The user's modes over the shipped ones, in ``order``.
 
-    A user manifest with a shipped manifest's ``id`` replaces it whole. A
-    broken user manifest is logged and skipped, never fatal: a typo should
-    cost that one mode, not start-up. *user_dir* defaults to
-    :func:`user_modes_dir`.
+    A user manifest with a shipped manifest's ``id`` replaces it whole; one
+    with ``extends: <id>`` adds presentations, wire styles or port kinds to
+    that mode instead (:func:`extend_data`). A broken user manifest is
+    logged and skipped, never fatal: a typo should cost that one mode, not
+    start-up. *user_dir* defaults to :func:`user_modes_dir`.
     """
-    folder = user_modes_dir() if user_dir is None else user_dir
-    modes: dict[str, Mode] = {}
-    for path in _manifest_files(folder):
-        try:
-            mode = load_manifest(path, source="user")
-        except ManifestError as exc:
-            logger.warning("Ignoring mode manifest: %s", exc)
-            continue
-        if mode.id in modes:
-            logger.warning("Ignoring mode manifest %s: id %r is already "
-                           "used by %s", path, mode.id, modes[mode.id].path)
-            continue
-        modes[mode.id] = mode
-    for mode in builtin_modes():
-        modes.setdefault(mode.id, mode)
-    return _ordered(modes.values())
+    modes, problems = load_modes_report(user_dir)
+    for problem in problems:
+        logger.warning("Ignoring mode manifest: %s", problem)
+    return modes
 
 
 _AVAILABLE: tuple[Mode, ...] | None = None
@@ -716,6 +880,61 @@ def reload_modes() -> tuple[Mode, ...]:
     global _AVAILABLE
     _AVAILABLE = None
     return available_modes()
+
+
+def checked_modes(modes: Iterable[Mode] | None = None) -> tuple[Mode, ...]:
+    """The modes that validation and twin pairing follow.
+
+    Every available mode (:func:`available_modes`, the user's included),
+    with one rule: a library a *shipped* manifest declares keeps the
+    shipped conventions, whatever a user's manifest says about it. So a
+    user's own library (a new mode, or a new presentation of a shipped
+    one) is checked against the lead width, grid and twins its manifest
+    gives, and the shipped libraries are checked exactly as they are on
+    every other machine.
+    """
+    shipped = {lib.name.casefold(): lib
+               for m in builtin_modes() for lib in m.libraries}
+    out = []
+    for mode in available_modes() if modes is None else modes:
+        if mode.origin == "builtin" and not mode.extended_by:
+            out.append(mode)
+            continue
+        pres = tuple(replace(p, libraries=tuple(
+            shipped.get(lib.name.casefold(), lib) for lib in p.libraries))
+            for p in mode.presentations)
+        out.append(replace(mode, presentations=pres))
+    return tuple(out)
+
+
+class LiveTwinLibraries(Mapping):
+    """:func:`twin_libraries` of :func:`checked_modes`, read when used.
+
+    ``svglint.twins.TWIN_LIBRARIES`` and ``wirecheck.scene.WEIGHT_LIBRARIES``
+    are this, so a user's twin set (their own mode, or a new presentation of
+    a shipped one) is converted and weight-checked like a shipped one, and
+    Library ▸ Refresh Libraries picks up a manifest edit.
+    """
+
+    _cache: tuple[object, dict[str, float]] | None = None
+
+    def _data(self) -> dict[str, float]:
+        if self._cache is None or self._cache[0] is not _AVAILABLE:
+            data = twin_libraries(checked_modes())
+            self._cache = (_AVAILABLE, data)  # set by checked_modes()
+        return self._cache[1]
+
+    def __getitem__(self, key: str) -> float:
+        return self._data()[key]
+
+    def __iter__(self):
+        return iter(self._data())
+
+    def __len__(self) -> int:
+        return len(self._data())
+
+    def __repr__(self) -> str:
+        return f"LiveTwinLibraries({self._data()!r})"
 
 
 # ---------------------------------------------------------------------------
@@ -774,9 +993,10 @@ def twin_partners(name: str, modes: Iterable[Mode] | None = None
 
     Twins are matched only inside one set: a PAPER_2pt part has its twin in
     SLIDES_3pt, never in JOETEK_3pt, though all of them are in
-    :func:`twin_libraries`."""
+    :func:`twin_libraries`. Without *modes*, the user's manifests count
+    too (:func:`checked_modes`)."""
     folded = name.casefold()
-    for group in twin_sets(modes):
+    for group in twin_sets(checked_modes() if modes is None else modes):
         if any(lib.casefold() == folded for lib in group):
             return {lib: w for lib, w in group.items() if w is not None}
     return {}
@@ -806,7 +1026,10 @@ def mode_of_library(name: str, modes: Iterable[Mode] | None = None
 
 
 __all__ = [
-    "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "ManifestError", "Mode",
+    "BUILTIN_DIR", "LabelSpec", "LibrarySpec", "LiveTwinLibraries",
+    "ManifestError", "Mode", "apply_extension", "checked_modes",
+    "extend_data", "library_folder_dirs", "load_modes_report",
+    "manifest_dirs",
     "PortKind", "Presentation", "WIRE_CABLES", "WIRE_HEADS", "WIRE_ROUTINGS", "WIRE_STYLE_FIELDS", "WireStyle", "available_modes", "builtin_modes", "label_defaults",
     "library_profiles", "load_manifest", "load_modes", "mode_from_data",
     "mode_of_library", "parse_simple_yaml", "reload_modes", "twin_libraries",

@@ -29,6 +29,30 @@ Read it before writing SVG. Do not infer conventions by reading existing
 component files — the libraries are not self-consistent, and you will copy
 whichever accident you happened to open.
 
+## Contract versus house style
+
+Two kinds of rule live in the spec and in this skill, and it matters which is
+which:
+
+- **The contract** is what the app needs, and breaking it makes a part
+  misbehave however it looks: the named layers, ports on the viewBox edge,
+  leads ending on their port, lead width equal to the wire width, twins
+  sharing ports. Never negotiable.
+- **The house style** is taste: butt ends, black outlines with no fill,
+  outlines lighter than pipes in the plan-style libraries, a 20 pt port
+  pitch, `rx="4"` corners, outlined upright lettering, 10 / 14 pt labels, the
+  Paper/Slides 2:3 weight ratio, each library's symbol vocabulary. It is the
+  repository owner's, and right for the **shipped** libraries, where a new
+  part must match its neighbours.
+
+For a part going into a shipped library, follow the house style. For a
+user's **own** library, the house style is only a default: run the style
+brief in `src/diagrammer/docs/style-brief.md` first (one question at a time,
+each explained, each with a rendered ladder), record the answers in their
+`STYLE.md`, and draw to that. Assume they have preferences they have not
+put into words; do not decide for them silently. Making a whole new mode or
+presentation is the `diagrammer-mode` skill.
+
 ## The one rule the spec cannot enforce
 
 Line weight is a property of the **library**, not the part. The same component
@@ -80,15 +104,15 @@ PAPER_2pt and SLIDES_3pt" in the spec.
 `tools/gen_labels.py`. Its house rules (pipe heavier than outline, lead-less
 vessels with ports on the wall, `vac` / `gas` port kinds, Joe's pump and
 valve shapes) are in the spec's "The vacuum library (JOETEK)" section;
-follow them for a new vacuum part, and show Joe a preview first: they are
-his own symbols.
+follow them for a new vacuum part, and show a preview first: they are
+Joe's own symbols (the repository owner's), so a change to them is his call.
 
 **Plumbing (PLUMBING) is generated** the same way, by
 `tools/gen_plumbing.py`. Its house rules (plan-view fixtures, supplies at the
 top with hot left of cold, drain at the bottom, inline parts left to right,
 `cold` / `hot` / `drain` / `vent` / `gas` port kinds) are in the spec's "The
-plumbing library (PLUMBING)" section. Show Joe a preview of a new symbol
-before committing it.
+plumbing library (PLUMBING)" section. Show the user a preview of a new
+symbol before committing it.
 
 **House electrical (ELECTRICAL) is generated** by `tools/gen_electrical.py`.
 Its house rules (a circuit map, not a floor plan; `line` port left and
@@ -96,8 +120,8 @@ Its house rules (a circuit map, not a floor plan; `line` port left and
 switches and appliance boxes; `line` / `line240` / `switched` /
 `low_voltage` / `data` / `coax` / `ground` port kinds) are in the spec's
 "The house electrical library (ELECTRICAL)" section. Its label defaults
-live in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show Joe a preview of a
-new symbol before committing it.
+live in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show the user a preview of
+a new symbol before committing it.
 
 **HVAC (HVAC) is generated** by `tools/gen_hvac.py`. It is the one library
 whose parts carry more than one lead weight: duct leads (`.duct`) at the
@@ -108,8 +132,8 @@ part's leads at one of those weights. House rules (single-line schematic,
 equipment upflow with supply at the top, plan-view terminals fed from the
 top, supply = square with X, return = square with one diagonal, duct size
 in a label) are in the spec's "The HVAC library (HVAC)" section; label
-defaults in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show Joe a preview of
-a new symbol before committing it.
+defaults in `LIBRARY_TABLE` in `tools/gen_labels.py`. Show the user a
+preview of a new symbol before committing it.
 
 Body weight is *not* standardised (bodies range 1.6–3.2 px, and `SP6T` uses
 2.7 px while `SPDT` uses 2 px). Open the specific neighbour the new part will
@@ -216,6 +240,27 @@ than scattered alternatives. Varying one parameter across four or five rungs
 lets someone point at a rung; four unrelated designs only produce more
 discussion. If a request is ambiguous ("smaller corner radii"), build the ladder
 so it spans both readings instead of guessing which was meant.
+
+### 3b. Walk the user through the finished parts
+
+Before calling a part done, make a **review sheet** and go through it with
+the user; the validator cannot tell whether a port has the name they would
+wire by:
+
+```bash
+python -m diagrammer.review_sheet LIB_2pt LIB_3pt -o review.png --notes
+```
+
+(MCP: `review_library`.) It draws twins side by side on a 5 pt grid with the
+leads in magenta, each port ringed with an arrow the way a wire leaves it
+(red off the grid), label slots with their defaults, stretch lines, and the
+validator's verdict. For each part ask, in order: the **name** (what they
+would search for, and the folder), the **ports** (names, positions,
+directions, spacing against the neighbours), the **leads** (which strokes
+are leads; where the weight changes), the **labels** (slots, default text,
+growth), **kinds and twins**, and whether it matches their **style**.
+Change the generator, re-run, show only what changed. The `diagrammer-mode`
+skill has the full walkthrough.
 
 ### 4. Validate against the app, not your eyes
 

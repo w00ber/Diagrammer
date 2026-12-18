@@ -137,7 +137,8 @@ drawn but flagged.
 
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
-can add your own in `~/.diagrammer/modes/`.
+can add your own at the top of one of your library folders (or in
+`~/.diagrammer/modes/`).
 
 ### Navigation
 
@@ -1038,6 +1039,39 @@ that changed on disk, e.g. in an external editor. Saving a shipped component
 usually makes your own copy instead of changing the shipped file; the shipped
 file's rows then read *replaced by your copy*, and opening one opens the copy.
 
+### Importing a Library
+
+**Library ▸ Import Library…** (also in the File menu) installs a library
+bundle in one step: a `.zip` of component folders, and, for a new drawing
+mode or presentation, its mode file (`.yaml`). It is what Claude hands back
+when it makes a library for you (see *Building Diagrams with Claude*), and
+how you install one someone shares.
+
+Before anything is written it lists what the bundle holds: its libraries
+with their part counts, the modes it adds or extends, and anything it would
+replace. On OK it copies the bundle to your own folder, adds it under
+**Settings ▸ Libraries ▸ Additional Library Folders** (the mode file stays
+inside it), reloads the libraries and checks the parts against the
+conventions the mode file declares. A new mode then appears in the library
+panel's mode menu and in **File ▸ New in Mode**. Importing the same bundle
+again replaces the earlier copy; an older mode file of yours that it would
+clash with is kept as a backup beside it. Nothing in a bundle is run.
+
+**Library ▸ Use Library Folder…** does the same for a folder. If the
+folder's mode files sit at its top level, beside the library folders, you
+can choose **Use Where It Is**: nothing is copied, and the app reads the
+folder in place, so your later edits show up on **Library ▸ Refresh
+Libraries**.
+
+#### Moving between computers
+
+Keep your library as one folder (library folders, mode file at the top,
+`STYLE.md`) somewhere that syncs or is backed up, and on each computer use
+**Library ▸ Use Library Folder…** ▸ **Use Where It Is** once. Installing a
+new version of Diagrammer leaves it alone. Diagrams never depend on it: a
+`.dgm` carries a copy of every part it uses. Without a synced folder, keep
+the zip and import it again on the new computer.
+
 #### Library conventions
 
 Each library has its own house style — lead weight above all, since the wire you
@@ -1070,6 +1104,10 @@ terminal or a Claude product rather than this app:
 - [Make components with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/components-with-claude.md):
   new parts in a folder of your own, which this app then loads from
   **Settings ▸ Libraries ▸ Additional Library Folders**.
+- [Make your own library, presentation or mode with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/new-mode-with-claude.md):
+  a whole set of parts in a style you choose, or a new drawing mode, which
+  you then install here with **Library ▸ Import Library…**. Needs no
+  installation beyond this app.
 - [From a sketch to a .dgm](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/sketch-to-dgm.md):
   a photo of a hand-drawn schematic, turned into a diagram.
 - [Schematics in a Claude chat](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/schematics-in-chat.md):

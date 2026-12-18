@@ -174,7 +174,8 @@ class LibraryProfile:
     #: lead is checked, each against its own port, so a library may draw
     #: two weights (HVAC: ducts heavier than pipes).
     kind_widths: tuple[tuple[str, float], ...] = ()
-    source: Literal["library.json", "settings", "builtin", "default"] = "default"
+    source: Literal["library.json", "settings", "builtin", "manifest",
+                    "default"] = "default"
 
     @property
     def label(self) -> str:
