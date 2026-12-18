@@ -137,7 +137,8 @@ drawn but flagged.
 
 Folders you hide under **Settings → Library** stay hidden whatever the mode.
 Modes are described by small manifest files (`src/diagrammer/modes/`); you
-can add your own in `~/.diagrammer/modes/`.
+can add your own at the top of one of your library folders (or in
+`~/.diagrammer/modes/`).
 
 ### Navigation
 
@@ -501,7 +502,9 @@ selected with this tool.
 
 ### Free wire endpoints
 
-Wires terminated in empty space (free ends) have draggable anchor points at both ends. Dragging an endpoint anchor moves the wire's end. Free wires can be copied (Ctrl+C/V) and duplicated (Option/Alt+drag).
+Wires terminated in empty space (free ends) have draggable anchor points at both ends. Dragging an endpoint anchor moves the wire's end. Dragging anywhere else along a wire that touches no part moves the whole wire, bends and all. Free wires can be copied (Ctrl+C/V) and duplicated (Option/Alt+drag).
+
+A wire from a part to a free end (a stub) is not part of the part. Dragging the part leaves the free end where it is and re-routes the stub; Option/Alt+drag and Copy take the part alone. To take the stub too, select it as well (Shift+click, or drag a box around both). Drop a part so one of its ports lands on a free end and the two connect: the wire now ends on the port, and one undo takes back both the move and the connection.
 
 ### Wire end dots
 
@@ -562,6 +565,20 @@ Placing, dragging, flipping, and deleting all work without first selecting the w
 **Direction is sticky.** When you flip an arrow (double-click or **Flip Direction**) or set Forward/Backward in its **Properties…** dialog, arrows you place afterward — on any wire — inherit that same direction, until you flip again or restart the app.
 
 New arrows use the default style from **Settings → Line Styles** (filled or hollow, size, outline width); arrows without per-arrow overrides update live when the default changes.
+
+### Cables (coax and twisted pair)
+
+A cable is a wire style: draw it with the **Wiring** tool like any wire, and it is drawn as a coax or a twisted pair. Circuits offers **Coax thin**, **Coax med**, **Coax fat** and **Twisted pair**, sized and weighted like the COAX1_THIN / MED / FAT parts of the document's presentation (Paper, Slides or Lab). Draw the wire, then pick one in Properties ▸ **Wire Style** or right-click ▸ **Wire Style**.
+
+- **Anchors, segment drags, curved routing and Direct Select** work as on any wire. Each end points along the wire's last segment, so add an anchor to aim an end.
+- **Properties ▸ Cable** sets the kind (None, Coax, Twisted pair), the **Size** (a coax's diameter, a twisted pair's swing) a coax's **Outline** weight, its **Fill** and its **Outline color** (unset, the outline takes the wire's colour; **Default Colors** goes back). The wire's **Width** and **Color** are the centre pin's, or the strands'. **Save Style…** keeps a look you made as a style of your own, with its corner radius.
+- **Ends**: each coax end is **Face** (the dielectric, with the centre pin), **Back** or **Cut** (the wavy broken-off end). <kbd data-key="edit.flip_h">F</kbd> with only cables selected swaps the two ends; with anything else selected, F mirrors as usual. Right-click also has **Swap Cable Ends** and each end's style.
+- A twisted pair's two strands meet at each end's port.
+- **Breaks** ("..." gaps, as on the _EXT coax parts) place, drag and delete like direction arrows: **Ctrl+Alt+click** on the cable, or right-click ▸ **Add Break Here**; drag a break to slide it; **Ctrl+Shift+click** or right-click ▸ **Delete Break** removes it.
+- A cable is never joined, extended or teed into, and never hops over another wire.
+- Changing the presentation (Paper, Slides, Lab) restyles every cable and styled wire that still looks as its style says, so a Slides coax gets the Slides outline and pin weight. A wire you changed by hand keeps its look.
+
+Not yet: cables in Create Component from Selection or the Claude (MCP) tools, and ribbon or multi-line cables.
 
 ### Routing options (Routing menu)
 
@@ -666,6 +683,14 @@ grouped by kind:
   marks the wires as set on purpose.
 - **Joined wires differ** — wires meeting at junctions, with no part lead to
   say which is right. One option per width or color present.
+- **Wire width differs from the presentation's** — a run with no part lead
+  to follow (junction to junction) whose width isn't the one the diagram's
+  presentation draws: a 2 pt run in a Slides diagram. It is only a flag:
+  **Use 3 pt** sets it, **Keep as drawn** (or **Reject**) keeps your width.
+- **Part from another presentation's library** — a wired part from Paper in
+  a Slides diagram (or any presentation's part in another's). Also only a
+  flag, since it may be on purpose: **Swap** to its twin when there is one,
+  or **Keep as drawn**.
 
 Selecting a finding selects its wires and frames them on the canvas.
 **Accept** applies the chosen fix as one undo step; **Accept all like this**
@@ -698,7 +723,8 @@ What it leaves alone:
 - findings with no recommended fix, such as leads that disagree when the
   diagram has no clear library, or junction runs with no lead to follow:
   those are decisions, so the dialog counts them and Check Wiring lists them;
-- port kinds that don't mate.
+- port kinds that don't mate, runs whose width differs from the
+  presentation's, and parts from another presentation's library.
 
 Where the diagram's library settles it, the recommended fix can be a swap to
 a part's twin or a lead override rather than a wire change, exactly as Check
@@ -1013,6 +1039,39 @@ that changed on disk, e.g. in an external editor. Saving a shipped component
 usually makes your own copy instead of changing the shipped file; the shipped
 file's rows then read *replaced by your copy*, and opening one opens the copy.
 
+### Importing a Library
+
+**Library ▸ Import Library…** (also in the File menu) installs a library
+bundle in one step: a `.zip` of component folders, and, for a new drawing
+mode or presentation, its mode file (`.yaml`). It is what Claude hands back
+when it makes a library for you (see *Building Diagrams with Claude*), and
+how you install one someone shares.
+
+Before anything is written it lists what the bundle holds: its libraries
+with their part counts, the modes it adds or extends, and anything it would
+replace. On OK it copies the bundle to your own folder, adds it under
+**Settings ▸ Libraries ▸ Additional Library Folders** (the mode file stays
+inside it), reloads the libraries and checks the parts against the
+conventions the mode file declares. A new mode then appears in the library
+panel's mode menu and in **File ▸ New in Mode**. Importing the same bundle
+again replaces the earlier copy; an older mode file of yours that it would
+clash with is kept as a backup beside it. Nothing in a bundle is run.
+
+**Library ▸ Use Library Folder…** does the same for a folder. If the
+folder's mode files sit at its top level, beside the library folders, you
+can choose **Use Where It Is**: nothing is copied, and the app reads the
+folder in place, so your later edits show up on **Library ▸ Refresh
+Libraries**.
+
+#### Moving between computers
+
+Keep your library as one folder (library folders, mode file at the top,
+`STYLE.md`) somewhere that syncs or is backed up, and on each computer use
+**Library ▸ Use Library Folder…** ▸ **Use Where It Is** once. Installing a
+new version of Diagrammer leaves it alone. Diagrams never depend on it: a
+`.dgm` carries a copy of every part it uses. Without a synced folder, keep
+the zip and import it again on the new computer.
+
 #### Library conventions
 
 Each library has its own house style — lead weight above all, since the wire you
@@ -1045,6 +1104,10 @@ terminal or a Claude product rather than this app:
 - [Make components with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/components-with-claude.md):
   new parts in a folder of your own, which this app then loads from
   **Settings ▸ Libraries ▸ Additional Library Folders**.
+- [Make your own library, presentation or mode with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/new-mode-with-claude.md):
+  a whole set of parts in a style you choose, or a new drawing mode, which
+  you then install here with **Library ▸ Import Library…**. Needs no
+  installation beyond this app.
 - [From a sketch to a .dgm](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/sketch-to-dgm.md):
   a photo of a hand-drawn schematic, turned into a diagram.
 - [Schematics in a Claude chat](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/schematics-in-chat.md):

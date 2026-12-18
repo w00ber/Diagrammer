@@ -1370,6 +1370,23 @@ class DiagramView(QGraphicsView):
                         event.accept()
                         return
 
+            # -- Press on a free wire's body → move the whole wire --
+            # A wire (or cable) with nothing attached has no part to grab,
+            # so its body is the handle: the drag carries both ends and
+            # every bend. Handles, arrows and arms keep their own
+            # gestures; Direct Select (A) still slides one segment.
+            elif (isinstance(item, ConnectionItem) and not event.modifiers()
+                  and self._free_wire_body_hit(item, scene_pos)):
+                if not item.isSelected():
+                    self._diagram_scene.clearSelection()
+                    self._clear_waypoint_selection()
+                    item.setSelected(True)
+                ends = item.endpoint_junctions()
+                self._begin_item_drag(ends[0], [item], scene_pos,
+                                      drive_selected_waypoints=False)
+                event.accept()
+                return
+
             # -- Click on a movable item → set up group-aware drag --
             # Covers ComponentItem, JunctionItem, AnnotationItem, and
             # ShapeItem/LineItem so that grouped shapes and annotations
@@ -2116,6 +2133,30 @@ class DiagramView(QGraphicsView):
         else:
             item.setSelected(False)
 
+    def _free_wire_body_hit(self, conn, scene_pos: QPointF) -> bool:
+        """True if a press at *scene_pos* on *conn* should move the whole
+        wire: the wire touches no part (the movable closure of the wire
+        alone carries both its ends) and the press is on its body, not
+        on a waypoint handle, a direction arrow, a curve arm or a part's
+        stretch handle."""
+        from diagrammer.canvas.closure import movable_closure
+        if getattr(conn, "_group_id", None) or conn.closed:
+            return False
+        ends = conn.endpoint_junctions()
+        if len(ends) != 2:
+            return False
+        if conn._stretch_handle_under(scene_pos) is not None:
+            return False
+        if conn.isSelected() and conn._find_waypoint_at(scene_pos) is not None:
+            return False
+        if conn._arrows and conn._find_arrow_at(scene_pos) is not None:
+            return False
+        if conn.is_curve and conn._find_arm_at(scene_pos) is not None:
+            return False
+        closure = movable_closure(self._diagram_scene.items(), [conn])
+        moving = {id(j) for j in closure.junctions}
+        return all(id(e) in moving for e in ends)
+
     def _begin_item_drag(self, anchor, selected: list, scene_pos: QPointF,
                          *, group_wires=(), drive_selected_waypoints=True) -> None:
         """Start a DragSession for *selected* plus whatever the closure pulls along.
@@ -2362,28 +2403,32 @@ class DiagramView(QGraphicsView):
                         cmd = CreateConnectionCommand(self._diagram_scene, src_port, tgt_port)
                         self._diagram_scene.undo_stack.push(cmd)
                         conn = cmd.connection
-                        if conn:
-                            conn.line_width = si.line_width
-                            conn.line_color = si.line_color
-                            conn.style_deliberate = si.style_deliberate
-                            conn.dash = si.dash
-                            conn.wire_style = si.wire_style
-                            conn.corner_radius = si.corner_radius
-                            conn.routing_mode = si.routing_mode
-                            conn.closed = si.closed
-                            conn.arrows = si.arrows
-                            if si.vertices:
-                                conn.vertices = [QPointF(w) for w in si.vertices]
-                            # Preserve group membership on connection
-                            old_stack = getattr(si, '_group_ids', []) or []
-                            if old_stack:
-                                new_stack = []
-                                for gid in old_stack:
-                                    if gid not in old_gid_to_new:
-                                        old_gid_to_new[gid] = _uuid.uuid4().hex[:12]
-                                    new_stack.append(old_gid_to_new[gid])
-                                set_group_ids(conn, new_stack)
-                            cloned_conns.append(conn)
+                    else:
+                        conn = None
+                    if conn:
+                        conn.line_width = si.line_width
+                        conn.line_color = si.line_color
+                        conn.style_deliberate = si.style_deliberate
+                        conn.dash = si.dash
+                        conn.wire_style = si.wire_style
+                        conn.corner_radius = si.corner_radius
+                        conn.routing_mode = si.routing_mode
+                        conn.closed = si.closed
+                        conn.cable_ends = si.cable_ends
+                        conn.cable = si.cable
+                        conn.arrows = si.arrows
+                        if si.vertices:
+                            conn.vertices = [QPointF(w) for w in si.vertices]
+                        # Preserve group membership on connection
+                        old_stack = getattr(si, '_group_ids', []) or []
+                        if old_stack:
+                            new_stack = []
+                            for gid in old_stack:
+                                if gid not in old_gid_to_new:
+                                    old_gid_to_new[gid] = _uuid.uuid4().hex[:12]
+                                new_stack.append(old_gid_to_new[gid])
+                            set_group_ids(conn, new_stack)
+                        cloned_conns.append(conn)
         finally:
             if not leave_macro_open:
                 self._diagram_scene.undo_stack.endMacro()
@@ -2687,6 +2732,48 @@ class DiagramView(QGraphicsView):
 
     # -- Context menu --
 
+    def _add_cable_menu(self, menu, cable, scene_pos: QPointF,
+                        add_break: bool) -> None:
+        """Right-click entries for a routable cable: swap its ends, set
+        each coax end's style, add a break here."""
+        from PySide6.QtGui import QActionGroup
+
+        from diagrammer.items import cable_render as cr
+        from diagrammer.items.cable_wire import COAX, swap_cable_ends
+        if cable.cable.kind == COAX:
+            swap_act = menu.addAction("Swap Cable Ends")
+            swap_act.setEnabled(cable.cable_ends[0] != cable.cable_ends[1])
+            swap_act.triggered.connect(
+                lambda _c=False, cn=cable: swap_cable_ends(self._diagram_scene, [cn]))
+            for idx, title in ((0, "Start End"), (1, "Finish End")):
+                sub = menu.addMenu(title)
+                grp = QActionGroup(sub)
+                for label, style in (("Face (Dielectric)", cr.END_FACE),
+                                     ("Back", cr.END_BACK),
+                                     ("Cut", cr.END_CUT)):
+                    act = sub.addAction(label)
+                    act.setCheckable(True)
+                    act.setChecked(cable.cable_ends[idx] == style)
+                    grp.addAction(act)
+                    act.triggered.connect(
+                        lambda _c=False, cn=cable, i=idx, st=style:
+                        self._set_cable_end(cn, i, st))
+        if add_break:
+            here = QPointF(scene_pos)
+            brk_act = menu.addAction("Add Break Here")
+            brk_act.triggered.connect(
+                lambda _c=False, cn=cable, p=here: cn.add_arrow_at(p))
+
+    def _set_cable_end(self, cable, index: int, style: str) -> None:
+        from diagrammer.commands.style_command import ChangeStyleCommand
+        old = cable.cable_ends
+        new = list(old)
+        new[index] = style
+        new = tuple(new)
+        if new != old:
+            self._diagram_scene.undo_stack.push(
+                ChangeStyleCommand(cable, "cable_ends", old, new))
+
     def _add_swap_action(self, menu, item) -> None:
         """Convert to Library for one part (#47 stage 4): *Swap to
         <library> Twin*, or a disabled entry saying why not."""
@@ -2793,7 +2880,14 @@ class DiagramView(QGraphicsView):
         # Wire direction arrow near the click → arrow submenu
         arrow_hit = self._diagram_scene.find_wire_arrow_at(
             scene_pos, self.pick_tolerance(12.0))
-        if arrow_hit is not None:
+        if arrow_hit is not None and getattr(arrow_hit[0], "is_cable", False):
+            # On a cable the "arrows" are its "..." breaks.
+            if menu.actions():
+                menu.addSeparator()
+            del_break_act = menu.addAction("Delete Break")
+            del_break_act.triggered.connect(
+                lambda _c=False, cn=arrow_hit[0], i=arrow_hit[1]: cn._delete_arrow(i))
+        elif arrow_hit is not None:
             from PySide6.QtGui import QActionGroup as _ArrowActionGroup
             arr_conn, arr_idx = arrow_hit
             arrow = arr_conn.arrows[arr_idx]
@@ -2917,7 +3011,12 @@ class DiagramView(QGraphicsView):
                     lambda checked, j=tee:
                     self._set_junction_dot_hidden(j, not checked))
 
-        if isinstance(item, ConnectionItem):
+        if getattr(item, "is_cable", False):
+            if menu.actions():
+                menu.addSeparator()
+            self._add_cable_menu(menu, item, scene_pos, arrow_hit is None)
+            self._add_wire_style_menu(menu, item)
+        elif isinstance(item, ConnectionItem):
             if menu.actions():
                 menu.addSeparator()
             if arrow_hit is None:

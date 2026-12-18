@@ -1,0 +1,25 @@
+# A new presentation of Circuits: figures in the style of a 1970s
+# circuit-theory textbook (A. Budak). See STYLE.md; parts from gen_budak.py.
+extends: circuits
+presentations:
+  textbook:
+    name: Textbook
+    purpose: figures in the style of a 1970s circuit-theory textbook
+    twin: false
+    libraries:
+      BUDAK_2pt:
+        display_name: Textbook (Budak, 2 pt)
+        grid: 20
+        lead_width: 2
+        corner_radius: null
+        linecap: butt
+        linejoin: round
+    labels:
+      size: 21
+      font: Times New Roman
+      math_font: cm      # round italic v, as the book sets it
+    wire_styles:        # the book's wires turn square corners
+      solid:
+        corner_radius: 0
+      dashed:
+        corner_radius: 0

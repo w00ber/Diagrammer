@@ -136,8 +136,9 @@ items, junctions, internal wires and boundary wires for an operation,
 by the rule *the connected sub-circuit you selected moves, up to the
 first component you did not select* (reach outward from selected items
 along junction chains; prune any junction touching an unselected
-component until stable). Drag, nudge, copy, cut, duplicate, delete and
-transform all call it. No other policy exists.
+component until stable; an unselected free end, a junction exactly one
+wire ends on, is never reached). Drag, nudge, copy, cut, duplicate,
+delete and transform all call it. No other policy exists.
 
 **I5. One drag pipeline, snapshot/diff undo.** Press → closure →
 snapshot positions and wire shapes → move loop applies the delta and
@@ -353,6 +354,20 @@ decision; C does.
   selected wire) starts the reach; a selected junction relays it once
   it arrives. Dragging a free end, a bend or a tee alone moves that
   junction and rubber-bands its wires.
+
+- 2026-12-17: **A free end is not part of the part.** A stub drawn from
+  a part's port into empty space used to travel with the part, and
+  Alt-drag or copy took it along: the free end's only neighbour was the
+  selected part, so nothing pruned it. The closure now never reaches an
+  unselected free end (one wire, no cable end), and the prune then drops
+  any bend chain leading out to it. Select the stub (or box it) to move
+  or copy it with the part. Two gestures came with it:
+  `auto_join_overlapping_ports` also attaches a free end a moved part's
+  port lands on (`AttachFreeEndCommand`: the wire is re-pointed at the
+  port and the junction leaves the scene, inside the move's macro), and
+  pressing the body of a wire that touches no part drags the whole
+  wire, both ends and every bend (Direct Select still slides one
+  segment).
 
 ## What is left
 

@@ -41,6 +41,32 @@ wire_styles:
   dotted:
     name: Dotted
     dash: [0, 2.5]
+  # Cables: a wire drawn as a coax or a twisted pair (items/cable_wire.py).
+  # Diameters and outline weights are your COAX1_THIN/MED/FAT drawings';
+  # the wire's width is the centre pin's (the leads' width).
+  coax_thin:
+    name: Coax thin
+    cable: coax
+    cable_size: 15
+    cable_outline: 1
+    corner_radius: 20
+  coax_med:
+    name: Coax med
+    cable: coax
+    cable_size: 27.2
+    cable_outline: 1
+    corner_radius: 30
+  coax_fat:
+    name: Coax fat
+    cable: coax
+    cable_size: 37.4
+    cable_outline: 1.6
+    corner_radius: 40
+  twisted_pair:
+    name: Twisted pair
+    cable: twisted_pair
+    cable_size: 8.4
+    corner_radius: 20
 
 presentations:
   paper:
@@ -73,6 +99,14 @@ presentations:
       size: 14
       font: null
       port_sizes: [26, 18]
+    wire_styles:
+      coax_thin:
+        cable_outline: 1.9
+      coax_med:
+        cable_outline: 1.6
+      twisted_pair:
+        cable_size: 12.6
+        corner_radius: 30
   lab:
     name: Lab
     purpose: fridge and lab wiring
@@ -85,3 +119,11 @@ presentations:
         corner_radius: 1.9
         linecap: butt
         linejoin: round
+    wire_styles:
+      coax_thin:
+        cable_outline: 1.6
+      coax_med:
+        cable_outline: 1.6
+      twisted_pair:
+        cable_size: 20
+        corner_radius: 50

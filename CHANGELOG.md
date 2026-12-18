@@ -4,6 +4,34 @@ All notable changes to Diagrammer are recorded here. Versions follow
 [semantic versioning](https://semver.org/); pre-releases are tagged
 `vX.Y.Z-rc.N` and carry the version `X.Y.ZrcN` inside the app.
 
+## [2.0.0-rc.2] — unreleased
+
+Everything on main as of #128: the routable cables held out of rc.1 are now
+in, plus fixes from testing rc.1 and users' own modes.
+
+### Routable cables
+
+- Coax and twisted-pair cables you route like wires: the renderer (#116),
+  the cable object (#117), and cables as wire styles, coax thin / med / fat
+  and twisted pair, in Slides and Lab too (#118).
+- A coax with a break drags quickly and keeps its outline (#122); a coax's
+  end leads reach the port round a short stub (#125).
+
+### Your own modes, presentations and libraries
+
+- Make your own drawing modes, presentations (a new weight beside Paper,
+  Slides and Lab) and component libraries in your own folders, with
+  `extends:` to build on a shipped mode, a validation report, Library ▸
+  Import Library, a review sheet and a style brief (#127).
+- A worked example: the Textbook (Budak) mode and its guide (#128).
+
+### Fixes
+
+- A library tile no longer stays highlighted after a drag (#121).
+- Free wire stubs detach from parts, and a free wire drags whole (#123, #124).
+- No more gaps between a wire and a part's leads after clicking the part
+  (#126).
+
 ## [2.0.0-rc.1] — unreleased
 
 <!-- DRAFT: a skeleton generated from the merged pull requests since v0.13.1a.
@@ -14,8 +42,8 @@ diagram now knows what kind of drawing it is (circuit, vacuum, plumbing, house
 electrical, HVAC, flowchart) and at what presentation weight (paper, slides,
 lab), and the library panel, wire styles and port checks follow from that.
 
-Routable coax and twisted-pair cables are **not** in this release; they are
-still being worked on and will land in a later version.
+Routable coax and twisted-pair cables were **not** in rc.1; they arrive in
+rc.2.
 
 ### Drawing modes
 

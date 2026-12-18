@@ -10,7 +10,12 @@ junctions; a wire between two parts is a net of its own):
   at both ends, so each fix is a *decision*: use this value for the net and
   mark its wires deliberate, which is what clears the finding;
 * no part leads at all (junction-to-junction runs) but the wires differ ->
-  ``net-mixed-<attr>``, one fix per value present.
+  ``net-mixed-<attr>``, one fix per value present;
+* no part leads, and the wires' width is not the one the document's
+  presentation draws (a 2 pt run in a Slides diagram) ->
+  ``wire-width-norm``. Only a flag: widths are the user's to choose, so
+  Regularize Now leaves it alone, and "Keep as drawn" marks the wires
+  deliberate.
 
 Deliberate wires are neither flagged nor changed.
 
@@ -81,6 +86,10 @@ def nets(snap: Snapshot) -> list[list[Wire]]:
 
 def _fmt_w(w: float) -> str:
     return f"{w:g} pt"
+
+
+def _same_width(a: float, b: float) -> bool:
+    return abs(a - b) <= WIDTH_TOL
 
 
 # Per attribute: how to read it off a lead and a wire, compare, and print.
@@ -254,6 +263,35 @@ def _check_attr(net: list[Wire], attr: str,
     return out + _check_leads(net, rest, live, attr, snap)
 
 
+def _check_norm(net: list[Wire], norm: float | None) -> list[Finding]:
+    """``wire-width-norm`` for a run with no part leads whose wires are
+    not the presentation's width. A net whose wires differ among
+    themselves is already ``net-mixed-width``."""
+    if norm is None:
+        return []
+    if any(e.kind == "part" and e.lead is not None and e.lead.width is not None
+           for w in net for e in w.ends()):
+        return []
+    live = [w for w in net if not w.deliberate and w.style_width is None]
+    if not live:
+        return []
+    present = _distinct([w.width for w in live], _same_width)
+    if len(present) != 1 or _same_width(present[0], norm):
+        return []
+    ids = tuple(w.id for w in live)
+    return [Finding(
+        check_id="wire-width-norm",
+        message=(f"wire is {_fmt_w(present[0])}; this diagram's "
+                 f"presentation draws {_fmt_w(norm)}"),
+        wire_ids=ids,
+        fixes=(Fix(f"Use {_fmt_w(norm)}", {wid: {"width": norm} for wid in ids},
+                   target=norm),
+               Fix("Keep as drawn", {wid: {"deliberate": True} for wid in ids},
+                   kind="keep")),
+        data={"expected": norm, "actual": present[0]},
+    )]
+
+
 def _check_leads(net: list[Wire], rest: list[Wire], live: list[Wire],
                  attr: str, snap: Snapshot | None) -> list[Finding]:
     """:func:`_check_attr` for the wires measured against their leads:
@@ -373,7 +411,65 @@ def check(snap: Snapshot, *, part_fixes: bool = True) -> list[Finding]:
     for net in nets(snap):
         for attr in ("width", "color"):
             out.extend(_check_attr(net, attr, snap if part_fixes else None))
+        out.extend(_check_norm(net, snap.norm_width))
         out.extend(_check_kinds(net))
+    out.extend(_check_part_libraries(snap))
+    return out
+
+
+def _check_part_libraries(snap: Snapshot) -> list[Finding]:
+    """``part-library-norm``: a wired part from another presentation of the
+    diagram's mode (a Paper part in a Slides diagram). Only a flag, since
+    it may be on purpose: the fixes are a swap to its twin, when it has one
+    in this presentation's library, and keeping it."""
+    lib = snap.norm_library
+    if lib is None:
+        return []
+    parts: dict[str, tuple] = {}            # ref -> (end, library)
+    wires_on: dict[str, list[str]] = {}
+    for w in snap.wires.values():
+        for e in w.ends():
+            if (e.kind == "part" and e.library and e.library != lib
+                    and e.library in snap.norm_peers):
+                parts.setdefault(e.ref, (e, e.library))
+                if not w.deliberate:
+                    wires_on.setdefault(e.ref, []).append(w.id)
+    out = []
+    for ref in sorted(parts):
+        ids = tuple(dict.fromkeys(wires_on.get(ref, ())))
+        if not ids:
+            continue
+        end, plib = parts[ref]
+        name = _part_name(end)
+        fixes = []
+        twin = snap.twins.get(ref)
+        if twin is not None and twin.library == lib:
+            leads: dict[tuple[str, str], dict] = {}
+            touched: set[str] = set()
+            for w in snap.wires.values():
+                for e in w.ends():
+                    if e.kind == "part" and e.ref == ref:
+                        tl = twin.leads.get(e.port)
+                        if tl is not None:
+                            leads[(ref, e.port)] = {
+                                k: v for k, v in (("width", tl.width),
+                                                  ("color", tl.color))
+                                if v is not None}
+                        touched.add(w.id)
+            changes = _follow_leads(snap.apply(Fix("", leads=leads)), touched)
+            fixes.append(Fix(f"Swap {name} to {lib}", changes,
+                             swaps={ref: twin.key}, leads=leads, kind="swap"))
+        fixes.append(Fix("Keep as drawn",
+                         {wid: {"deliberate": True} for wid in ids},
+                         kind="keep"))
+        out.append(Finding(
+            check_id="part-library-norm",
+            message=(f"{name} is from {plib}; this diagram's presentation "
+                     f"draws with {lib}"),
+            wire_ids=ids,
+            fixes=tuple(fixes),
+            data={"part": ref, "library": plib, "expected": lib},
+        ))
     return out
 
 
@@ -403,8 +499,8 @@ def rejected(snap: Snapshot) -> list[Finding]:
     """
     from dataclasses import replace
     live = _keys(snap)
-    bare = Snapshot({wid: replace(w, deliberate=False, kinds_ok=False)
-                     for wid, w in snap.wires.items()}, snap.twins)
+    bare = replace(snap, wires={wid: replace(w, deliberate=False, kinds_ok=False)
+                                for wid, w in snap.wires.items()})
     return [f for f in check(bare) if f.key not in live]
 
 

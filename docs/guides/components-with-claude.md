@@ -9,7 +9,11 @@ validator the app uses.
 
 This guide makes parts in **a folder of your own** that the app loads
 alongside the shipped library. That works with the standalone app; nothing
-is changed inside it.
+is changed inside it. For a whole library in a style of your own, a new
+presentation (a Poster weight, say) or a new drawing mode, see
+[Make your own library, presentation or mode](new-mode-with-claude.md):
+Claude asks about your style first, and walks you through each part before
+you accept it.
 
 ## Before you start
 

@@ -332,6 +332,7 @@ Each `<text>` child is one **slot**:
 | Default text | element text content | What the label reads when the user first turns it on. May contain `$…$` math. Empty is allowed. |
 | Growth direction | `data-dir` = `up` / `down` / `left` / `right` / `center` | Which way the text extends from the anchor. Default `center`. See *Rotation* below. |
 | Style | `class` from the file's `<style>` | Size and weight come from the library, so a SLIDES label is larger than a PAPER one. Font family defaults to the app settings. |
+| Math font | `data-math-font` = `cm` / `stix` / `stixsans` / `dejavusans` | Optional. The font set for `$…$` in this slot, for a library whose look depends on it (Computer Modern's round italic *v* against STIX's pointed one). It wins over Settings ▸ Math font. Omit it to follow that setting. |
 | Stretch rule | `data-stretch` = `follow` / `center` | `follow` (default): the anchor moves by the same break-line rule as a port. `center`: the anchor tracks the middle of the stretched body, for a centred title on a flowchart box or a tiled inductor. |
 
 The layer stays hidden when the SVG renders; the app draws labels itself as

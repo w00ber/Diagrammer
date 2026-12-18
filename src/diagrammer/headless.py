@@ -76,8 +76,14 @@ def load_library(include_overlay: bool = True,
     sees in the panel. Tests pass ``include_custom=False``: the settings
     singleton reads the real ``~/.diagrammer/settings.json`` at import.
     """
-    from diagrammer.models import overrides
     lib = ComponentLibrary()
+    _scan_into(lib, include_overlay, extra_roots, include_custom)
+    return lib
+
+
+def _scan_into(lib: ComponentLibrary, include_overlay: bool,
+               extra_roots: list[Path] | None, include_custom: bool) -> None:
+    from diagrammer.models import overrides
     overlay = overrides.default_overlay_root()
     if include_overlay and overlay.is_dir():
         lib.scan(overlay, source_kind="overlay", flat_category="My Components")
@@ -90,7 +96,6 @@ def load_library(include_overlay: bool = True,
     for root in roots:
         if root.is_dir():
             lib.scan(root, source_kind="custom")
-    return lib
 
 
 def _direction_name(dx: float, dy: float) -> str:
@@ -165,6 +170,16 @@ class Diagram:
     # ------------------------------------------------------------------
     # Catalogue
     # ------------------------------------------------------------------
+
+    def reload_library(self, *, include_custom: bool = True) -> int:
+        """Scan the component folders and the mode manifests again, in
+        place, so parts and modes written since start-up can be placed.
+        What is on the canvas stays. Returns the number of parts."""
+        from diagrammer.modes import reload_modes
+        reload_modes()
+        self.library.clear()
+        _scan_into(self.library, True, None, include_custom)
+        return len(self.library._by_key)
 
     def search(self, query: str = "", library: str | None = None,
                limit: int = 40) -> dict:

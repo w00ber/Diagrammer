@@ -240,6 +240,10 @@ class DiagramScene(QGraphicsScene):
         from diagrammer.items.junction_item import JunctionItem
         if port is None or not isinstance(port.component, JunctionItem):
             return False
+        conns = self._port_connections.get(id(port), [])
+        # A cable is never extended or merged into: its ends are drawn.
+        if any(getattr(c, "is_cable", False) for c in conns):
+            return False
         return len(self._port_connections.get(id(port), [])) == 1
 
     def clear(self) -> None:
@@ -360,6 +364,8 @@ class DiagramScene(QGraphicsScene):
         candidates = []
         for item in self.items():
             if not isinstance(item, ConnectionItem) or not item.isVisible():
+                continue
+            if item.is_cable:      # a cable never hops or crosses over
                 continue
             rect = getattr(item, '_expanded_rect', None)
             if rect is None:
@@ -967,7 +973,7 @@ class DiagramScene(QGraphicsScene):
         best_dist = self._pick_tolerance(WIRE_SNAP_DIST)
 
         for item in self.items():
-            if not isinstance(item, ConnectionItem):
+            if not isinstance(item, ConnectionItem) or item.is_cable:
                 continue
             if source and (item.source_port is source or item.target_port is source):
                 continue
@@ -1300,8 +1306,10 @@ class DiagramScene(QGraphicsScene):
         from diagrammer.items.junction_item import JunctionItem
         if not isinstance(source_port.component, JunctionItem):
             return
+        if new_conn.is_cable:
+            return
         others = [c for c in self.connections_on_port(source_port)
-                  if c is not new_conn]
+                  if c is not new_conn and not c.is_cable]
         if len(others) != 1:
             return
 
@@ -1455,7 +1463,7 @@ class DiagramScene(QGraphicsScene):
         hit = self.find_wire_at(cursor_pos,
                                 self._pick_tolerance(WIRE_SNAP_DIST),
                                 exclude_port=self._connecting_from_port)
-        if hit is None:
+        if hit is None or hit[0].is_cable:   # a wire never tees into a cable
             return None
         best_conn, best_proj = hit
 
@@ -1949,7 +1957,7 @@ class DiagramScene(QGraphicsScene):
         wires, ports = [], []
         for item in self.items():
             if isinstance(item, ConnectionItem):
-                if not item.closed and item.isVisible():
+                if not item.closed and item.isVisible() and not item.is_cable:
                     wires.append(item)
             elif isinstance(item, (ComponentItem, JunctionItem)):
                 # Free-end junctions are always hidden; their wires'
@@ -2210,3 +2218,35 @@ class DiagramScene(QGraphicsScene):
                             from diagrammer.commands.connect_command import CreateConnectionCommand
                             cmd = CreateConnectionCommand(self, my_port, other_port)
                             self._undo_stack.push(cmd)
+
+        # A dangling wire's free end the part was dropped onto: the wire
+        # end moves onto the port and the free-end junction goes. Ends in
+        # the same drag (``exclude_ids``) and ends that already touched
+        # the port before the move are left alone, as for part ports.
+        from diagrammer.commands.connect_command import AttachFreeEndCommand
+        from diagrammer.items.junction_item import JunctionItem
+        taken: set[int] = set()
+        for my_port in moved_item.ports:
+            my_center = my_port.scene_center()
+            was_at = QPointF(my_center.x() - delta.x(), my_center.y() - delta.y())
+            best, best_dist = None, PORT_OVERLAP_DISTANCE
+            for jct in [i for i in self.items() if isinstance(i, JunctionItem)]:
+                if id(jct) in exclude_ids or id(jct) in taken:
+                    continue
+                if not self.is_free_end(jct.port):
+                    continue
+                conn = self.connections_on_port(jct.port)[0]
+                if conn.closed or not conn.isVisible() or conn.is_cable:
+                    continue
+                # A stub from this very port would become a loop.
+                if my_port in (conn.source_port, conn.target_port):
+                    continue
+                c = jct.port.scene_center()
+                dist = ((my_center.x() - c.x()) ** 2 + (my_center.y() - c.y()) ** 2) ** 0.5
+                pdist = ((was_at.x() - c.x()) ** 2 + (was_at.y() - c.y()) ** 2) ** 0.5
+                if dist < best_dist and pdist >= PORT_OVERLAP_DISTANCE:
+                    best, best_dist = (conn, jct), dist
+            if best is not None:
+                conn, jct = best
+                taken.add(id(jct))
+                self._undo_stack.push(AttachFreeEndCommand(self, conn, jct, my_port))

@@ -239,6 +239,9 @@ class ClipboardMixin:
                          "size": a.size, "line_width": a.line_width}
                         for a in conn._arrows
                     ],
+                    "cable": ({**conn.cable.to_data(),
+                               "ends": list(conn.cable_ends)}
+                              if conn.is_cable else None),
                 })
 
         self._note_internal_copy()
@@ -615,37 +618,39 @@ class ClipboardMixin:
                 cmd = CreateConnectionCommand(self._scene, src_port, tgt_port)
                 self._scene.undo_stack.push(cmd)
                 conn = cmd.connection
-                if conn:
-                    # Restore style
-                    if "line_width" in entry:
-                        conn.line_width = entry["line_width"]
-                    if "line_color" in entry:
-                        conn.line_color = QColor(entry["line_color"])
-                    conn.style_deliberate = bool(
-                        entry.get("style_deliberate", False))
-                    if "corner_radius" in entry:
-                        conn.corner_radius = entry["corner_radius"]
-                    if "routing_mode" in entry:
-                        conn.routing_mode = entry["routing_mode"]
-                    from diagrammer.io.serializer import restore_wire_pattern
-                    restore_wire_pattern(conn, entry)
-                    if entry.get("closed"):
-                        conn.closed = True
-                    wps = entry.get("waypoints") or entry.get("vertices") or []
-                    if wps:
-                        conn.vertices = [
-                            QPointF(v[0] + off_x, v[1] + off_y) for v in wps
-                        ]
-                    # Restore direction arrows (route-relative fractions)
-                    if entry.get("arrows"):
-                        from diagrammer.items.connection_item import WireArrow
-                        conn.arrows = [
-                            WireArrow(t=ad["t"], forward=ad["forward"],
-                                      style=ad["style"], size=ad["size"],
-                                      line_width=ad["line_width"])
-                            for ad in entry["arrows"]
-                        ]
-                    _remap_group(conn, entry)
+            else:
+                conn = None
+            if conn:
+                # Restore style
+                if "line_width" in entry:
+                    conn.line_width = entry["line_width"]
+                if "line_color" in entry:
+                    conn.line_color = QColor(entry["line_color"])
+                conn.style_deliberate = bool(
+                    entry.get("style_deliberate", False))
+                if "corner_radius" in entry:
+                    conn.corner_radius = entry["corner_radius"]
+                if "routing_mode" in entry:
+                    conn.routing_mode = entry["routing_mode"]
+                from diagrammer.io.serializer import restore_wire_pattern
+                restore_wire_pattern(conn, entry)
+                if entry.get("closed"):
+                    conn.closed = True
+                wps = entry.get("waypoints") or entry.get("vertices") or []
+                if wps:
+                    conn.vertices = [
+                        QPointF(v[0] + off_x, v[1] + off_y) for v in wps
+                    ]
+                # Restore direction arrows (route-relative fractions)
+                if entry.get("arrows"):
+                    from diagrammer.items.connection_item import WireArrow
+                    conn.arrows = [
+                        WireArrow(t=ad["t"], forward=ad["forward"],
+                                  style=ad["style"], size=ad["size"],
+                                  line_width=ad["line_width"])
+                        for ad in entry["arrows"]
+                    ]
+                _remap_group(conn, entry)
 
         self._scene.undo_stack.endMacro()
         self._scene._suppress_undo_updates = False
