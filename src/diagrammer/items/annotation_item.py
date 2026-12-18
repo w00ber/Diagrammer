@@ -822,12 +822,16 @@ def _render_with_ziamath(math_body: str, font_size: float,
 
 def _render_latex_svg(text: str, font_size: float, color: QColor,
                       font_family: str = "serif",
-                      align: str = "center") -> bytes | None:
+                      align: str = "center",
+                      math_font: str | None = None) -> bytes | None:
     """Render a string (with $...$ or $$...$$ math) to SVG bytes via matplotlib.
 
     *align* (``left`` / ``center`` / ``right``) sets how the lines of a
     multi-line string line up with each other (matplotlib's
     ``multialignment``); a single line is unaffected.
+
+    *math_font*, a mathtext font set, is the part's own choice (a label
+    slot's ``data-math-font``) and wins over Settings > Math font.
 
     Two rendering modes are used depending on the input:
 
@@ -933,7 +937,8 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
             # don't need to set mathtext.fontset.
         else:
             matplotlib.rcParams["text.usetex"] = False
-            matplotlib.rcParams["mathtext.fontset"] = _math_fontset_for(font_family)
+            matplotlib.rcParams["mathtext.fontset"] = (
+                math_font or _math_fontset_for(font_family))
 
         fig = plt.figure(figsize=(0.01, 0.01))
         mpl_color = f"#{color.red():02x}{color.green():02x}{color.blue():02x}"
@@ -963,7 +968,8 @@ def _render_latex_svg(text: str, font_size: float, color: QColor,
         if use_real_latex:
             try:
                 matplotlib.rcParams["text.usetex"] = False
-                matplotlib.rcParams["mathtext.fontset"] = _math_fontset_for(font_family)
+                matplotlib.rcParams["mathtext.fontset"] = (
+                    math_font or _math_fontset_for(font_family))
                 # Re-convert without \displaystyle since mathtext can't
                 # parse that macro.
                 fallback_text = (

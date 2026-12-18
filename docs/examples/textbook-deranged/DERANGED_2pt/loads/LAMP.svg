@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Broken on purpose by gen_deranged.py: its label slot grows 'sideways', which is not a direction (caught by svglint: label-bad-attribute); edit the generator, not this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="85" height="80" viewBox="0 0 85 80">
+  <title>LAMP</title>
+  <desc>Incandescent lamp: legs straight up through the bulb, joined by a filament with one hanging loop; rays over the top; both leads at the base (textbook style, Budak).</desc>
+  <style>
+    .wire { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .ln { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: butt; stroke-linejoin: round; }
+    .rnd { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: butt; stroke-linejoin: round; }
+    .fine { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: butt; stroke-linejoin: round; }
+    .bar { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: round; }
+    .finebar { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: round; }
+    .solid { fill: #000000; stroke: none; }
+    .open { fill: #ffffff; stroke: #000000; stroke-width: 1.75px; }
+    .lbl { font-family: 'Times New Roman'; font-size: 21px; }
+  </style>
+  <g id="artwork">
+    <circle class="ln" cx="42.5" cy="40" r="18"/>
+    <path class="ln" d="M30,80 V38.5 C30.37,36.97 31.05,35.68 32.2,34.8 C33.35,33.92 35.55,33.17 36.9,33.2 C38.25,33.23 39.37,34.37 40.3,35 C41.23,35.63 41.7,36 42.5,37 C43.3,38 44.7,39.73 45.1,41 C45.5,42.27 45.33,43.67 44.9,44.6 C44.47,45.53 43.3,46.6 42.5,46.6 C41.7,46.6 40.53,45.53 40.1,44.6 C39.67,43.67 39.5,42.27 39.9,41 C40.3,39.73 41.7,38 42.5,37 C43.3,36 43.77,35.63 44.7,35 C45.63,34.37 46.75,33.23 48.1,33.2 C49.45,33.17 51.65,33.92 52.8,34.8 C53.95,35.68 54.63,36.97 55,38.5 V80"/>
+    <line class="fine" x1="19.2" y1="32.43" x2="4.93" y2="27.79"/>
+    <line class="fine" x1="25.33" y1="22.53" x2="14.81" y2="11.83"/>
+    <line class="fine" x1="35.13" y1="16.63" x2="30.62" y2="2.33"/>
+    <line class="fine" x1="49.87" y1="16.63" x2="54.38" y2="2.33"/>
+    <line class="fine" x1="59.67" y1="22.53" x2="70.19" y2="11.83"/>
+    <line class="fine" x1="65.8" y1="32.43" x2="80.07" y2="27.79"/>
+  </g>
+  <g id="leads">
+    <path class="wire" d="M30,80 V52.95"/>
+    <path class="wire" d="M55,80 V52.95"/>
+  </g>
+  <g id="ports">
+    <circle id="port:bottom1" fill="#cc6666" cx="30" cy="80" r="3"/>
+    <circle id="port:bottom2" fill="#cc6666" cx="55" cy="80" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" class="lbl" x="70.5" y="40" data-dir="sideways" font-family="Times New Roman" font-size="21" data-math-font="cm"></text>
+  </g>
+</svg>

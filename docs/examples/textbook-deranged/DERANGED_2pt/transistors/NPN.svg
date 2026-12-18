@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Broken on purpose by gen_deranged.py: body drawn at 4, twice the wire: the symbol shouts over its circuit (caught by review sheet (a person)); edit the generator, not this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="80" viewBox="0 0 40 80">
+  <title>NPN</title>
+  <desc>NPN bipolar junction transistor (BJT) in a circle envelope; base left, collector up, emitter down; textbook style after Budak.</desc>
+  <style>
+    .wire { fill: none; stroke: #000000; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .ln { fill: none; stroke: #000000; stroke-width: 4px; stroke-linecap: butt; stroke-linejoin: round; }
+    .rnd { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: butt; stroke-linejoin: round; }
+    .fine { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: butt; stroke-linejoin: round; }
+    .bar { fill: none; stroke: #000000; stroke-width: 1.75px; stroke-linecap: round; }
+    .finebar { fill: none; stroke: #000000; stroke-width: 1.3px; stroke-linecap: round; }
+    .solid { fill: #000000; stroke: none; }
+    .open { fill: #ffffff; stroke: #000000; stroke-width: 1.75px; }
+    .lbl { font-family: 'Times New Roman'; font-size: 21px; }
+  </style>
+  <g id="artwork">
+    <circle class="ln" cx="22" cy="40" r="16"/>
+    <rect class="solid" x="12.75" y="30" width="2.5" height="20"/>
+    <path class="ln" d="M14,35 L30,27 V25.25"/>
+    <path class="ln" d="M14,45 L30,53 V54.75"/>
+    <path class="solid" d="M27.6,51.8 L19.77,50.68 L21.9,48.95 L22.01,46.21 Z"/>
+  </g>
+  <g id="leads">
+    <path class="wire" d="M0,40 H12.75"/>
+    <path class="wire" d="M30,0 V27"/>
+    <path class="wire" d="M30,80 V53"/>
+  </g>
+  <g id="ports">
+    <circle id="port:base" fill="#cc6666" cx="0" cy="40" r="3"/>
+    <circle id="port:collector" fill="#cc6666" cx="30" cy="0" r="3"/>
+    <circle id="port:emitter" fill="#cc6666" cx="30" cy="80" r="3"/>
+  </g>
+  <g id="labels">
+    <text id="label:name" class="lbl" x="41" y="40" data-dir="right" font-family="Times New Roman" font-size="21" data-math-font="cm">$Q$</text>
+  </g>
+</svg>

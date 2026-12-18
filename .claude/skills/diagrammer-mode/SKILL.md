@@ -59,8 +59,17 @@ into words. So:
 - Separate the contract (ports on edges, leads ending on ports, lead width
   equals wire width, twins share ports) from taste. Only taste is up for
   choice.
-- If they bring a picture, measure its ratios. Then show one part drawn
-  both ways, and ask which traits they actually want.
+- If they bring a picture, measure it; never judge it by eye. Take the
+  wire as the scale (its width = the library's wire weight), measure every
+  other size as a multiple of it on gridded zoomed crops, and line weights
+  by darkness across the stroke. Then rebuild one of the picture's figures
+  headless at its own spacing and overlay your render on the photo at the
+  same scale. Show the user the overlay, not a list of numbers. Check what
+  eyes skip: lettering size next to the symbols, arrowhead backs and
+  notches, coil ends, joints at high zoom, which math font a letter
+  renders in. Ask which traits they actually want. The worked example, with
+  its tools, is `docs/guides/emulate-a-book-with-claude.md` and
+  `docs/examples/textbook/`.
 - Write the answers to `STYLE.md` beside their libraries. Put the numbers
   into the generator's named constants.
 

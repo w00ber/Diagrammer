@@ -31,7 +31,8 @@ def fake_math(monkeypatch):
     import diagrammer.items.annotation_item as ann
     calls = []
 
-    def fake(text, size, color, font_family="serif", align="center"):
+    def fake(text, size, color, font_family="serif", align="center",
+             math_font=None):
         calls.append(text)
         return (b'<svg xmlns="http://www.w3.org/2000/svg" width="20" '
                 b'height="10" viewBox="0 0 20 10"><rect width="20" '
