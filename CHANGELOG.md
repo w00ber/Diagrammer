@@ -4,6 +4,13 @@ All notable changes to Diagrammer are recorded here. Versions follow
 [semantic versioning](https://semver.org/); pre-releases are tagged
 `vX.Y.Z-rc.N` and carry the version `X.Y.ZrcN` inside the app.
 
+## [2.0.0-rc.3] — unreleased
+
+### Fixes
+
+- File ▸ Examples… is no longer empty in the packaged app (macOS and
+  Windows), so the tutorials' Getting Started example opens again (#131).
+
 ## [2.0.0-rc.2] — unreleased
 
 Everything on main as of #128: the routable cables held out of rc.1 are now
