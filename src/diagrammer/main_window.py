@@ -2193,6 +2193,10 @@ class MainWindow(DocumentTabsMixin, MenuMixin, ClipboardMixin, TransformMixin,
         from diagrammer.panels.help_window import HelpWindow
         HelpWindow.show_tutorial(self)
 
+    def _show_connect_claude(self) -> None:
+        from diagrammer.panels.connect_claude_dialog import ConnectClaudeDialog
+        ConnectClaudeDialog(self).exec()
+
     def _show_about(self) -> None:
         import sys
 

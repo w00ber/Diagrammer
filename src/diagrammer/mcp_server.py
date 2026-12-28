@@ -587,8 +587,10 @@ async def authoring_guide() -> str:
     the user before drawing: which choices are the app's contract and which
     are taste, and the questions to ask about taste. Call this first when
     asked for new parts in a style of their own, a new library or a mode."""
-    from pathlib import Path
-    brief = Path(__file__).resolve().parent / "docs" / "style-brief.md"
+    # Not this file's own __file__: in the packaged server this module is the
+    # entry script, which sits at the bundle root, outside diagrammer/.
+    from diagrammer._resources import resource_path
+    brief = resource_path("docs", "style-brief.md")
     return _AUTHORING + brief.read_text(encoding="utf-8")
 
 

@@ -16,7 +16,12 @@ gives Claude tools to place parts, wire them, look at the result and save a
 
 ## 1. Install and connect the server
 
-Install the source with the `[mcp]` extra: [Installing from source](install-from-source.md).
+**With the standalone app** there is nothing to install: choose **Help ▸
+Connect to Claude…**, press **Connect**, then quit Claude Desktop completely
+and reopen it. The same window has the command for Claude Code. Go on to
+step 2.
+
+**From source**, install with the `[mcp]` extra: [Installing from source](install-from-source.md).
 That puts a `diagrammer-mcp` program in the environment's `bin` (macOS) or
 `Scripts` (Windows) folder.
 

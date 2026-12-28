@@ -1,9 +1,10 @@
 # Installing from source
 
 The standalone app (`Diagrammer.app`, `Diagrammer.exe`) is all you need to
-draw. Claude needs more: the component skill and its checker, and the MCP
-server, are Python code that runs from a copy of the source. This page sets
-that up. Your standalone app keeps working, and it can use whatever Claude
+draw, and to let Claude build diagrams with it (**Help ▸ Connect to
+Claude…**). Making components with Claude needs more: the component skill and
+its checker are Python code that runs from a copy of the source. This page
+sets that up. Your standalone app keeps working, and it can use whatever Claude
 makes.
 
 ## 1. Get Python and git
