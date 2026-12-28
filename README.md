@@ -208,6 +208,9 @@ Desktop or Claude Code can build diagrams from the component library: search
 parts, place and wire them, render a preview to check its work, and save a
 `.dgm` you then open and finish by hand. It runs locally with no window.
 
+The packaged app includes it: choose **Help ▸ Connect to Claude…**. From
+source, install the extra:
+
 ```bash
 pip install -e ".[mcp]"
 ```
@@ -218,10 +221,10 @@ examples of turning a sketch or a published figure into a `.dgm`.
 
 ## Building an app bundle/executable
 
-You can use PyInstaller to create a standalone executable or app bundle for distribution on your own computer. First, install PyInstaller:
+You can use PyInstaller to create a standalone executable or app bundle for distribution on your own computer. First, install PyInstaller and the MCP SDK (the build includes the MCP server):
 
 ```bash
-pip install pyinstaller
+pip install ".[dev,mcp]"
 ```
 
 Then, run the following command from the root of the project:
@@ -230,6 +233,12 @@ Then, run the following command from the root of the project:
 pyinstaller diagrammer.spec
 ```
 The app bundle or executable will be created in the `dist/` directory. For macOS, this will be `dist/Diagrammer.app`. For Windows, it will be `dist/diagrammer.exe` + a `_internal` directory that contains the necessary dependencies. You will need to distribute both the executable and the `_internal` directory together.
+
+The MCP server is built beside the app as `diagrammer-mcp`. To check that it works, run:
+
+```bash
+python tools/ci/smoke_packaged_mcp.py
+```
 
 ## Further reading
 

@@ -11,7 +11,34 @@ draws as a starting point: it gets the parts, the wiring and the labels in
 place, and you tidy spacing and details in the app. See
 [Drawing from a picture](#drawing-from-a-picture) for worked examples.
 
-## Install
+## With the packaged app
+
+`Diagrammer.app` and the Windows download contain the server, so nothing else
+has to be installed. In the app, choose **Help ▸ Connect to Claude…**:
+
+- **Claude Desktop**: press **Connect**, then quit Claude Desktop completely
+  and reopen it. Connect adds one entry to Claude Desktop's own config file,
+  leaves the rest of it as it was, and keeps the previous version beside it
+  as `claude_desktop_config.json.diagrammer-backup`. **Disconnect** removes
+  the entry.
+- **Claude Code**: copy the command shown there and run it once in a terminal.
+
+Claude starts the program at the path it was given, so **if you move the app,
+connect again**. On macOS, move the app to Applications first: until you do,
+macOS may run it from a temporary location, and the dialog refuses to connect.
+On Windows, quit Claude before replacing the `Diagrammer` folder with a newer
+version, because Claude keeps the server's files open.
+
+To set it up by hand, the program is
+`/Applications/Diagrammer.app/Contents/MacOS/diagrammer-mcp` on macOS, and
+`diagrammer-mcp.exe` beside `Diagrammer.exe` on Windows. Use that path in
+[Connect it](#connect-it) below.
+
+**If Diagrammer doesn't appear in Claude Desktop** after a full restart and
+you use a work or school account, your organization may have turned off local
+MCP servers. Only its administrator can change that.
+
+## Install from source
 
 ```bash
 ~/miniforge3/envs/CMT/bin/pip install -e ".[mcp]"
@@ -28,6 +55,9 @@ is not on the `PATH` a client sees.
 ```bash
 claude mcp add diagrammer -- ~/miniforge3/envs/CMT/bin/diagrammer-mcp
 ```
+
+From source, **Help ▸ Connect to Claude…** works too, and registers the Python
+that is running the app. By hand:
 
 **Claude Desktop** — add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -248,6 +278,14 @@ Start short, as above, and add detail only where the result is wrong:
   edits rather than after each one.
 
 ## For developers
+
+The packaged server is a second program in the same PyInstaller build
+(`diagrammer.spec`), sharing every library with the app.
+`python tools/ci/smoke_packaged_mcp.py` starts the built one and draws with
+it; the release build runs it on macOS and Windows. In the packaged server
+`mcp_server.py` is the entry script, so its `__file__` is *not* inside
+`diagrammer/`: find assets with `diagrammer._resources.resource_path`. The
+dialog's logic is `diagrammer/claude_connect.py`.
 
 Two rules in `mcp_server.py` prevent silent failures — read its docstring
 before adding a tool:

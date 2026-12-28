@@ -4,6 +4,14 @@ All notable changes to Diagrammer are recorded here. Versions follow
 [semantic versioning](https://semver.org/); pre-releases are tagged
 `vX.Y.Z-rc.N` and carry the version `X.Y.ZrcN` inside the app.
 
+## [2.0.0-rc.4] — unreleased
+
+### Claude
+
+- The packaged app now includes the MCP server, so Claude can build diagrams
+  without a Python install. **Help ▸ Connect to Claude…** registers it with
+  Claude Desktop and gives the command for Claude Code. Still experimental.
+
 ## [2.0.0-rc.3] — unreleased
 
 ### Fixes

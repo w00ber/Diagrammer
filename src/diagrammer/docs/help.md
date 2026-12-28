@@ -1094,13 +1094,19 @@ a paper, and ask for the same circuit as a `.dgm`. Don't expect a finished
 figure. It gets the parts, the wiring and the labels in place, and you adjust
 spacing and details here.
 
+To set it up, choose **Help ▸ Connect to Claude…**. For Claude Desktop, press
+**Connect**, then quit Claude Desktop completely and reopen it. For Claude
+Code, copy the command shown and run it once in a terminal. If you later move
+this app, connect again. If Diagrammer doesn't appear in Claude Desktop on a
+work or school account, your organization may have turned off local servers.
+
 It is experimental: the tools and their behavior may change.
 
 Step-by-step guides are in the source repository, because each needs a
 terminal or a Claude product rather than this app:
 
 - [Installing from source](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/install-from-source.md),
-  which the first two need even if you use the standalone app.
+  which making components needs even if you use the standalone app.
 - [Make components with Claude](https://github.com/w00ber/Diagrammer/blob/main/docs/guides/components-with-claude.md):
   new parts in a folder of your own, which this app then loads from
   **Settings ▸ Libraries ▸ Additional Library Folders**.

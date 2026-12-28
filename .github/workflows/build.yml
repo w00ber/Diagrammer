@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"          # Trigger on version tags (v0.1.0, v1.0.0, etc.)
+  pull_request:        # Check the packaging when it changes (nothing is released)
+    paths:
+      - "diagrammer.spec"
+      - "pyproject.toml"
+      - ".github/workflows/build.yml"
+      - "src/diagrammer/mcp_server.py"
+      - "tools/ci/smoke_packaged_mcp.py"
   workflow_dispatch:   # Allow manual trigger from GitHub UI
     inputs:
       release_tag:
@@ -46,7 +53,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ".[dev]"
+          pip install ".[dev,mcp]"
 
       # ── Windows: generate .ico from PNG ──────────────────────────────
       - name: Install Pillow for icon generation (Windows)
@@ -80,6 +87,12 @@ jobs:
       # ── Build ────────────────────────────────────────────────────────
       - name: Build with PyInstaller
         run: pyinstaller diagrammer.spec
+
+      # Starts the packaged diagrammer-mcp the way Claude does and draws with
+      # it, so a module PyInstaller missed fails the build, not a user.
+      - name: Check the packaged MCP server
+        timeout-minutes: 10
+        run: python tools/ci/smoke_packaged_mcp.py
 
       # ── Package ──────────────────────────────────────────────────────
       - name: Package macOS app

@@ -6,13 +6,26 @@ Build with:
 
 Produces a one-folder distribution in dist/Diagrammer/.
 On macOS it creates a .app bundle in dist/Diagrammer.app.
+
+Two programs share that folder: the app (``Diagrammer``) and the MCP server
+(``diagrammer-mcp``) that Claude starts, so users of the packaged app need no
+Python. Needs the ``mcp`` extra: ``pip install ".[dev,mcp]"``. Check a build
+with ``python tools/ci/smoke_packaged_mcp.py``.
 """
 
+import importlib.util
 import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import (
+    collect_data_files, collect_submodules, copy_metadata,
+)
+
+# PyInstaller only warns about a missing import, which would ship a server
+# that dies on start. Stop here instead.
+if importlib.util.find_spec("mcp") is None:
+    raise SystemExit('The MCP SDK is not installed: pip install ".[dev,mcp]"')
 
 block_cipher = None
 
@@ -135,10 +148,12 @@ datas = [
 datas += collect_data_files("ziamath")
 datas += collect_data_files("ziafont")
 datas += collect_data_files("latex2mathml")
+datas += copy_metadata("mcp")   # the SDK reads its own version at run time
 
 # ── Analysis ───────────────────────────────────────────────────────────
+# One analysis for both programs: they share nearly every module.
 a = Analysis(
-    [str(PKG / "__main__.py")],
+    [str(PKG / "__main__.py"), str(PKG / "mcp_server.py")],
     pathex=[str(SRC)],
     binaries=[],
     datas=datas,
@@ -213,10 +228,19 @@ a.datas = [e for e in a.datas if _keep(e)]
 
 pyz = PYZ(a.pure, cipher=block_cipher)
 
-# ── Executable ─────────────────────────────────────────────────────────
+# ── Executables ────────────────────────────────────────────────────────
+# a.scripts holds the runtime hooks and both entry points; each program gets
+# the hooks and its own.
+def _scripts_without(name):
+    kept = [e for e in a.scripts if e[0] != name]
+    if len(kept) != len(a.scripts) - 1:
+        raise RuntimeError(f"Entry point {name!r} not found in the analysis")
+    return kept
+
+
 exe = EXE(
     pyz,
-    a.scripts,
+    _scripts_without("mcp_server"),
     [],
     exclude_binaries=True,
     name="Diagrammer",
@@ -228,9 +252,26 @@ exe = EXE(
     icon=WIN_ICON if IS_WIN else MAC_ICON,
 )
 
+# The MCP server talks over stdin/stdout, so on Windows it has to be a console
+# program: a windowed one has no standard streams.
+mcp_exe = EXE(
+    pyz,
+    _scripts_without("__main__"),
+    [],
+    exclude_binaries=True,
+    name="diagrammer-mcp",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=True,
+    icon=WIN_ICON if IS_WIN else MAC_ICON,
+)
+
 # ── Collect into folder ───────────────────────────────────────────────
 coll = COLLECT(
     exe,
+    mcp_exe,
     a.binaries,
     a.datas,
     strip=False,
@@ -250,6 +291,10 @@ if IS_MAC:
             "CFBundleDisplayName": "Diagrammer",
             "CFBundleShortVersionString": MAC_SHORT_VERSION,
             "NSHighResolutionCapable": True,
+            # PyInstaller fills these from the EXEs it collected, and a
+            # console one (the MCP server) would make the app background-only.
+            "CFBundleExecutable": "Diagrammer",
+            "LSBackgroundOnly": False,
             "LSMinimumSystemVersion": "12.0",
         },
     )

@@ -677,6 +677,11 @@ class MenuMixin:
                 lambda _=False, f=filename: HelpWindow.show_doc(f, self))
             tut_menu.addAction(act)
 
+        claude_act = QAction("&Connect to Claude\u2026", self)
+        claude_act.setMenuRole(QAction.MenuRole.NoRole)
+        claude_act.triggered.connect(self._show_connect_claude)
+        help_menu.addAction(claude_act)
+
         # Toggle for the floating on-canvas shortcut cheat-sheet. Kept as a
         # single-key ('?') menu action like the other single-key shortcuts, so
         # Qt routes '?' to a focused text field instead of firing while typing.

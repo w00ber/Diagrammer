@@ -28,7 +28,7 @@ app** (the release download) to use it. To make it, pick one of these:
 | --- | -------- | --------------- |
 | **Claude Code, given the repository** (the desktop app's Code tab, or a cloud session at claude.ai/code) | Everything. The skills and checks come with the repository | Nothing on your computer. Point it at `https://github.com/w00ber/Diagrammer` |
 | **A claude.ai chat with code execution** | Trying it out, a small library | Nothing. Upload the skill once (below) |
-| **Claude Desktop with Diagrammer's MCP server** | Claude placing your new parts in real diagrams on your machine | The source install: [Installing from source](install-from-source.md) |
+| **Claude Desktop with Diagrammer's MCP server** | Claude placing your new parts in real diagrams on your machine | Nothing beyond the app: **Help ▸ Connect to Claude…** |
 
 **Claude Code** clones the repository, so it has the `diagrammer-mode` and
 `svg-component` skills, the validator and the review sheet. In a cloud
